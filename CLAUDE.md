@@ -1,0 +1,39 @@
+# VolleyFlex
+
+A website that assigns volleyball players to positions for each game.
+
+- `docs/SPEC.md`: what the app must do, with requirement IDs
+- `docs/MATCHING.md`: the matching rules and worked examples
+- `docs/ROADMAP.md`: build order and what is done
+
+If the code and the spec disagree, the spec is right. If the spec is unclear or seems wrong, ask the owner; don't guess, and don't change it without their approval.
+
+## Workflow
+
+The main session is the coordinator. It plans the work, briefs the agents, and reports to the owner. For each feature:
+
+1. **Brief.** Pick one small feature and list its requirement IDs and what done looks like. Create a branch for it.
+2. **Test first.** The `tester` agent writes failing tests from the spec.
+3. **Build.** The `builder` agent makes them pass.
+4. **Check.** Run every automated check. Failures go back to the builder.
+5. **Review.** Save the full diff to `.review/diff.patch` and give the `reviewer` agent that path and the requirement IDs. Don't pass on the builder's explanation.
+6. **Fix.** The builder fixes confirmed findings, then steps 4 and 5 repeat. After 3 rounds, stop and ask the owner.
+7. **Try it.** For anything with a screen, the `tester` uses the feature in a browser.
+8. **Merge.** Open a pull request and summarize it for the owner. **Only the owner approves merging.**
+
+Run one builder at a time unless two features touch completely separate files. Run a security review as well for anything involving sign-in, access rules or personal data.
+
+Small fixes such as typos can skip the agents, but not the checks or the owner's approval.
+
+## Rules
+
+- The repository is public. Never commit secrets, real player data or `.env` files.
+- Never weaken, skip or delete a test to make it pass. If a test contradicts the spec, tell the coordinator.
+- Keep the matching engine free of website and database code.
+- Enforce access rules in the database, and test them with a user who should be refused.
+- Store times in UTC, and show and calculate them in the team's time zone. Test around daylight saving changes.
+- Ask the owner before adding a paid service, or a dependency that handles sign-in or personal data.
+
+## Commands
+
+To be added in the foundation milestone.
