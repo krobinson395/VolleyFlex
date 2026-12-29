@@ -1,0 +1,31 @@
+{
+  "$schema": "https://supabase.com/schemas/config/v1.json",
+  // Settings for the local test database. Every option is described at
+  // https://supabase.com/docs/guides/local-development/cli/config
+  "project_id": "volleyflex",
+
+  "db": {
+    "port": 54322,
+    "shadow_port": 54320,
+    "major_version": 17
+  },
+
+  "api": {
+    "enabled": true,
+    "port": 54321,
+    "schemas": ["public"],
+    "max_rows": 1000,
+    // New tables stay unreachable until a migration grants access on purpose.
+    "auto_expose_new_tables": false
+  },
+
+  // Off until a feature needs them, to keep downloads and memory use small.
+  // Sign-in and its test inbox (local_smtp) come with accounts, in milestone 4.
+  "auth": { "enabled": false },
+  "local_smtp": { "enabled": false },
+  "studio": { "enabled": false },
+  "realtime": { "enabled": false },
+  "storage": { "enabled": false },
+  "edge_runtime": { "enabled": false },
+  "analytics": { "enabled": false }
+}

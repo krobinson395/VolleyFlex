@@ -28,7 +28,8 @@ Needs the owner:
 
 - [x] Sign in to GitHub on this computer, and choose the name shown on commits
 - [x] Approve installing Node.js
-- [ ] Create Vercel and Supabase accounts
+- [x] Create a Vercel account
+- [ ] Create a Supabase account, needed when pickup mode goes live
 
 Then:
 
@@ -37,13 +38,15 @@ Then:
 - [x] Run all checks on every pull request with GitHub Actions
 - [x] Protect the main branch: checks must pass, and changes need a pull request
 - [x] Add a Claude Code hook that runs the checks before the builder can finish
-- [ ] Set up a local Supabase database in Docker for testing
-- [ ] Put the placeholder page live
+- [x] Set up a local Supabase database in Docker for testing
+- [x] Put the placeholder page live
 - [x] Add the project's commands to CLAUDE.md
 
 ## Needed along the way
 
-- [ ] **Before milestone 3:** write a short privacy policy, because pickup collects names
+- [ ] **Before milestone 3:** write a short privacy policy, because pickup collects names. The draft is in [PRIVACY.md](PRIVACY.md)
+- [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Free Supabase projects pause after a week of inactivity, and a paused project can't run its own jobs. Either start the deletion from Vercel's daily job, or pay for Supabase
+- [ ] **Before milestone 3 goes live:** create the hosted database, turn off automatic access to new tables and functions in its settings, and run the access tests against it
 - [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money

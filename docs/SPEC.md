@@ -83,10 +83,10 @@ The schedule belongs to one team. League-wide features such as standings are out
 
 - **PICK-1** Anyone can start a pickup session without an account. They get a private host link and a join link to share.
 - **PICK-2** Players join with a name, their position choices, and whether they are willing to be a sub. No account is needed.
-- **PICK-3** The host can add, edit and remove any player, including people without a phone handy, and can close the session to new players.
+- **PICK-3** The host can add, edit and remove any player, including people without a phone handy, and can close the session to new players. When adding someone, the host confirms that they are 18 or older.
 - **PICK-4** The host chooses the number of teams, starting from a suggested number, and generates them. They can re-run at any time.
 - **PICK-5** Teams are balanced by position and size, not by skill. Pickup has no miss points or history.
-- **PICK-6** † A session holds up to 42 players, needs at least 5 to generate teams, and is deleted after 7 days.
+- **PICK-6** † A session holds up to 42 players, and needs at least 5 to generate teams. It closes 7 days after it is created, and nobody can open it after that. Everything in it is deleted within a day of closing.
 - **PICK-7** Anyone with the join link can see the players' names and the finished teams. Position choices and sub volunteering are visible only to that player and the host.
 - **PICK-8** A player can edit or remove only their own entry, from the device they joined on. Each device can have one entry per session. If they lose access, the host can make changes for them.
 - **PICK-9** To join, a player confirms they are 18 or older.
@@ -115,5 +115,5 @@ The owner approved the main decisions and all 14 answers in [REVIEW.md](REVIEW.m
 
 1. Email addresses are hidden from teammates (ACC-5).
 2. Unpublished lineup changes are discarded when the game starts (LOCK-10).
-3. Pickup sessions hold up to 42 players and are deleted after 7 days (PICK-6).
+3. Pickup sessions hold up to 42 players (PICK-6).
 4. The scoring numbers in [MATCHING.md](MATCHING.md): 1 and 3 miss points for a second choice and for neither choice.

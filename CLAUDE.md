@@ -40,14 +40,20 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 |---|---|
 | `npm ci` | Install the exact package versions |
 | `npm run dev` | Run the site locally at http://localhost:3000 |
-| `npm run check` | Run every check below |
+| `npm run check` | Run every check below. Rebuilds the local database first, wiping its data |
 | `npm run typecheck` | Check types |
 | `npm run lint` | Check code style and common mistakes |
 | `npm run test` | Run unit tests: `tests/unit/**/*.test.ts` |
+| `npm run db:start` | Start the local test database. Needs Docker, and must be running for `npm run check` |
+| `npm run db:reset` | Rebuild the local database from `supabase/migrations`, wiping its data |
+| `npm run db:stop` | Stop the local database, keeping its data |
+| `npm run test:db` | Run database tests in `supabase/tests` |
 | `npm run build` | Build the production site |
 | `npm run test:e2e` | Run browser tests in `tests/e2e` against the last build |
 
 Browser tests run at phone and desktop widths. On Windows they use the installed Edge. GitHub runs the same checks on every pull request.
+
+The local database starts only the services listed as enabled in `supabase/config.jsonc`, and holds made-up data only. It has a well-known default password, and on Windows other devices on the same network may be able to reach it, so run `npm run db:stop` when you finish. Change the database only through a new file in `supabase/migrations`. Every table needs row level security, and its own tests in `supabase/tests` that include a user who should be refused. Nothing is reachable until a migration grants it, and every grant must also be added to the list in `access_rules.test.sql`.
 
 Next.js changes quickly, so read its bundled guides before using a feature:
 
