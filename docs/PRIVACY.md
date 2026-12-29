@@ -21,6 +21,7 @@ VolleyFlex helps volleyball players form teams. You can use pickup mode without 
 - your position choices, and whether you're willing to be a sub
 - that you confirmed you're 18 or older
 - the team and position you're given
+- when you joined and confirmed your age
 
 **When a host adds you**, we store the same details, as entered by the host. The host confirms that you're 18 or older.
 

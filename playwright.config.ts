@@ -21,6 +21,8 @@ export default defineConfig({
   webServer: {
     command: `npm run start -- --port ${port}`,
     url: `http://localhost:${port}`,
+    // The local test database, which must be running.
+    env: { SUPABASE_URL: "http://127.0.0.1:54321" },
     reuseExistingServer: false,
   },
 });

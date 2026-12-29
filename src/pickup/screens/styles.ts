@@ -1,0 +1,16 @@
+// Sizes with `min` stop growing at the width of a phone, so that large text
+// settings don't push words off the screen or waste its width on margins.
+export const pageStyle = "mx-auto flex min-h-dvh max-w-xl flex-col px-[min(1.5rem,6vw)]";
+
+const heading = "font-bold tracking-tight wrap-anywhere";
+export const titleStyle = `${heading} text-[min(2.25rem,14vw)]/[1.2]`;
+export const headingStyle = `${heading} text-[min(1.875rem,12vw)]/[1.2]`;
+export const subheadingStyle = "text-xl font-semibold";
+
+const button =
+  "min-h-11 rounded-md border border-foreground px-5 py-2 font-semibold disabled:opacity-60 aria-disabled:opacity-60";
+export const mainButtonStyle = `${button} bg-foreground text-background`;
+export const otherButtonStyle = button;
+
+export const inputStyle =
+  "min-h-11 w-full min-w-0 rounded-md border border-muted bg-background px-[min(0.75rem,3vw)] py-2 text-foreground aria-invalid:border-danger";

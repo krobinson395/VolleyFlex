@@ -16,4 +16,10 @@ npm run dev
 
 The first `db:start` downloads the database, which takes a few minutes. Then open http://localhost:3000. Run `npm run check` before opening a pull request.
 
+Pickup mode is off until the site knows where its database is, and the home page says "Coming soon". To turn it on, copy the example settings and restart `npm run dev`:
+
+```
+cp .env.example .env.local
+```
+
 Run `npm run db:stop` when you finish. The local database has a well-known default password, and other devices on your network may be able to reach it while it runs. Never put real player data in it.

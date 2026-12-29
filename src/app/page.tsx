@@ -1,12 +1,23 @@
-export default function Home() {
+import { connection } from "next/server";
+import { isPickupOn } from "@/pickup/database";
+import { StartButton } from "@/pickup/screens/start-button";
+import { pageStyle, titleStyle } from "@/pickup/screens/styles";
+
+// Whether pickup is on is a setting of the running site, not of the build.
+export const instant = false;
+
+export default async function Home() {
+  await connection();
+  const showPickup = isPickupOn();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-xl flex-col justify-center gap-4 px-6 py-16">
-      <p className="font-semibold text-accent">Coming soon</p>
-      <h1 className="text-4xl font-bold tracking-tight">VolleyFlex</h1>
+    <main className={`${pageStyle} justify-center gap-4 py-16`}>
+      {!showPickup && <p className="font-semibold text-accent">Coming soon</p>}
+      <h1 className={titleStyle}>VolleyFlex</h1>
       <p className="text-lg text-muted">
         Players pick the positions they want. VolleyFlex works out a fair lineup
         for every game.
       </p>
+      {showPickup && <StartButton />}
     </main>
   );
 }

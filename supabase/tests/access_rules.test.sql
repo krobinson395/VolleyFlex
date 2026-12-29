@@ -80,7 +80,14 @@ select set_eq(
     where p.pronamespace = 'public'::regnamespace
       and has_function_privilege(role, p.oid, 'EXECUTE')
   $$,
-  array[]::text[],
+  array[
+    -- Pickup. Each function checks the join code or token it is given.
+    'anon EXECUTE create_pickup_session()',
+    'anon EXECUTE get_pickup_session(text,text)',
+    'anon EXECUTE get_pickup_session_as_host(text)',
+    'anon EXECUTE save_pickup_entry(text,text,text,text,text,boolean,boolean)',
+    'anon EXECUTE remove_pickup_entry(text,text)'
+  ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );
 
