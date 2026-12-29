@@ -49,7 +49,7 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 | `npm run db:stop` | Stop the local database, keeping its data |
 | `npm run test:db` | Run database tests in `supabase/tests` |
 | `npm run build` | Build the production site |
-| `npm run test:e2e` | Run browser tests in `tests/e2e` against the last build |
+| `npm run test:e2e` | Run browser tests in `tests/e2e` against the last build. Needs the local database running |
 
 Browser tests run at phone and desktop widths. On Windows they use the installed Edge. GitHub runs the same checks on every pull request.
 
