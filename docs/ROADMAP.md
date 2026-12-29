@@ -12,7 +12,7 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
-Milestones 2 and 4 don't depend on each other, so they can run at the same time after the foundation.
+Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 
 QUAL-1 and QUAL-2 apply to every milestone with a screen, and QUAL-3 to every milestone that stores data. Milestone 7 is the final full check.
 
@@ -26,20 +26,20 @@ Some requirements are finished in a later milestone than the one that starts the
 
 Needs the owner:
 
-- [ ] Sign in to GitHub on this computer, and choose the name shown on commits
-- [ ] Approve installing Node.js
+- [x] Sign in to GitHub on this computer, and choose the name shown on commits
+- [x] Approve installing Node.js
 - [ ] Create Vercel and Supabase accounts
 
 Then:
 
-- [ ] Connect this folder to the GitHub repository and push the documents
-- [ ] Create the Next.js project with type checking, linting, unit tests and browser tests
-- [ ] Run all checks on every pull request with GitHub Actions
+- [x] Connect this folder to the GitHub repository and push the documents
+- [x] Create the Next.js project with type checking, linting, unit tests and browser tests
+- [x] Run all checks on every pull request with GitHub Actions
 - [ ] Protect the main branch: checks must pass, and changes need a pull request
-- [ ] Add a Claude Code hook that runs the checks before the builder can finish
+- [x] Add a Claude Code hook that runs the checks before the builder can finish
 - [ ] Set up a local Supabase database in Docker for testing
 - [ ] Put the placeholder page live
-- [ ] Add the project's commands to CLAUDE.md
+- [x] Add the project's commands to CLAUDE.md
 
 ## Needed along the way
 

@@ -21,7 +21,7 @@ The main session is the coordinator. It plans the work, briefs the agents, and r
 7. **Try it.** For anything with a screen, the `tester` uses the feature in a browser.
 8. **Merge.** Open a pull request and summarize it for the owner. **Only the owner approves merging.**
 
-Run one builder at a time unless two features touch completely separate files. Run a security review as well for anything involving sign-in, access rules or personal data.
+Run one builder at a time. Two check runs at once collide, because they share a port and a build folder. Run a security review as well for anything involving sign-in, access rules or personal data.
 
 Small fixes such as typos can skip the agents, but not the checks or the owner's approval.
 
@@ -36,4 +36,19 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 
 ## Commands
 
-To be added in the foundation milestone.
+| Command | What it does |
+|---|---|
+| `npm ci` | Install the exact package versions |
+| `npm run dev` | Run the site locally at http://localhost:3000 |
+| `npm run check` | Run every check below |
+| `npm run typecheck` | Check types |
+| `npm run lint` | Check code style and common mistakes |
+| `npm run test` | Run unit tests: `tests/unit/**/*.test.ts` |
+| `npm run build` | Build the production site |
+| `npm run test:e2e` | Run browser tests in `tests/e2e` against the last build |
+
+Browser tests run at phone and desktop widths. On Windows they use the installed Edge. GitHub runs the same checks on every pull request.
+
+Next.js changes quickly, so read its bundled guides before using a feature:
+
+@AGENTS.md
