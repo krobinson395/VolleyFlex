@@ -6,11 +6,14 @@ The project is in early development. Start with the [specification](docs/SPEC.md
 
 ## Run it locally
 
-You need Node.js 26.
+You need Node.js 26 and [Docker](https://www.docker.com/products/docker-desktop/).
 
 ```
 npm ci
+npm run db:start
 npm run dev
 ```
 
-Then open http://localhost:3000. Run `npm run check` before opening a pull request.
+The first `db:start` downloads the database, which takes a few minutes. Then open http://localhost:3000. Run `npm run check` before opening a pull request.
+
+Run `npm run db:stop` when you finish. The local database has a well-known default password, and other devices on your network may be able to reach it while it runs. Never put real player data in it.

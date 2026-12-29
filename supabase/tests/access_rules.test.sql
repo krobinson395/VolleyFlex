@@ -1,0 +1,88 @@
+-- QUAL-3: access rules are enforced in the database. These checks cover
+-- everything in the public schema. They can't tell whether a table's policies
+-- are right, so each table also needs its own tests with a refused user.
+begin;
+create extension if not exists pgtap with schema extensions;
+set local search_path = public, extensions;
+select plan(3);
+
+select is_empty(
+  $$
+    select c.relname
+    from pg_class c
+    where c.relnamespace = 'public'::regnamespace
+      and c.relkind in ('r', 'p')
+      and not c.relrowsecurity
+  $$,
+  'QUAL-3: every table has row level security turned on'
+);
+
+-- A view runs with its owner's rights, and so skips the tables' access rules,
+-- unless it is created with security_invoker.
+select is_empty(
+  $$
+    select c.relname
+    from pg_class c
+    where c.relnamespace = 'public'::regnamespace
+      and (
+        c.relkind = 'm'
+        or (
+          c.relkind = 'v'
+          and not coalesce(
+            (
+              select option_value::boolean
+              from pg_options_to_table(c.reloptions)
+              where option_name = 'security_invoker'
+            ),
+            false
+          )
+        )
+      )
+  $$,
+  'QUAL-3: every view follows the access rules of its tables'
+);
+
+-- Everything visitors (anon) and signed-in users (authenticated) can reach,
+-- however they were given it. When a migration grants something on purpose, add
+-- it to the list below. Each line deserves a careful look. For example:
+--   'anon SELECT games'                      the whole table, and later columns
+--   'anon SELECT players.name'               one column
+--   'anon EXECUTE join_session(uuid,text)'   a function
+select set_eq(
+  $$
+    with relations as (
+      select oid, relname
+      from pg_class
+      where relnamespace = 'public'::regnamespace
+        and relkind in ('r', 'p', 'v', 'm', 'f')
+    ),
+    roles as (select unnest(array['anon', 'authenticated']) as role)
+    select format('%s %s %s', role, privilege, relname)
+    from relations
+    cross join roles
+    cross join unnest(array[
+      'SELECT', 'INSERT', 'UPDATE', 'DELETE',
+      'TRUNCATE', 'REFERENCES', 'TRIGGER', 'MAINTAIN'
+    ]) as privilege
+    where has_table_privilege(role, oid, privilege)
+    union all
+    select format('%s %s %s.%s', role, privilege, relname, attname)
+    from relations
+    join pg_attribute on attrelid = oid and attnum > 0 and not attisdropped
+    cross join roles
+    cross join unnest(array['SELECT', 'INSERT', 'UPDATE', 'REFERENCES']) as privilege
+    where has_column_privilege(role, oid, attnum, privilege)
+      and not has_table_privilege(role, oid, privilege)
+    union all
+    select format('%s EXECUTE %s', role, p.oid::regprocedure)
+    from pg_proc p
+    cross join unnest(array['anon', 'authenticated']) as role
+    where p.pronamespace = 'public'::regnamespace
+      and has_function_privilege(role, p.oid, 'EXECUTE')
+  $$,
+  array[]::text[],
+  'QUAL-3: visitors and users can reach only what is listed here'
+);
+
+select * from finish();
+rollback;
