@@ -1,4 +1,5 @@
 import { connection } from "next/server";
+import { PageTitle } from "@/app/page-title";
 import { isPickupOn } from "@/pickup/database";
 import { StartButton } from "@/pickup/screens/start-button";
 import { pageStyle, titleStyle } from "@/pickup/screens/styles";
@@ -11,6 +12,7 @@ export default async function Home() {
   const showPickup = isPickupOn();
   return (
     <main className={`${pageStyle} justify-center gap-4 py-16`}>
+      <PageTitle />
       {!showPickup && <p className="font-semibold text-accent">Coming soon</p>}
       <h1 className={titleStyle}>VolleyFlex</h1>
       <p className="text-lg text-muted">

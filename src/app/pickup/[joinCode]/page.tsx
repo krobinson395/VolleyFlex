@@ -1,14 +1,12 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { PageTitle } from "@/app/page-title";
 import { DatabaseError, getSession } from "@/pickup/database";
 import { readDeviceToken } from "@/pickup/device";
 import { EntryPanel } from "@/pickup/screens/entry-panel";
 import { PlayerName } from "@/pickup/screens/player-name";
 import { subheadingStyle } from "@/pickup/screens/styles";
 import { Unreachable } from "@/pickup/screens/unreachable";
-
-export const metadata: Metadata = { title: "Join a pickup session | VolleyFlex" };
 
 // Every part of this page depends on the session, so there is nothing to show early.
 export const instant = false;
@@ -22,7 +20,7 @@ export default async function JoinPage({ params }: PageProps<"/pickup/[joinCode]
   try {
     session = await getSession(joinCode, await readDeviceToken(joinCode));
   } catch (error) {
-    if (error instanceof DatabaseError) return <Unreachable />;
+    if (error instanceof DatabaseError) return <Unreachable title="Join a pickup session" />;
     throw error;
   }
   if (!session) notFound();
@@ -30,6 +28,7 @@ export default async function JoinPage({ params }: PageProps<"/pickup/[joinCode]
   const { closesAt, isFull, players, me } = session;
   return (
     <>
+      <PageTitle title="Join a pickup session" />
       <EntryPanel joinCode={joinCode} closesAt={closesAt} isFull={isFull} me={me} />
       <section className="flex flex-col gap-3">
         <h2 className={subheadingStyle}>Players ({players.length})</h2>

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VolleyFlex",
+  // No title here: see page-title.tsx.
   description: "Fair volleyball lineups for season teams and pickup games.",
 };
 

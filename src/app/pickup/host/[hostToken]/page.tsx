@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { PageTitle } from "@/app/page-title";
 import { DatabaseError, getSessionAsHost } from "@/pickup/database";
 import { describeChoices } from "@/pickup/entry";
 import { ClosingTime } from "@/pickup/screens/closing-time";
@@ -8,8 +8,6 @@ import { PlayerName } from "@/pickup/screens/player-name";
 import { ShareLinks } from "@/pickup/screens/share-links";
 import { headingStyle, subheadingStyle } from "@/pickup/screens/styles";
 import { Unreachable } from "@/pickup/screens/unreachable";
-
-export const metadata: Metadata = { title: "Your pickup session | VolleyFlex" };
 
 // Every part of this page depends on the session, so there is nothing to show early.
 export const instant = false;
@@ -25,7 +23,7 @@ export default async function HostPage({
   try {
     session = await getSessionAsHost(hostToken);
   } catch (error) {
-    if (error instanceof DatabaseError) return <Unreachable />;
+    if (error instanceof DatabaseError) return <Unreachable title="Your pickup session" />;
     throw error;
   }
   if (!session) notFound();
@@ -33,6 +31,7 @@ export default async function HostPage({
   const { joinCode, closesAt, isFull, players } = session;
   return (
     <>
+      <PageTitle title="Your pickup session" />
       <section className="flex flex-col gap-5">
         <h1 className={headingStyle}>Your pickup session</h1>
         <p>
