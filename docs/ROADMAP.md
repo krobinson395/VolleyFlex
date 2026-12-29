@@ -35,7 +35,7 @@ Then:
 - [x] Connect this folder to the GitHub repository and push the documents
 - [x] Create the Next.js project with type checking, linting, unit tests and browser tests
 - [x] Run all checks on every pull request with GitHub Actions
-- [ ] Protect the main branch: checks must pass, and changes need a pull request
+- [x] Protect the main branch: checks must pass, and changes need a pull request
 - [x] Add a Claude Code hook that runs the checks before the builder can finish
 - [ ] Set up a local Supabase database in Docker for testing
 - [ ] Put the placeholder page live
