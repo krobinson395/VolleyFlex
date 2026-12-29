@@ -7,7 +7,5 @@ export default defineConfig({
   },
   test: {
     include: ["tests/unit/**/*.{test,spec}.{ts,tsx}"],
-    // Remove once the matching engine adds the first unit tests.
-    passWithNoTests: true,
   },
 });
