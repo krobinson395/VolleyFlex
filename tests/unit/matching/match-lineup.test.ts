@@ -235,6 +235,20 @@ describe("M-7 step 6: random ties", () => {
     // An even split is 100 each. The bound is loose on purpose.
     expect(Math.min(...timesSubbed.values())).toBeGreaterThan(50);
   }, LONG);
+
+  it("M-7 step 6: more miss points don't re-draw a tie they have no part in", () => {
+    // Example 4: Ana gets Outside in all three tied lineups, so extra miss
+    // points leave the same tie, and the same game must keep the same pick.
+    const { players } = workedExamples[3];
+    const changed = players.map((p) =>
+      p.id === "Ana" ? { ...p, missPoints: p.missPoints + 1 } : p,
+    );
+    for (let i = 0; i < 50; i++) {
+      expect(matchLineup(changed, `keep-${i}`)).toEqual(
+        matchLineup(players, `keep-${i}`),
+      );
+    }
+  });
 });
 
 describe("matchLineup input", () => {
