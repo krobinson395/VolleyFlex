@@ -1,6 +1,7 @@
 -- Who can see and change what in a pickup session (PICK-1, PICK-7, PICK-8 and
 -- QUAL-3). The rules for entries and limits are in pickup_entries.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 

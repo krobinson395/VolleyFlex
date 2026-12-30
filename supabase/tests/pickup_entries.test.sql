@@ -2,6 +2,7 @@
 -- (PICK-2, PICK-6, PICK-8 and PICK-9). Who can see and change what is in
 -- pickup_access.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 

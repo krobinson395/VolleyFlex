@@ -1,6 +1,7 @@
 -- PICK-3: what the host's functions say when an answer is missing altogether. The
 -- rest of what they refuse is in pickup_host_tools.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(5);

@@ -1,6 +1,7 @@
 -- Deleting closed sessions in parts (PICK-6), so that a huge backlog can't run
 -- into the database's time limit. The rest is in pickup_deleting.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
@@ -15,7 +16,7 @@ from generate_series(1, 5003) number;
 
 set local role anon;
 select public.delete_closed_pickup_sessions() \g /dev/null
-reset role;
+set local role postgres;
 select set_eq(
   $$ select join_code from public.pickup_sessions where join_code like 'many-%' $$,
   array['many-1', 'many-2', 'many-3'],
@@ -24,7 +25,7 @@ select set_eq(
 
 set local role anon;
 select public.delete_closed_pickup_sessions() \g /dev/null
-reset role;
+set local role postgres;
 select is_empty(
   $$ select from public.pickup_sessions where join_code like 'many-%' $$,
   'PICK-6: the next run deletes the rest'

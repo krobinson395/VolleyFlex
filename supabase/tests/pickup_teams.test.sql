@@ -1,6 +1,7 @@
 -- Saving and showing the teams of a pickup session (PICK-4, PICK-6, PICK-7 and
 -- QUAL-3). That the tables stay closed is in pickup_access.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 

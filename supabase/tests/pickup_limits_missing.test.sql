@@ -1,6 +1,7 @@
 -- PICK-1: deleting the settings by accident doesn't remove the limit on new sessions.
 -- The rest of the limits are in pickup_limits.test.sql.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(2);
