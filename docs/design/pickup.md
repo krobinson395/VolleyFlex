@@ -81,7 +81,7 @@ Rules for the pages:
 
 The server reads `SUPABASE_URL`, and `SUPABASE_PUBLISHABLE_KEY` if it is set (the local database doesn't need one). Neither is sent to the browser.
 
-If `SUPABASE_URL` is missing, pickup is off: the home page shows "Coming soon" as it does today, and `/pickup/*` pages return 404. The live site stays this way until the roadmap's conditions for pickup are met.
+If `SUPABASE_URL` is missing, pickup is off: the home page shows "Coming soon" as it does today, and `/pickup/*` pages return 404. In Vercel, set both for Production only. Otherwise private copies of the site use the live database.
 
 ## Making teams
 
@@ -289,7 +289,7 @@ Covers the last part of PICK-6: everything in a session is deleted within a day 
 If the Vercel jobs stop without anyone noticing, sessions stay longer than the privacy policy says. So a job on GitHub, `.github/workflows/delete-closed-sessions.yml`, also calls the address on the live site, https://volley-flex.vercel.app, once a day, at a quiet minute of the hour. The owner chose once a day, because the site is for fewer than 100 people who use it now and then:
 
 - It fails unless the answer is 204, after a few tries some time apart. GitHub then emails the owner. That covers a site or database that is down. It can't show that the Vercel jobs have stopped, because it deletes the sessions itself and succeeds. Sessions could then be deleted slightly later than a day after closing, if GitHub starts its job late.
-- It runs only while the repository variable `PICKUP_IS_LIVE` is `true`, so it stays quiet until then. It can also be started by hand.
+- It runs only while the repository variable `PICKUP_IS_LIVE` is `true`, which it has been since pickup went live. It can also be started by hand.
 - It needs no secrets, no permissions and no copy of the code.
 - GitHub turns scheduled jobs off after 60 days without activity in a public repository. The Vercel jobs carry on then. The owner checks now and then that both still run.
 
@@ -303,7 +303,7 @@ Without limits, one person could quickly fill the free database, or change an en
 |---|---|---|
 | 200 new sessions an hour, for the whole site | `create_pickup_session` refuses with `too_many_sessions` | "Too many sessions are being started right now. Try again in an hour." |
 | 60 entries saved a minute in one session, by its players | `save_pickup_entry` refuses with `too_many_changes` | "Lots of changes are coming in right now. Wait a minute and try again." Everything typed stays |
-| 300 requests a minute from one internet address | A Vercel firewall rule, set up by the owner when pickup goes live | Vercel answers 429, and the page says that it got no answer |
+| 300 requests a minute from one internet address, without the page's own files | A Vercel firewall rule, set up by the owner | Vercel answers 429, and the page says that it got no answer |
 
 - The message about changes is in the form whose button was pressed, where other problems with saving are. The one about sessions is under the button on the home page.
 - 60 a minute is enough for 42 players who all join in the same minute, with room for corrections. Joining and changing both count, also when nothing is different. A refused entry doesn't count.
@@ -314,7 +314,7 @@ Without limits, one person could quickly fill the free database, or change an en
 - Someone can use up the 200 on purpose, and then nobody can start a session until the hour has passed. Sessions that exist keep working.
 - Someone with a join link can use up that session's 60 a minute, which keeps other players from joining or changing their entry. The host can still add players and assign positions.
 - Two sessions started at the same moment can both be let in, so the hour can end slightly above the limit. That's fine, because it only has to stop a flood.
-- People at a gym can share one internet address, so that limit is generous. It is in Vercel because the site would otherwise have to store addresses.
+- People at a gym can share one internet address, so that limit is generous. The rule leaves out paths that start with `/_next/`, because opening one page loads about ten of those files, and a large group could reach 300 just by opening the site. It is in Vercel because the site would otherwise have to store addresses.
 
 ## Privacy policy page
 

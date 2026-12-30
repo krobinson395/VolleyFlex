@@ -796,7 +796,8 @@ test("PICK-4 PICK-8 a player joining or leaving while teams are saved can't slip
   expect([...errors]).toEqual([]);
 
   // Someone is halfway through joining when the save starts. It has to wait and
-  // then notice them, instead of saving teams that call themselves current.
+  // then notice them, instead of saving teams that call themselves current. They
+  // stay halfway until the save is waiting for them, however slow the computer is.
   const { entriesVersion, players } = await getAsHost(session);
   const joining = promisify(execFile)("docker", [
     "exec",
@@ -806,7 +807,17 @@ test("PICK-4 PICK-8 a player joining or leaving while teams are saved can't slip
     "--command",
     `begin;
      select public.save_pickup_entry('${session.joinCode}', repeat('z', 40), 'Laurel', 'fill', null, false, true);
-     select pg_sleep(1.5);
+     do $$ begin
+       for i in 1..400 loop
+         if exists (
+           select from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
+         ) then
+           return;
+         end if;
+         perform pg_sleep(0.05);
+       end loop;
+       raise exception 'no save waited for the join';
+     end $$;
      commit;`,
   ]);
   const isHalfway = async () => {
@@ -822,7 +833,7 @@ test("PICK-4 PICK-8 a player joining or leaving while teams are saved can't slip
     ]);
     return Number(stdout);
   };
-  await expect.poll(isHalfway).toBe(1);
+  await expect.poll(isHalfway, { timeout: 15_000 }).toBe(1);
   const late = await callDatabase("save_pickup_teams", {
     p_host_token: session.hostToken,
     p_entries_version: entriesVersion,
