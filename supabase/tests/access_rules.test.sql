@@ -107,7 +107,11 @@ select set_eq(
     'authenticated EXECUTE get_invite(text)',
     'authenticated EXECUTE join_team(text)',
     'authenticated EXECUTE save_team(uuid,text,text)',
-    'authenticated EXECUTE reset_invite(uuid)'
+    'authenticated EXECUTE reset_invite(uuid)',
+    'authenticated EXECUTE leave_team(uuid)',
+    'authenticated EXECUTE remove_player(uuid,uuid)',
+    'authenticated EXECUTE hand_over_team(uuid,uuid)',
+    'authenticated EXECUTE delete_team(uuid)'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );

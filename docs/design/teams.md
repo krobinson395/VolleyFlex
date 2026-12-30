@@ -2,7 +2,7 @@
 
 How step 2 of [accounts](accounts.md) is built: ACC-3, TEAM-1, TEAM-3, TEAM-4, TEAM-6 and TEAM-7 in [SPEC.md](../SPEC.md).
 
-After this step, someone can create a team, share an invite link, and see who has joined. Leaving, removing a player, handing over the captain role and deleting a team are step 3. Games come in milestone 5. Accounts stay off on the live site until all four steps are done, so nobody can get stuck in a team before then.
+After this step, someone can create a team, share an invite link, and see who has joined. Leaving, removing a player, handing over the captain role and deleting a team are step 3, in [running-a-team.md](running-a-team.md). Games come in milestone 5. Accounts stay off on the live site until all four steps are done, so nobody can get stuck in a team before then.
 
 ## Decided by the owner
 
@@ -49,7 +49,7 @@ If the answer gets lost, the team may have been created. So the message is then:
 | Old or wrong link | "This invite link doesn't work. Ask your captain for a new one." |
 
 - Opening the link never joins by itself. That always takes the button, so that link previews and other sites can't add anyone.
-- Google always sends people back to `/account`. So that they don't have to find the link again, pressing the Google button on an invite keeps its code in a cookie for an hour. It is for `/account` only, and scripts can't read it. `/account` then shows the invite at the top, with "Join team" and "Not now". Until they have a name, it says above the form: "After this, you can join the team you were invited to." Joining that team, "Not now" and signing out remove the cookie. "Not now" also works when the cookie is already gone. Like the session cookies, it is only sent over HTTPS on the live site. If the link has been reset since, `/account` says so in the words of the last row above, with "Not now".
+- Google always sends people back to `/account`. So that they don't have to find the link again, pressing the Google button on an invite keeps its code in a cookie for an hour. It is for `/account` only, and scripts can't read it. `/account` then shows the invite at the top, with "Join team" and "Not now". Until they have a name, it says above the form: "After this, you can join the team you were invited to." Joining with that link, "Not now" and signing out remove the cookie. "Not now" also works when the cookie is already gone. Like the session cookies, it is only sent over HTTPS on the live site. If the link has been reset since, `/account` says so in the words of the last row above, with "Not now".
 
 ## Rules
 

@@ -1,5 +1,6 @@
 import { nameBoxStyle, otherButtonStyle, subheadingStyle } from "@/pickup/screens/styles";
 import { describePlayerCount, teamPath, type TeamSummary } from "../teams";
+import { CarefulLink } from "./careful-link";
 
 /** The teams someone is on, for their account page. */
 export function TeamList({ teams }: { teams: TeamSummary[] }) {
@@ -16,9 +17,9 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
           {teams.map(({ id, name, playerCount, isCaptain }) => (
             <li key={id}>
               <p className={nameBoxStyle}>
-                <a href={teamPath(id)} className="font-semibold underline">
+                <CarefulLink href={teamPath(id)} className="font-semibold underline">
                   <bdi>{name}</bdi>
-                </a>
+                </CarefulLink>
               </p>
               <p className="flex flex-wrap gap-x-4 text-muted">
                 <span>{describePlayerCount(playerCount)}</span>
@@ -28,11 +29,9 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
           ))}
         </ul>
       )}
-      {/* Not `Link`: see `AccountFrame`. */}
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a href="/account/teams/new" className={otherButtonStyle}>
+      <CarefulLink href="/account/teams/new" className={otherButtonStyle}>
         Create a team
-      </a>
+      </CarefulLink>
     </section>
   );
 }

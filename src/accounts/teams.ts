@@ -15,7 +15,15 @@ export interface Team {
   /** Only the captain gets it. */
   inviteCode: string | null;
   /** In the order they joined. */
-  players: { name: string; isCaptain: boolean; isYou: boolean }[];
+  players: Player[];
+}
+
+export interface Player {
+  /** For "Manage". Only the captain gets it, for each other player. */
+  id: string | null;
+  name: string;
+  isCaptain: boolean;
+  isYou: boolean;
 }
 
 export interface Invite {
@@ -39,7 +47,8 @@ export const MAX_TEAMS_LED = 10;
 export const teamPath = (id: string) => `/account/teams/${id}`;
 export const invitePath = (code: string) => `/account/join/${code}`;
 
-export const isTeamId = (value: unknown): value is string =>
+/** Whether this looks like the ID of a team or a player. */
+export const isId = (value: unknown): value is string =>
   typeof value === "string" && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 export const describePlayerCount = (count: number) =>

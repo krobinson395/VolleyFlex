@@ -6,12 +6,13 @@ import {
   useEffect,
   useId,
   useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { CONNECTION_PROBLEM, Problem as ProblemText } from "@/pickup/screens/problem";
 import { mainButtonStyle, otherButtonStyle } from "@/pickup/screens/styles";
 import type { Problem } from "../change";
-import { useMovesPage } from "./just-moved";
+import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
 import { SessionProblem } from "./session-problem";
 
 type Result<Field extends string> = Problem & { errors?: Partial<Record<Field, string>> };
@@ -29,11 +30,20 @@ export type About<Field extends string> = (field: Field) => {
 };
 
 interface Props<Field extends string> {
-  /** Gives back an empty result when it worked. */
-  send: (data: FormData) => Promise<Result<Field>>;
+  /**
+   * Gives back an empty result when it worked. `isRetry` says whether an earlier answer got
+   * lost, so that it may have worked already.
+   */
+  send: (data: FormData, isRetry: boolean) => Promise<Result<Field>>;
   onSaved?: () => void;
-  /** Adds a "Cancel" button. The form then takes the place of the button that opened it. */
+  /**
+   * Adds a "Cancel" button. The form then takes the place of the button that opened it.
+   * After a lost answer, that button loads the page again instead.
+   */
   onCancel?: () => void;
+  cancelLabel?: string;
+  /** Whether sending it by accident, with a double tap, would matter. */
+  isRisky?: boolean;
   /** What the main button says. */
   label: string;
   waitingLabel: string;
@@ -51,6 +61,8 @@ export function AccountForm<Field extends string>({
   send,
   onSaved,
   onCancel,
+  cancelLabel = "Cancel",
+  isRisky = false,
   label,
   waitingLabel,
   todo,
@@ -60,19 +72,23 @@ export function AccountForm<Field extends string>({
 }: Props<Field>) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
+  const [wasLost, setWasLost] = useState(false);
   const [result, submit, pending] = useActionState(
     async (_previous: Result<Field>, data: FormData): Promise<Result<Field>> => {
       try {
-        const answer = await send(data);
+        const answer = await send(data, wasLost);
+        if (answer.isLost) startTransition(() => setWasLost(true));
         if (onSaved && Object.keys(answer).length === 0) startTransition(onSaved);
         return answer;
       } catch {
+        startTransition(() => setWasLost(true));
         return { message: CONNECTION_PROBLEM, isLost: true };
       }
     },
     {},
   );
   useMovesPage();
+  const isPaused = useIsPaused() && isRisky;
 
   const wasOpened = onCancel !== undefined;
   useEffect(() => {
@@ -112,7 +128,7 @@ export function AccountForm<Field extends string>({
       noValidate
       action={submit}
       onSubmit={(event) => {
-        if (pending) event.preventDefault();
+        if (pending || (isRisky && isTooSoon())) event.preventDefault();
       }}
       // React empties a form after its action. This keeps what the person typed.
       onReset={(event) => event.preventDefault()}
@@ -131,7 +147,7 @@ export function AccountForm<Field extends string>({
       </div>
       <div className="flex flex-wrap gap-3">
         {/* Not `disabled`, which would make keyboard users lose their place. */}
-        <button aria-disabled={pending} className={mainButtonStyle}>
+        <button aria-disabled={pending || isPaused} className={mainButtonStyle}>
           {pending ? waitingLabel : label}
         </button>
         {onCancel && (
@@ -139,11 +155,14 @@ export function AccountForm<Field extends string>({
             type="button"
             aria-disabled={pending}
             onClick={() => {
-              if (!pending) onCancel();
+              if (pending) return;
+              // The page may be out of date.
+              if (wasLost) window.location.reload();
+              else onCancel();
             }}
             className={otherButtonStyle}
           >
-            Cancel
+            {cancelLabel}
           </button>
         )}
       </div>
