@@ -451,6 +451,8 @@ test("a press of Refresh is still answered when a form is sent during its update
   await expect(button(page, "Joining…")).toBeVisible();
   // Coming back now is skipped, and doesn't take the answer away either.
   await comeBack(page);
+  // The update that was given up, the form, and the update that runs again.
+  await nextReply("arrives");
   await nextReply("arrives");
   await nextReply("arrives");
   await expect(page.getByText("Up to date")).toBeVisible();
@@ -551,7 +553,7 @@ test("without a connection the page stays as it is, and only Refresh says so", a
 
     await button(page, "Refresh").click();
     await expect(connectionProblem(page)).toHaveText(
-      "That didn't work. Check your connection and try again. If you're online and it keeps happening, reload the page. That clears anything you've typed.",
+      "We got no answer, so that may not have worked. Check your connection and try again. If it keeps happening, reload the page. That clears anything you've typed.",
     );
     await expect(page.getByText("Up to date")).toHaveCount(0);
     await expect(heading(page, "Players (6)")).toBeVisible();
@@ -614,6 +616,8 @@ test("PICK-4 the host page is up to date after going back and forward between ou
   await button(page, "Start a pickup session").click();
   await expect(heading(page, "Your pickup session")).toBeVisible();
   const hostToken = page.url().split("/").at(-1)!;
+  // The link is empty until the page's scripts have run.
+  await expect(field(page, "Join link")).toHaveValue(/^http/);
   const joinCode = (await field(page, "Join link").inputValue()).split("/").at(-1)!;
   await page.goBack();
   await expect(button(page, "Start a pickup session")).toBeVisible();

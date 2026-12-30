@@ -404,6 +404,8 @@ for (const { send, waiting, open, done } of SENDING) {
     const nextReply = await holdReplies(page, hostPath(session));
     const sent = countSent(page);
 
+    // Closing just before pauses the button for a second.
+    await expect(button(page, send)).toBeEnabled();
     await press(page, send);
     await expect(button(page, waiting)).toBeFocused();
     await page.keyboard.press("Enter");

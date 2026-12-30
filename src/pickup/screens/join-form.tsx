@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { startTransition, useState } from "react";
 import { saveEntry, type ActionResult } from "../actions";
 import type { Entry, ShownEntry } from "../entry";
@@ -34,7 +33,6 @@ export function JoinForm({
   onSaved,
   onCancel,
 }: Props) {
-  const router = useRouter();
   // The entry can go while the form is open. The panel around it says so.
   const [hadEntry, setHadEntry] = useState(me !== null);
   if (me && !hadEntry) setHadEntry(true);
@@ -52,9 +50,6 @@ export function JoinForm({
     if (answer.sendAgain) answer = await saveEntry(joinCode, data, shown);
     if (answer.sendAgain) return { message: COOKIES_NEEDED };
     if (!answer.message && !answer.errors) startTransition(onSaved);
-    // Changing an entry never asks about age, so the entry must be gone. The new
-    // page turns this form into one for joining, and says so.
-    if (answer.errors?.isAdult && me) router.refresh();
     return answer;
   }
 

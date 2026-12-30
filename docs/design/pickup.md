@@ -66,7 +66,7 @@ Rules for the pages:
 - A full session shows "This session is full" instead of the form.
 - Problems with the form are explained next to the field, and nothing the person typed is lost.
 - If the session fills up or closes while someone is filling in the form, they are told as soon as the page is brought up to date, or when they press "Join", whichever comes first. The list of players is brought up to date so that it agrees.
-- When the connection fails, the message says to check it and try again. It suggests reloading only if that keeps happening while online, and warns that reloading clears anything typed.
+- When the connection fails, the message says: "We got no answer, so that may not have worked. Check your connection and try again. If it keeps happening, reload the page. That clears anything you've typed." It doesn't say that it failed, because the request may have worked.
 - If someone is changing an entry that has been removed, they are told it was removed, when they save or when the page is brought up to date, whichever comes first, and the form asks about age again so they can rejoin.
 - The host page says "Copied" only beside the link copied last, because pasting the host link into a group chat would share it with everyone. "Copy join link" is the main button. The page suggests a way to save the host link, and tells hosts who are playing too to open the join link.
 - The join form says, before the button: "Everyone with the link can see your name and, once positions are assigned, your team, your position and whether you're a sub. Only the host can see your choices." Beside the question about being a sub, it says that only teams of 8 or more have subs. After joining, the page says to open the same link on the same device to make changes, and when the session closes.
@@ -176,6 +176,25 @@ The host page and the join page fetch the latest players and teams:
 They don't update by themselves while someone is looking at them. Content that changes on its own needs a way to pause it under WCAG 2.2.2, and it would cost a request every few seconds for every open page.
 
 Updating never takes anything away from the person: a form someone has started stays with everything typed, even if the session fills up, the host's pick in the dropdown stays while it is possible, and keyboard focus doesn't move. It doesn't run while a form is being sent. If it fails because there is no connection, the page stays as it is, and only a pressed "Refresh" says so. "Up to date" never shows after an update that failed, and every press of "Refresh" gets an answer.
+
+### Weak signal
+
+Next.js sends the requests of server actions one at a time, and never gives up on one. Without a time limit, one request that never gets an answer blocks every button on the page, with no message.
+
+- **A time limit.** The site gives up on a request for a server action after 20 seconds without a complete answer. Joining can send two requests, and each has its own 20 seconds. Giving up is treated like a lost connection: the page says so where it already does, the button works again, and everything typed stays. The request may still have worked, so the rules for lost replies apply.
+- **Buttons don't wait for an update.** When someone sends a form or presses another button while an update is running, the site gives up on the update at once and sends theirs. Nothing is lost, because an update only reads. The update runs again once theirs is answered, because an answer such as "Enter a name." doesn't bring the page up to date. If "Refresh" was pressed, that second update answers it.
+- **Coming back to the page** also gives up on a running update, and starts a new one. Otherwise someone who comes back with a good signal would wait for a request from when it was bad, and see old players after it fails.
+- **"Refresh" is the exception.** Pressed while an update is running, it doesn't start another. The running one answers it, as before.
+- **Every update is a server action.** The pages never use `router.refresh()`, which has no time limit, and leaves the page for the browser's own error when it fails. "Cancel" after the session has closed doesn't wait for anything.
+- **Starting a session** opens the host page like a normal link, so that the browser takes over once the session exists: it shows that the page is loading, and offers to try again if that fails, at the right address. If the home page is still there 20 seconds later, for example because someone stopped the loading, the button works again, and the page says "Your session is ready." with the link "Open your session".
+- **A message goes when it's no longer true.** The one beside "Assign positions" goes as soon as the page shows other teams than when the button was pressed, like the one for closing to new players. Otherwise a host would reshuffle a lineup that players have already seen.
+- **Tapping again and again** never sends a second request by accident. After "Assign positions", "Reshuffle", "Close to new players" or "Open to new players" has been answered, presses on it do nothing until a second has passed without one. For "Assign positions" and "Reshuffle" that also applies after the site gave up, because the teams may have been made. It looks disabled for that time, like "Yes, remove".
+- **An update nobody asked for fails silently**, also after the time limit. Only a pressed "Refresh" says that it didn't work.
+- **Slow, but working:** 5 seconds after it was pressed, a button that is still waiting shows "Still trying. Your signal may be weak." near it, in bold. The message goes when the answer comes or the site gives up. It applies to every button that sends something, including "Start a pickup session" on the home page and "Refresh".
+- An answer that arrives after the site gave up changes nothing on the page.
+- **The database gets less time than that:** 5 seconds for each call, and no action needs more than three in a row, unless players change while teams are being made. So a slow database is reported as a database problem, and not as a bad connection.
+
+The limit is set in `src/pickup/time-limit.ts`, and applied in `src/instrumentation-client.ts`, which Next.js runs before the page starts. It only touches requests for server actions. It uses `setTimeout`, so that tests can move the clock. Loading a page isn't covered, because the browser shows that itself.
 
 ## Host tools
 
