@@ -171,17 +171,18 @@ export function lineupProblems(
   return problems;
 }
 
-/** Steps 1 to 5 for a complete lineup. */
+/** Steps 1 to 5 for a complete lineup, or for several teams' places together. */
 export function valueOf(
   players: readonly Player[],
   lineup: readonly Placement[],
+  attending = players.length,
 ): LineupValue {
   const byId = new Map(players.map((p) => [p.id, p]));
   const total = [0, 0, 0, 0];
   for (const { playerId, position, isSub } of lineup) {
     const player = byId.get(playerId);
     if (!player) throw new Error(`Unknown player in lineup: ${playerId}`);
-    playerCost(player, players.length, position, isSub).forEach((cost, i) => {
+    playerCost(player, attending, position, isSub).forEach((cost, i) => {
       total[i] += cost;
     });
   }

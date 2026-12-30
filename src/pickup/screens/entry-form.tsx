@@ -13,27 +13,46 @@ import { saveEntry, type ActionResult } from "../actions";
 import { CHOICE_LABELS, CHOICES, type Entry } from "../entry";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
 import { inputStyle, mainButtonStyle, otherButtonStyle } from "./styles";
+import { useSending, useUpdates } from "./updates";
 
 const COOKIES_NEEDED =
   "You haven't been added, because your browser is blocking cookies. We use one to remember which entry is yours. Allow cookies for this site, then try again.";
 
-const ENTRY_REMOVED =
-  "Your entry has been removed. To rejoin, confirm that you're 18 or older and press Join.";
+/** What someone filling in the form should know, whether or not they press Join. */
+function explainPage(isFull: boolean, wasRemoved: boolean): string | undefined {
+  const next = isFull
+    ? "This session is full. If someone leaves, you can still join."
+    : wasRemoved && "To rejoin, confirm that you're 18 or older and press Join.";
+  if (!next) return undefined;
+  return wasRemoved ? `Your entry has been removed. ${next}` : next;
+}
 
 interface Props {
   joinCode: string;
   /** The entry to change, or `null` to join. */
   me: Entry | null;
+  isFull: boolean;
+  /** From the first touch, so that the form can stay with everything typed. */
+  onStart: () => void;
   onSend: () => void;
   onSaved: () => void;
   onCancel: () => void;
 }
 
-export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
+export function EntryForm({
+  joinCode,
+  me,
+  isFull,
+  onStart,
+  onSend,
+  onSaved,
+  onCancel,
+}: Props) {
   const router = useRouter();
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
   const firstSelect = useRef<HTMLSelectElement>(null);
+  const mainButton = useRef<HTMLButtonElement>(null);
   const [firstChoice, setFirstChoice] = useState<string>(me?.firstChoice ?? "");
 
   const [result, save, pending] = useActionState(
@@ -50,27 +69,53 @@ export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
       if (answer.sendAgain) return { message: COOKIES_NEEDED };
       if (!answer.message && !answer.errors) startTransition(onSaved);
       // Changing an entry never asks about age, so the entry must be gone. The
-      // new page turns this form into one for joining.
-      if (answer.errors?.isAdult && me) {
-        router.refresh();
-        return { ...answer, message: ENTRY_REMOVED };
-      }
+      // new page turns this form into one for joining, and says so.
+      if (answer.errors?.isAdult && me) router.refresh();
       return answer;
     },
     {},
   );
-  const { message, errors = {} } = result;
+  const { errors = {} } = result;
   const waiting = me ? "Saving…" : "Joining…";
+  useSending(pending);
+
+  const hasEntry = me !== null;
+  const [hadEntry, setHadEntry] = useState(hasEntry);
+  if (hasEntry && !hadEntry) setHadEntry(true);
+  const { closedMessage, hasLostFocus } = useUpdates();
+  const isClosed = closedMessage !== undefined || result.isClosed;
+  const news = closedMessage ?? (hasEntry ? undefined : explainPage(isFull, hadEntry));
+  // An answer and news about the session take each other's place. An entry that
+  // appears is news too, because joining may have worked after all.
+  const [shown, setShown] = useState({ result, news, hasEntry, message: news });
+  if (shown.result !== result) {
+    setShown({ result, news, hasEntry, message: result.message ?? news });
+  } else if (shown.news !== news || shown.hasEntry !== hasEntry) {
+    setShown({ result, news, hasEntry, message: news });
+  }
 
   useEffect(() => {
     // Catches a choice made before the page became interactive.
     if (firstSelect.current) setFirstChoice(firstSelect.current.value);
   }, []);
 
+  const lastExplained = useRef(result);
   useEffect(() => {
-    form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    // Once for each answer. The page can change later for other reasons.
+    if (lastExplained.current === result) return;
+    const mistake = form.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+    if (!mistake) return;
+    mistake.focus();
+    lastExplained.current = result;
     // Also when `me` goes, because that adds the question about age.
   }, [result, me]);
+
+  const lastHadEntry = useRef(hasEntry);
+  useEffect(() => {
+    // Cancel goes with the entry, and the question about age when there is one.
+    if (lastHadEntry.current !== hasEntry && hasLostFocus()) mainButton.current?.focus();
+    lastHadEntry.current = hasEntry;
+  }, [hasEntry, hasLostFocus]);
 
   const errorProps = (field: keyof typeof errors) => ({
     id: `${id}-${field}`,
@@ -95,6 +140,13 @@ export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
       }}
       // React empties a form after its action. This keeps what the person typed.
       onReset={(event) => event.preventDefault()}
+      // Not every browser gives focus to a checkbox that is pressed.
+      onFocus={() => {
+        if (!pending) onStart();
+      }}
+      onChange={() => {
+        if (!pending) onStart();
+      }}
       className="flex flex-col gap-5"
     >
       <noscript>
@@ -154,9 +206,15 @@ export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
           id={`${id}-willingToSub`}
           name="willingToSub"
           defaultChecked={me?.willingToSub}
+          aria-describedby={`${id}-willingToSub-note`}
           className="size-6 shrink-0"
         />
-        <label htmlFor={`${id}-willingToSub`}>I&apos;m willing to be a sub</label>
+        <div>
+          <label htmlFor={`${id}-willingToSub`}>I&apos;m willing to be a sub</label>
+          <p id={`${id}-willingToSub-note`} className="text-sm text-muted">
+            There are only subs in a team of 8 or more.
+          </p>
+        </div>
       </div>
 
       {!me && (
@@ -176,13 +234,15 @@ export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
 
       {!me && (
         <p>
-          Everyone with the link can see your name. Only the host can see your choices.
+          Everyone with the link can see your name and, once positions are assigned, your
+          team, your position and whether you&apos;re a sub. Only the host can see your
+          choices.
         </p>
       )}
-      <Problem message={message} isWaiting={pending} />
+      <Problem message={shown.message} isWaiting={pending} />
       <div className="flex flex-wrap gap-3">
         {/* Not `disabled`, which would make keyboard users lose their place. */}
-        <button aria-disabled={pending} className={mainButtonStyle}>
+        <button ref={mainButton} aria-disabled={pending} className={mainButtonStyle}>
           {pending ? waiting : me ? "Save changes" : "Join"}
         </button>
         {me && (
@@ -190,7 +250,14 @@ export function EntryForm({ joinCode, me, onSend, onSaved, onCancel }: Props) {
             type="button"
             aria-disabled={pending}
             onClick={() => {
-              if (!pending) onCancel();
+              if (pending) return;
+              if (!isClosed) return onCancel();
+              // Together, so that the entry doesn't show before the page says
+              // that the session isn't available.
+              startTransition(() => {
+                onCancel();
+                router.refresh();
+              });
             }}
             className={otherButtonStyle}
           >

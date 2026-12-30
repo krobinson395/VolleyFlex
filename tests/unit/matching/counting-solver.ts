@@ -1,5 +1,6 @@
 /**
- * Finds the best value for up to 14 players. Independent of the engine.
+ * Finds the best value for up to 14 players, or about 16 in several teams whose
+ * places are filled together. Independent of the engine.
  *
  * Players are added one at a time. Two partial lineups that have filled the
  * same number of starting and sub places at every position can be completed in
@@ -11,11 +12,9 @@ import {
   compareValues,
   doubledSpread,
   playerCost,
-  startingPlaces,
-  SUB_LIMITS,
-  subCount,
   type LineupValue,
 } from "./spec-rules";
+import { pooledPlaces } from "./team-rules";
 
 interface PartialLineup {
   counts: number[];
@@ -30,22 +29,25 @@ export interface CountingResult {
   ways: number;
 }
 
-export function solveByCounting(players: readonly Player[]): CountingResult {
-  const n = players.length;
-  const places = startingPlaces(n);
+/** `sizes` lists the team sizes, largest first. */
+export function solveByCounting(
+  players: readonly Player[],
+  sizes: readonly number[] = [players.length],
+): CountingResult {
+  const { starters, subLimits } = pooledPlaces(sizes);
   // Slots 0 to 4 are starters and 5 to 9 are subs, in POSITIONS order.
   const limits = [
-    ...POSITIONS.map((p) => places[p]),
-    ...POSITIONS.map((p) => Math.min(SUB_LIMITS[p], subCount(n))),
+    ...POSITIONS.map((p) => starters[p]),
+    ...POSITIONS.map((p) => subLimits[p]),
   ];
-  const weights = limits.map((_, i) => 4 ** i);
+  const weights = limits.map((_, i) => 32 ** i);
 
   let layer = new Map<number, PartialLineup>([
     [0, { counts: limits.map(() => 0), cost: [0, 0, 0, 0], ways: 1 }],
   ]);
   for (const player of players) {
     const costs = limits.map((_, i) =>
-      playerCost(player, n, POSITIONS[i % 5], i >= 5),
+      playerCost(player, sizes[0], POSITIONS[i % 5], i >= 5),
     );
     const next = new Map<number, PartialLineup>();
     for (const [key, { counts, cost, ways }] of layer) {

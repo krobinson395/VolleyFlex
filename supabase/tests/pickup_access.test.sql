@@ -73,6 +73,14 @@ returns text language sql as $$
   )), ''), 'ok')
 $$;
 
+-- Read through JSON, so that a missing column fails one test and not the file.
+create function pg_temp.entries_version(join_code text) returns jsonb language plpgsql as $$
+begin
+  return (
+    select to_jsonb(s) -> 'entries_version' from public.pickup_sessions s where s.join_code = $1
+  );
+end $$;
+
 -- What is really stored for a session, apart from the joining time.
 create function pg_temp.stored(join_code text) returns jsonb language plpgsql as $$
 begin
@@ -84,7 +92,7 @@ begin
   );
 end $$;
 
-select plan(70);
+select plan(71);
 
 -- Direct access to the tables
 
@@ -124,9 +132,9 @@ select set_eq(
   $$,
   array[
     'create_pickup_session', 'get_pickup_session', 'get_pickup_session_as_host',
-    'save_pickup_entry', 'remove_pickup_entry'
+    'save_pickup_entry', 'remove_pickup_entry', 'save_pickup_teams'
   ],
-  'QUAL-3: the five pickup functions run with their own rights and an empty search path'
+  'QUAL-3: the six pickup functions run with their own rights and an empty search path'
 );
 
 select is(
@@ -139,7 +147,8 @@ from unnest(array[
   'get_pickup_session(''x'')',
   'get_pickup_session_as_host(''x'')',
   'save_pickup_entry(''x'', ''x'', ''x'', ''fill'', null, false, true)',
-  'remove_pickup_entry(''x'', ''x'')'
+  'remove_pickup_entry(''x'', ''x'')',
+  'save_pickup_teams(''x'', 1, ''[]'')'
 ]) call;
 
 -- Two sessions. Aster and Bramble are in the first, Clover is in the second.
@@ -189,7 +198,10 @@ select is(
 
 select is(
   pg_temp.look(:'code') - 'closesAt',
-  '{"isFull": false, "players": [{"name": "Aster"}, {"name": "Bramble"}], "me": null}',
+  '{
+    "isFull": false, "teamsStatus": null, "me": null,
+    "players": [{"name": "Aster", "placement": null}, {"name": "Bramble", "placement": null}]
+  }',
   'PICK-7: the join code shows names in joining order, and nothing else'
 );
 select is(
@@ -200,16 +212,24 @@ select is(
 select is(
   pg_temp.look(:'code', :'aster') - 'closesAt',
   '{
-    "isFull": false, "players": [{"name": "Aster"}, {"name": "Bramble"}],
-    "me": {"name": "Aster", "firstChoice": "libero", "secondChoice": "middle", "willingToSub": true}
+    "isFull": false, "teamsStatus": null,
+    "players": [{"name": "Aster", "placement": null}, {"name": "Bramble", "placement": null}],
+    "me": {
+      "name": "Aster", "firstChoice": "libero", "secondChoice": "middle", "willingToSub": true,
+      "placement": null
+    }
   }',
   'PICK-7: a player also sees their own choices, but not the second player''s'
 );
 select is(
   pg_temp.look(:'code', :'bramble') - 'closesAt',
   '{
-    "isFull": false, "players": [{"name": "Aster"}, {"name": "Bramble"}],
-    "me": {"name": "Bramble", "firstChoice": "fill", "secondChoice": null, "willingToSub": false}
+    "isFull": false, "teamsStatus": null,
+    "players": [{"name": "Aster", "placement": null}, {"name": "Bramble", "placement": null}],
+    "me": {
+      "name": "Bramble", "firstChoice": "fill", "secondChoice": null, "willingToSub": false,
+      "placement": null
+    }
   }',
   'PICK-7: a player also sees their own choices, but not the first player''s'
 );
@@ -238,7 +258,10 @@ from (values
 
 select is(
   pg_temp.look(:'other_code', :'aster') - 'closesAt',
-  '{"isFull": false, "players": [{"name": "Clover"}], "me": null}',
+  '{
+    "isFull": false, "teamsStatus": null, "me": null,
+    "players": [{"name": "Clover", "placement": null}]
+  }',
   'QUAL-3: another session''s join code shows only that session'
 );
 
@@ -249,9 +272,17 @@ select is(
   jsonb_build_object(
     'joinCode', :'code',
     'isFull', false,
+    'teamsStatus', null,
+    'entriesVersion', pg_temp.entries_version(:'code'),
     'players', '[
-      {"name": "Aster", "firstChoice": "libero", "secondChoice": "middle", "willingToSub": true},
-      {"name": "Bramble", "firstChoice": "fill", "secondChoice": null, "willingToSub": false}
+      {
+        "name": "Aster", "firstChoice": "libero", "secondChoice": "middle", "willingToSub": true,
+        "placement": null
+      },
+      {
+        "name": "Bramble", "firstChoice": "fill", "secondChoice": null, "willingToSub": false,
+        "placement": null
+      }
     ]'::jsonb
   ),
   'PICK-7: the host sees the join code and every player''s choices, but no tokens'
@@ -261,8 +292,13 @@ select is(
   jsonb_build_object(
     'joinCode', :'other_code',
     'isFull', false,
+    'teamsStatus', null,
+    'entriesVersion', pg_temp.entries_version(:'other_code'),
     'players', '[
-      {"name": "Clover", "firstChoice": "setter", "secondChoice": "fill", "willingToSub": false}
+      {
+        "name": "Clover", "firstChoice": "setter", "secondChoice": "fill", "willingToSub": false,
+        "placement": null
+      }
     ]'::jsonb
   ),
   'QUAL-3: another host sees only their own session'

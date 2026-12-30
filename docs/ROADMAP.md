@@ -47,7 +47,8 @@ Then:
 - [ ] **Before milestone 3:** write a short privacy policy, because pickup collects names. The draft is in [PRIVACY.md](PRIVACY.md)
 - [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Free Supabase projects pause after a week of inactivity, and a paused project can't run its own jobs. Either start the deletion from Vercel's daily job, or pay for Supabase
 - [ ] **Before milestone 3 goes live:** create the hosted database, turn off automatic access to new tables and functions in its settings, and run the access tests against it
-- [ ] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit how fast one visitor can start and join sessions
+- [ ] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit how fast one visitor or device can start and join sessions and change entries. Someone who changes their entry nonstop could otherwise keep the host from assigning positions
+- [ ] **Before milestone 3 goes live:** make weak signal safe. If a page's update never gets an answer, "Join" and "Assign positions" wait behind it with no message, for as long as it hangs. Then try joining, unlocking and Back on a real iPhone and Android phone
 - [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money

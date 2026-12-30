@@ -13,7 +13,13 @@ import { ClosingTime } from "./closing-time";
 import { EntryForm } from "./entry-form";
 import { PlayerName } from "./player-name";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
-import { headingStyle, mainButtonStyle, otherButtonStyle } from "./styles";
+import {
+  headingStyle,
+  mainButtonStyle,
+  otherButtonStyle,
+  subheadingStyle,
+} from "./styles";
+import { useSending, useUpdates } from "./updates";
 
 const HEADINGS = {
   join: "Join this pickup session",
@@ -28,12 +34,15 @@ interface Props {
   closesAt: string;
   isFull: boolean;
   me: Entry | null;
+  /** What a player who has joined is told about their place. */
+  standing: { place: string | null; note: string | null };
 }
 
 /** Everything about this device's own entry: joining, changing and removing it. */
-export function EntryPanel({ joinCode, closesAt, isFull, me }: Props) {
+export function EntryPanel({ joinCode, closesAt, isFull, me, standing }: Props) {
   const [step, setStep] = useState<"joined" | "change" | "remove">("joined");
-  // A form that has been sent stays, with its answers, if there is no place left.
+  // A form someone has started stays, with its answers, even if the session fills
+  // up, or this device joins or loses its entry in another tab.
   const [keepsForm, setKeepsForm] = useState(false);
   function showEntry() {
     setStep("joined");
@@ -41,8 +50,15 @@ export function EntryPanel({ joinCode, closesAt, isFull, me }: Props) {
   }
 
   let view: keyof typeof HEADINGS = step;
-  if (!me) view = isFull && !keepsForm ? "full" : "join";
+  if (!me) view = isFull && !keepsForm && step !== "change" ? "full" : "join";
+  else if (step === "joined" && keepsForm) view = "change";
   const showsForm = view === "join" || view === "change";
+
+  const { setHasStartedForm, mayMoveFocus } = useUpdates();
+  const isStarted = showsForm && keepsForm;
+  useEffect(() => {
+    setHasStartedForm(isStarted);
+  }, [setHasStartedForm, isStarted]);
 
   // Moves keyboard and screen reader users along when the screen changes. While
   // the form stays, it moves them to its own mistakes instead.
@@ -50,9 +66,9 @@ export function EntryPanel({ joinCode, closesAt, isFull, me }: Props) {
   const screen = showsForm ? "form" : view;
   const lastScreen = useRef(screen);
   useEffect(() => {
-    if (lastScreen.current !== screen) heading.current?.focus();
+    if (lastScreen.current !== screen && mayMoveFocus()) heading.current?.focus();
     lastScreen.current = screen;
-  }, [screen]);
+  }, [screen, mayMoveFocus]);
 
   return (
     <section className="flex flex-col gap-5">
@@ -61,13 +77,15 @@ export function EntryPanel({ joinCode, closesAt, isFull, me }: Props) {
       </h1>
 
       {view === "full" && (
-        <p>Every place is taken. If someone leaves, you can reload this page to join.</p>
+        <p>Every place is taken. If someone leaves, press Refresh to join.</p>
       )}
 
       {showsForm && (
         <EntryForm
           joinCode={joinCode}
           me={me}
+          isFull={isFull}
+          onStart={() => setKeepsForm(true)}
           onSend={() => setKeepsForm(true)}
           onSaved={showEntry}
           onCancel={showEntry}
@@ -76,6 +94,8 @@ export function EntryPanel({ joinCode, closesAt, isFull, me }: Props) {
 
       {me && view === "joined" && (
         <>
+          {standing.place && <p className={subheadingStyle}>{standing.place}</p>}
+          {standing.note && <p>{standing.note}</p>}
           <EntryDetails entry={me} />
           <p>
             To make changes later, open the same link on this device. The session
@@ -139,6 +159,7 @@ function RemoveQuestion({
     },
     {},
   );
+  useSending(pending);
   return (
     <form
       action={remove}

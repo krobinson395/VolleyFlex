@@ -3,7 +3,7 @@
  * bug. Nothing here uses the engine.
  */
 import { describe, expect, it } from "vitest";
-import type { Player } from "@/matching/types";
+import type { Placement, Player } from "@/matching/types";
 import {
   ruleCases,
   seasonGroup,
@@ -21,12 +21,14 @@ import {
   randomGroup,
 } from "./helpers";
 import {
+  compareValues,
   effectiveChoices,
   gotFirstChoice,
   lineupProblems,
   priorityOf,
   valueOf,
 } from "./spec-rules";
+import { canBeImproved, pooledPlaces, splitSizes } from "./team-rules";
 
 describe("the comparison solvers match hand-worked results", () => {
   it.each([...workedExamples, ...ruleCases])("$name", ({ players, best }) => {
@@ -163,5 +165,110 @@ describe("the rules themselves never punish priority", () => {
         expect(volunteered, message).not.toContain(false);
       }
     }
+  }, 60_000);
+});
+
+describe("several teams whose places are filled together", () => {
+  it("M-11, M-12: the places for 13 and 17 players in two teams, worked out by hand", () => {
+    expect(splitSizes(13, 2)).toEqual([7, 6]);
+    expect(pooledPlaces([7, 6])).toEqual({
+      starters: { setter: 2, outside: 4, middle: 4, opposite: 2, libero: 1 },
+      subLimits: { setter: 0, outside: 0, middle: 0, opposite: 0, libero: 0 },
+      totalSubs: 0,
+    });
+    expect(splitSizes(17, 2)).toEqual([9, 8]);
+    expect(pooledPlaces([9, 8])).toEqual({
+      starters: { setter: 2, outside: 4, middle: 4, opposite: 2, libero: 2 },
+      // One team has 2 subs and the other has 1.
+      subLimits: { setter: 0, outside: 3, middle: 3, opposite: 2, libero: 2 },
+      totalSubs: 3,
+    });
+  });
+
+  it.each([10, 11])("the two solvers agree on random groups of %i in two teams", (size) => {
+    const random = new Random(1100 + size);
+    const sizes = splitSizes(size, 2);
+    for (let i = 0; i < 6; i++) {
+      const players = randomGroup(random, size);
+      const exhaustive = solveExhaustively(players, sizes);
+      const counting = solveByCounting(players, sizes);
+      expect(counting.value, describeGroup(players)).toEqual(exhaustive.value);
+      expect(counting.ways, describeGroup(players)).toBe(exhaustive.best.length);
+    }
+  }, 60_000);
+
+  /** Swaps pairs of players for as long as that makes the lineup better. */
+  function improveBySwapping(players: readonly Player[], start: Placement[], attending: number) {
+    let lineup = start;
+    for (let improved = true; improved; ) {
+      improved = false;
+      for (let a = 0; a < lineup.length; a++) {
+        for (let b = 0; b < a; b++) {
+          const swapped = lineup.map((p, i) =>
+            i === a || i === b
+              ? { ...lineup[i === a ? b : a], playerId: p.playerId }
+              : p,
+          );
+          const order = compareValues(
+            valueOf(players, swapped, attending),
+            valueOf(players, lineup, attending),
+          );
+          if (order < 0) {
+            lineup = swapped;
+            improved = true;
+          }
+        }
+      }
+    }
+    return lineup;
+  }
+
+  // Lineups that no single swap improves are often the best, but not always, so
+  // they test both answers.
+  it.each([
+    [8, 1],
+    [13, 1],
+    [11, 2],
+    [15, 2],
+    [16, 2],
+  ])("the check for a better lineup agrees with counting for %i players in %i team(s)", (size, teams) => {
+    const random = new Random(1200 + size);
+    const sizes = splitSizes(size, teams);
+    const { starters, subLimits, totalSubs } = pooledPlaces(sizes);
+    const answers = { best: 0, notBest: 0 };
+    for (let i = 0; i < (size > 13 ? 20 : 40); i++) {
+      const players = randomGroup(random, size).map((p) => ({
+        ...p,
+        missPoints: 0,
+        subAppearances: 0,
+      }));
+      const { value } = solveByCounting(players, sizes);
+      for (let j = 0; j < 4; j++) {
+        const places = (limits: Record<string, number>, isSub: boolean) =>
+          Object.entries(limits).flatMap(([position, count]) =>
+            Array.from({ length: count }, () => ({
+              position: position as Placement["position"],
+              isSub,
+            })),
+          );
+        const spots = random.shuffle([
+          ...places(starters, false),
+          ...random.shuffle(places(subLimits, true)).slice(0, totalSubs),
+        ]);
+        const lineup = improveBySwapping(
+          players,
+          players.map(({ id }, k) => ({ playerId: id, ...spots[k] })),
+          sizes[0],
+        );
+        const isBest = compareValues(valueOf(players, lineup, sizes[0]), value) === 0;
+        expect(
+          canBeImproved(players, sizes, lineup),
+          details(`group ${i}`, players, lineup),
+        ).toBe(!isBest);
+        answers[isBest ? "best" : "notBest"]++;
+      }
+    }
+    expect(answers.best).toBeGreaterThan(3);
+    expect(answers.notBest).toBeGreaterThan(3);
   }, 60_000);
 });

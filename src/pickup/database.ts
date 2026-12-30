@@ -1,5 +1,6 @@
 import "server-only";
 import type { Entry } from "./entry";
+import type { Placed, TeamPlace, TeamsStatus } from "./teams";
 
 /**
  * The only code that talks to the database. Every function here runs one of the
@@ -10,16 +11,20 @@ export interface PickupSession {
   /** An ISO date and time. */
   closesAt: string;
   isFull: boolean;
-  players: { name: string }[];
+  teamsStatus: TeamsStatus;
+  players: ({ name: string } & Placed)[];
   /** This device's own entry. */
-  me: Entry | null;
+  me: (Entry & Placed) | null;
 }
 
 export interface HostedSession {
   joinCode: string;
   closesAt: string;
   isFull: boolean;
-  players: Entry[];
+  teamsStatus: TeamsStatus;
+  /** Goes up when the players change, other than their names. */
+  entriesVersion: number;
+  players: (Entry & Placed)[];
 }
 
 const REFUSALS = [
@@ -27,6 +32,8 @@ const REFUSALS = [
   "session_full",
   "not_adult",
   "invalid_entry",
+  "players_changed",
+  "invalid_teams",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -136,6 +143,23 @@ export async function removeEntry(
   const { refusal } = await call("remove_pickup_entry", {
     p_join_code: joinCode,
     p_device_token: deviceToken,
+  });
+  return refusal;
+}
+
+/**
+ * Replaces the session's teams. `places` has one place for each player, in the
+ * order they joined, and `entriesVersion` says which players it was made for.
+ */
+export async function saveTeams(
+  hostToken: string,
+  entriesVersion: number,
+  places: readonly TeamPlace[],
+): Promise<Refusal | null> {
+  const { refusal } = await call("save_pickup_teams", {
+    p_host_token: hostToken,
+    p_entries_version: entriesVersion,
+    p_placements: places,
   });
   return refusal;
 }

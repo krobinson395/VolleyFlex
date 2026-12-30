@@ -1,17 +1,15 @@
 /**
  * Finds the best lineups by trying every valid one. Independent of the engine.
- * Practical up to 9 players.
+ * Practical up to 9 players, or 11 in two teams whose places are filled together.
  */
 import { POSITIONS, type Placement, type Player } from "@/matching/types";
 import {
   compareValues,
   doubledSpread,
   playerCost,
-  startingPlaces,
-  SUB_LIMITS,
-  subCount,
   type LineupValue,
 } from "./spec-rules";
+import { pooledPlaces } from "./team-rules";
 
 export interface ExhaustiveResult {
   value: LineupValue;
@@ -19,15 +17,19 @@ export interface ExhaustiveResult {
   best: Placement[][];
 }
 
-export function solveExhaustively(players: readonly Player[]): ExhaustiveResult {
+/** `sizes` lists the team sizes, largest first. */
+export function solveExhaustively(
+  players: readonly Player[],
+  sizes: readonly number[] = [players.length],
+): ExhaustiveResult {
   const n = players.length;
-  const places = startingPlaces(n);
+  const { starters, subLimits, totalSubs } = pooledPlaces(sizes);
   const options = POSITIONS.flatMap((position) => [
-    { position, isSub: false, limit: places[position] },
-    { position, isSub: true, limit: subCount(n) > 0 ? SUB_LIMITS[position] : 0 },
+    { position, isSub: false, limit: starters[position] },
+    { position, isSub: true, limit: subLimits[position] },
   ]).filter((option) => option.limit > 0);
   const costs = players.map((player) =>
-    options.map((o) => playerCost(player, n, o.position, o.isSub)),
+    options.map((o) => playerCost(player, sizes[0], o.position, o.isSub)),
   );
 
   const used = options.map(() => 0);
@@ -78,7 +80,7 @@ export function solveExhaustively(players: readonly Player[]): ExhaustiveResult 
     }
   }
 
-  visit(0, subCount(n), 0, 0, 0, 0);
+  visit(0, totalSubs, 0, 0, 0, 0);
   if (bestValue === null) throw new Error("No valid lineup exists");
   return {
     value: bestValue,

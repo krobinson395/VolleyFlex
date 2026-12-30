@@ -329,6 +329,7 @@ test("PICK-8 a player can change their entry", async ({ page }) => {
       firstChoice: "outside",
       secondChoice: "opposite",
       willingToSub: false,
+      placement: null,
     },
   ]);
 });
@@ -396,6 +397,7 @@ test("PICK-8 a second device cannot change the first one's entry", async ({
       firstChoice: "libero",
       secondChoice: "middle",
       willingToSub: true,
+      placement: null,
     },
   ]);
 });
@@ -486,6 +488,7 @@ test("PICK-2 PICK-9 form mistakes are explained and nothing typed is lost", asyn
       firstChoice: "middle",
       secondChoice: "setter",
       willingToSub: true,
+      placement: null,
     },
   ]);
 });
@@ -534,7 +537,13 @@ test("PICK-2 Fill as a first choice hides the second choice", async ({
   await button(page, "Join").click();
   await expect(heading(page, "You're in")).toBeVisible();
   expect((await getAsHost(session)).players).toEqual([
-    { name: "Bramble", firstChoice: "fill", secondChoice: null, willingToSub: false },
+    {
+      name: "Bramble",
+      firstChoice: "fill",
+      secondChoice: null,
+      willingToSub: false,
+      placement: null,
+    },
   ]);
 });
 
@@ -589,6 +598,7 @@ test("QUAL-2 someone can join using only the keyboard", async ({ page }) => {
       firstChoice: "opposite",
       secondChoice: "libero",
       willingToSub: true,
+      placement: null,
     },
   ]);
 });
