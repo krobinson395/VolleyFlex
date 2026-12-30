@@ -6,6 +6,7 @@ const heading = "font-bold tracking-tight wrap-anywhere";
 export const titleStyle = `${heading} text-[min(2.25rem,14vw)]/[1.2]`;
 export const headingStyle = `${heading} text-[min(1.875rem,12vw)]/[1.2]`;
 export const subheadingStyle = "text-xl font-semibold";
+export const warningStyle = "border-l-4 border-accent pl-3 font-medium";
 
 const button =
   "min-h-11 rounded-md border border-foreground px-5 py-2 font-semibold disabled:opacity-60 aria-disabled:opacity-60";

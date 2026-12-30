@@ -29,7 +29,7 @@ export default async function JoinPage({ params }: PageProps<"/pickup/[joinCode]
   }
   if (!session) notFound();
 
-  const { closesAt, isFull, teamsStatus, players, me } = session;
+  const { closesAt, isFull, isOpen, teamsStatus, players, me } = session;
   const isOnlyTeam = teamCountOf(players) === 1;
   return (
     <KeptUpToDate update={updateJoinPage} secret={joinCode}>
@@ -38,6 +38,7 @@ export default async function JoinPage({ params }: PageProps<"/pickup/[joinCode]
         joinCode={joinCode}
         closesAt={closesAt}
         isFull={isFull}
+        isOpen={isOpen}
         me={me}
         standing={describeStanding(me?.placement ?? null, teamsStatus, isOnlyTeam)}
       />

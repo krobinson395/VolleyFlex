@@ -22,6 +22,7 @@ VolleyFlex helps volleyball players form teams. You can use pickup mode without 
 - that you confirmed you're 18 or older
 - the team and position you're given
 - when you joined and confirmed your age
+- a random ID that tells your entry apart from the others
 
 **When a host adds you**, we store the same details, as entered by the host. The host confirms that you're 18 or older.
 
@@ -52,6 +53,7 @@ A pickup session closes 7 days after it's created, and nobody can open it after 
 ## Your choices
 
 - **Change or remove your entry** at any time, from the device you joined on.
+- **The session's host** can also change or remove your entry.
 - **Added by the host, or lost access?** Ask the session's host to change or remove your entry, or contact us.
 - **Ask us** for a copy of your information, or to delete it sooner. Depending on where you live, you may have more rights under your local privacy law.
 

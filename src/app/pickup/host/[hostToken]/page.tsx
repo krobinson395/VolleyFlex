@@ -4,15 +4,14 @@ import { PageTitle } from "@/app/page-title";
 import { MIN_PLAYERS } from "@/matching/rules";
 import { updateHostPage } from "@/pickup/actions";
 import { DatabaseError, getSessionAsHost } from "@/pickup/database";
-import { describeChoices } from "@/pickup/entry";
 import { ClosingTime } from "@/pickup/screens/closing-time";
+import { HostPlayers } from "@/pickup/screens/host-players";
 import { Lineups } from "@/pickup/screens/lineups";
 import { MakeTeams } from "@/pickup/screens/make-teams";
-import { PlayerName } from "@/pickup/screens/player-name";
 import { ShareLinks } from "@/pickup/screens/share-links";
-import { headingStyle, subheadingStyle } from "@/pickup/screens/styles";
+import { headingStyle } from "@/pickup/screens/styles";
 import { Unreachable } from "@/pickup/screens/unreachable";
-import { KeptUpToDate, WithRefresh } from "@/pickup/screens/updates";
+import { KeptUpToDate } from "@/pickup/screens/updates";
 import { startingTeamCount, teamCountOf, teamOptions } from "@/pickup/teams";
 
 // Every part of this page depends on the session, so there is nothing to show early.
@@ -34,11 +33,13 @@ export default async function HostPage({
   }
   if (!session) notFound();
 
-  const { joinCode, closesAt, isFull, teamsStatus, players } = session;
+  const { joinCode, closesAt, isFull, isOpen, teamsStatus, players } = session;
   const outdated =
     players.length < MIN_PLAYERS
       ? "The players have changed since."
       : "The players have changed since. Reshuffle to include everyone.";
+  const outOfDate =
+    teamCountOf(players) > 1 ? "The teams are out of date." : "The lineup is out of date.";
   return (
     <KeptUpToDate update={updateHostPage} secret={hostToken}>
       <PageTitle title="Your pickup session" />
@@ -47,7 +48,7 @@ export default async function HostPage({
         <p>
           Closes <ClosingTime closesAt={closesAt} />. Nobody can open it after that.
         </p>
-        <ShareLinks joinCode={joinCode} hostToken={hostToken} />
+        <ShareLinks joinCode={joinCode} hostToken={hostToken} isOpen={isOpen} />
       </section>
 
       <MakeTeams
@@ -66,22 +67,14 @@ export default async function HostPage({
         />
       )}
 
-      <section className="flex flex-col gap-3">
-        <WithRefresh>
-          <h2 className={subheadingStyle}>Players ({players.length})</h2>
-        </WithRefresh>
-        {isFull && <p>This session is full.</p>}
-        {players.length === 0 && <p>Nobody has joined yet.</p>}
-        <ol className="list-decimal space-y-3 pl-8">
-          {players.map((player, index) => (
-            <li key={index}>
-              <PlayerName name={player.name} isBold />
-              <p>{describeChoices(player)}</p>
-              {player.willingToSub && <p>Willing to be a sub</p>}
-            </li>
-          ))}
-        </ol>
-      </section>
+      <HostPlayers
+        hostToken={hostToken}
+        players={players}
+        isFull={isFull}
+        warning={
+          teamsStatus === "outdated" && players.length >= MIN_PLAYERS && outOfDate
+        }
+      />
     </KeptUpToDate>
   );
 }

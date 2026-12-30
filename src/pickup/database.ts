@@ -1,5 +1,5 @@
 import "server-only";
-import type { Entry } from "./entry";
+import type { Entry, HostedEntry } from "./entry";
 import type { Placed, TeamPlace, TeamsStatus } from "./teams";
 
 /**
@@ -11,6 +11,8 @@ export interface PickupSession {
   /** An ISO date and time. */
   closesAt: string;
   isFull: boolean;
+  /** False while the host has closed it to new players. */
+  isOpen: boolean;
   teamsStatus: TeamsStatus;
   players: ({ name: string } & Placed)[];
   /** This device's own entry. */
@@ -21,19 +23,22 @@ export interface HostedSession {
   joinCode: string;
   closesAt: string;
   isFull: boolean;
+  isOpen: boolean;
   teamsStatus: TeamsStatus;
   /** Goes up when the players change, other than their names. */
   entriesVersion: number;
-  players: (Entry & Placed)[];
+  players: (HostedEntry & Placed)[];
 }
 
 const REFUSALS = [
   "session_unavailable",
   "session_full",
+  "not_open",
   "not_adult",
   "invalid_entry",
   "players_changed",
   "invalid_teams",
+  "player_gone",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -51,6 +56,10 @@ export const isPickupOn = () => Boolean(process.env.SUPABASE_URL);
  */
 const isSecret = (value: unknown): value is string =>
   typeof value === "string" && /^[\w-]{1,100}$/.test(value);
+
+/** The database gives an error of its own for an ID that isn't a UUID. */
+const isPlayerId = (value: unknown): value is string =>
+  typeof value === "string" && /^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/i.test(value);
 
 type Answer = { data: unknown; refusal: null } | { data: null; refusal: Refusal };
 
@@ -162,4 +171,66 @@ export async function saveTeams(
     p_placements: places,
   });
   return refusal;
+}
+
+/** Runs one of the host's functions. Gives back why it was refused, if it was. */
+async function callAsHost(
+  name: string,
+  hostToken: unknown,
+  args: object,
+): Promise<Refusal | null> {
+  if (!isPickupOn() || !isSecret(hostToken)) return "session_unavailable";
+  const { refusal } = await call(name, { p_host_token: hostToken, ...args });
+  return refusal;
+}
+
+/** The host picks the ID. Adding the same ID again changes that player instead. */
+export async function addPlayer(
+  hostToken: unknown,
+  playerId: unknown,
+  entry: Entry,
+  isAdult: boolean,
+): Promise<Refusal | null> {
+  if (!isPlayerId(playerId)) return "invalid_entry";
+  return callAsHost("add_pickup_player", hostToken, {
+    p_player_id: playerId,
+    p_name: entry.name,
+    p_first_choice: entry.firstChoice,
+    p_second_choice: entry.secondChoice,
+    p_willing_to_sub: entry.willingToSub,
+    p_is_adult: isAdult,
+  });
+}
+
+export async function changePlayer(
+  hostToken: unknown,
+  playerId: unknown,
+  entry: Entry,
+): Promise<Refusal | null> {
+  if (!isPlayerId(playerId)) return "invalid_entry";
+  return callAsHost("change_pickup_player", hostToken, {
+    p_player_id: playerId,
+    p_name: entry.name,
+    p_first_choice: entry.firstChoice,
+    p_second_choice: entry.secondChoice,
+    p_willing_to_sub: entry.willingToSub,
+  });
+}
+
+export async function removePlayer(
+  hostToken: unknown,
+  playerId: unknown,
+): Promise<Refusal | null> {
+  if (!isPlayerId(playerId)) return "invalid_entry";
+  return callAsHost("remove_pickup_player", hostToken, { p_player_id: playerId });
+}
+
+/** Closes a session to new players, or opens it again. */
+export async function setOpen(hostToken: unknown, isOpen: boolean): Promise<Refusal | null> {
+  return callAsHost("set_pickup_open", hostToken, { p_is_open: isOpen });
+}
+
+/** Deletes every session whose 7 days are over, with its players. */
+export async function deleteClosedSessions(): Promise<void> {
+  await call("delete_closed_pickup_sessions");
 }

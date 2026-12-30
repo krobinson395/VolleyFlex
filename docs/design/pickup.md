@@ -1,6 +1,6 @@
 # Pickup mode design
 
-How pickup is built. [SPEC.md](../SPEC.md) says what it must do, and wins if they disagree. This covers starting, sharing and joining a session, and then [making teams](#making-teams). Host tools and deletion come later.
+How pickup is built. [SPEC.md](../SPEC.md) says what it must do, and wins if they disagree. This covers starting, sharing and joining a session, then [making teams](#making-teams), [host tools](#host-tools) and [deleting closed sessions](#deleting-closed-sessions). Where a later section changes something described earlier, the later one is right.
 
 ## Who can do what
 
@@ -9,7 +9,7 @@ Pickup has no accounts, so everything depends on three secrets:
 | Secret | Who has it | What it allows |
 |---|---|---|
 | Join code | Anyone with the join link | See names, and join |
-| Host token | Anyone with the host link | See everything about the session |
+| Host token | Anyone with the host link | See everything about the session, make teams, add, change and remove players, and close the session to new players |
 | Device token | The device that joined, in a cookie | See, change and remove that one entry |
 
 - All three are random and can't be guessed. The database stores only a SHA-256 hash of the host and device tokens.
@@ -146,7 +146,7 @@ A section with the heading "Make teams", or "Assign positions" when only one tea
 - **5 to 9 players:** "One team of 7." There is nothing to choose.
 - **10 or more:** a dropdown labelled "Number of teams", from the fewest to the most possible, starting at the current number of teams if there are any and it is still possible, or else the suggested number. The host's own pick stays until they assign positions or it stops being possible. After that the dropdown starts again, so an old pick never comes back. Each choice shows its sizes, such as "1 team of 13", "2 teams of 5" or "2 teams of 7 and 6". Each size is named once, largest first.
 - **Button:** "Assign positions" the first time, and "Reshuffle" after that. While waiting it says "Assigning…", in the same way as the join form's button.
-- The page says that everyone with the join link can see the result. After assigning, it says "Tell everyone to open the join link again to see where they play."
+- The page says that everyone with the join link can see the result. After assigning, it says "Tell everyone to open the join link again to see where they play." and, on the next line, "Show or tell anyone without a phone."
 - If the session has closed when the host presses the button, the page changes to "This session isn't available".
 
 ### Showing the result
@@ -176,3 +176,93 @@ The host page and the join page fetch the latest players and teams:
 They don't update by themselves while someone is looking at them. Content that changes on its own needs a way to pause it under WCAG 2.2.2, and it would cost a request every few seconds for every open page.
 
 Updating never takes anything away from the person: a form someone has started stays with everything typed, even if the session fills up, the host's pick in the dropdown stays while it is possible, and keyboard focus doesn't move. It doesn't run while a form is being sent. If it fails because there is no connection, the page stays as it is, and only a pressed "Refresh" says so. "Up to date" never shows after an update that failed, and every press of "Refresh" gets an answer.
+
+## Host tools
+
+Covers PICK-3, and the parts of PICK-8 about the host making changes for someone.
+
+"Closed" already means that a session's 7 days are over. So when the host closes a session to new players, this document and the pages say "closed to new players", and never just "closed".
+
+### What the host can do
+
+- **Add a player**, up to the limit of 42, after confirming that the person is 18 or older. This also works while the session is closed to new players.
+- **Change any player's** name, choices or sub answer, whoever entered them. Age isn't asked again.
+- **Remove any player**, after confirming.
+- **Close the session to new players, and open it again.** Everyone who has joined can still change or remove their own entry.
+
+People the host adds have no device, so only the host can change their entry. If they also join on their own phone they are listed twice, and the host can remove one. A removed player can join again, unless the session is closed to new players.
+
+If two people change the same entry, each save only replaces what that person changed: the name, the choices (both together) or the sub answer. The server compares the form with what it showed when it was opened, and keeps the latest saved answer for the rest. So correcting a name never brings back old choices. If both changed the same thing, the last one to save wins. The server reads the entry and then saves it, so two saves within the same fraction of a second can still undo each other.
+
+### Storage
+
+A new migration adds:
+
+- `pickup_players.player_id`: a random UUID, unique within a session, which tells the host's functions which player is meant. The table's own `id` counts players across every session, so it is never sent to anyone.
+- `pickup_sessions.is_open`: true until the host closes the session to new players.
+- An index on `pickup_sessions.closes_at`, for deleting.
+
+### Functions
+
+| Function | Returns |
+|---|---|
+| `get_pickup_session` | Adds `isOpen`. Never includes a player ID |
+| `get_pickup_session_as_host` | Adds `isOpen`, and `id` (the `player_id`) to each player |
+| `save_pickup_entry` | Raises `not_open` when someone new joins a session that is closed to new players. This comes before `session_full` |
+| `add_pickup_player(p_host_token text, p_player_id uuid, p_name text, p_first_choice text, p_second_choice text, p_willing_to_sub boolean, p_is_adult boolean)` | New. Nothing |
+| `change_pickup_player(p_host_token text, p_player_id uuid, p_name text, p_first_choice text, p_second_choice text, p_willing_to_sub boolean)` | New. Nothing |
+| `remove_pickup_player(p_host_token text, p_player_id uuid)` | New. Nothing, including when there is no such player |
+| `set_pickup_open(p_host_token text, p_is_open boolean)` | New. Nothing |
+
+- Each one checks the host token, and only ever touches players in that session. A player ID from another session behaves like one that doesn't exist.
+- They raise `session_unavailable`, `session_full` (adding), `not_adult` (adding), `player_gone` (changing someone who isn't there) or `invalid_entry` (anything missing or not allowed), and nothing else. A missing host token is `session_unavailable`, like a wrong one. A missing player ID is `invalid_entry`, also when removing.
+- The browser picks the ID for a new player, once for each form it fills in. So if the reply is lost and the host presses "Add player" again, that changes the player just added instead of adding them twice. A different name always counts as a different person and gets a new ID, also after a lost reply, so that nobody is ever replaced without a word. Correcting a name just then can list someone twice, which the host can see and put right. One "18 or older" tick is only ever used for one person. It is cleared whenever someone has been added, even if the host has started typing the next name. If the form was sent, wasn't clearly refused, and the list hasn't shown that player, pressing "Add player" with a different name sends nothing: it clears the tick and asks for it again. For the first second after someone has been added, the tick can't be set, so that a double tap on "Add player" can't tick it for the next person. As soon as the list on the page shows a player with the form's ID, the form is done with that ID: it says "Marlowe added." and empties if nothing was typed since, or else keeps what was typed and picks a new ID, so that the next person never replaces the last one.
+- They lock the session row before touching a player, and do slow work such as hashing before taking the lock, like the functions before them.
+- `entries_version` follows the same rule as before: adding, removing, and changing choices or the sub answer raise it. Changing only a name, or opening and closing to new players, doesn't.
+
+### Host page
+
+**Closing to new players** is under the join link:
+
+- While open: "Players can join with this link." and the button "Close to new players".
+- While closed: "Closed to new players. You can still add people yourself." and the button "Open to new players".
+- A message that it didn't work goes as soon as the page shows that it did, so that trying again never undoes it.
+- After the 7 days, pressing it keeps the forms that are open and says that the session isn't available, as the forms do.
+
+"If you're playing too, open it yourself to join" is a link that opens the join page in a new tab. The text about the host link says that anyone who has it can see everyone's choices, and change or remove players. While there are fewer than 5 players, the page says "Press Refresh to see who has joined."
+
+**Adding** is above the list of players:
+
+- The button "Add a player" opens a form with the same fields as the join form, except that the labels say "Name" instead of "Your name", "Willing to be a sub" and "They're 18 or older". The buttons are "Add player" and "Cancel".
+- After adding, the form says "Marlowe added." and is empty and ready for the next person, with focus on the name. The message goes if that player is removed. While the form is empty after adding someone, "Cancel" says "Done".
+- The form says that people the host adds can't change their entry themselves, and to check with them first.
+- With 42 players there is no "Add a player" button. The page says "This session is full." When the host adds the last player, the form goes, "Marlowe added." stays beside that message, and focus moves there. If someone else takes the last place, a form the host has started stays with everything typed, and says that the session is full.
+- Problems are explained as on the join form, but about someone else: "Enter a name." and "Tick this box to confirm they're 18 or older."
+
+**Changing and removing:**
+
+- Each player in the list has a "Change" button. It opens the form in their place, with "Save changes", "Cancel" and "Remove player".
+- "Remove player" asks "Remove Marlowe?", shows their choices, and has the buttons "Yes, remove" and "Keep player". Afterwards the page says "Marlowe removed." under the "Players" heading.
+- For the first second, "Yes, remove" and the join page's "Yes, remove me" look disabled and do nothing. Otherwise a double tap on the button before can remove someone unseen, because the page moves as the form closes.
+- If the host types while a change is being saved, the form stays open with what they typed.
+- When the teams are outdated and there are at least 5 players, "The lineup is out of date." or "The teams are out of date." shows under the "Players" heading too, because the message beside the lineup can be off the screen.
+- If the player has gone in the meantime, the page says "Marlowe isn't in this session anymore." Nothing is saved, what the host typed stays until they press "Cancel", and there is no "Remove player" button.
+- If the session's 7 days are over, "Cancel" on any of these forms leads to "This session isn't available", as on the join page.
+
+While waiting, the buttons say "Adding…", "Saving…", "Removing…", "Closing…" or "Opening…". Several forms can be open at once, and "Keeping pages up to date" applies to each: updating never closes one, loses anything typed or moves focus.
+
+### Join page
+
+- **Closed to new players:** someone who hasn't joined sees the heading "This session is closed to new players" and "If you'd like to play, ask the host to add you.", with the names or teams as usual. This is shown even if the session is also full. If they had started the form, they are told in the same way as when a session fills up, and what they typed stays.
+- **Removed by the host:** if an open page finds that the player's entry has gone, and they didn't remove it on that page, it says "Your entry has been removed. If that's a mistake, ask the host." under the page's heading, before the form or the message that the session is full or closed to new players. It takes the place of the opening words "Your entry has been removed." used elsewhere, so they never show twice. It stays until they join again or leave the page.
+- **"Keep my entry"** leads to "This session isn't available" if the session turns out to have closed, as "Cancel" already does.
+
+## Deleting closed sessions
+
+Covers the last part of PICK-6: everything in a session is deleted within a day of its 7 days ending.
+
+- `delete_closed_pickup_sessions()` deletes sessions whose `closes_at` has passed, with their players, and returns nothing. It takes the 5,000 that closed first, and skips any that another run is deleting. So a huge backlog can't run into the database's time limit, be undone, and fail the same way every time. On a local database, 5,000 full sessions took 0.15 seconds, and the limit for visitors is 3 seconds. Visitors may run it, because it can only delete what nobody can open anymore, and it reveals nothing about what it deleted.
+- `GET /api/delete-closed-sessions` runs it. It answers 204 when it worked, 500 when it didn't, and 404 while pickup is off. It is never cached. It needs no secret, for the same reason.
+- `vercel.json` has four daily jobs that call it, six hours apart. On Vercel's free plan each job may run only once a day, at any time within its hour, and a run can be missed and isn't repeated. With four, a session is normally gone within 7 hours, and still within a day if two runs in a row are missed.
+- These requests should also keep a free Supabase project from being paused, which happens after a week with little activity. That has to be checked once pickup is live.
+- Vercel only runs the jobs for the live site, never for previews.

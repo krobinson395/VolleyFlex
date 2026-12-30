@@ -157,6 +157,8 @@ test("PICK-8 Keep my entry does nothing while the entry is being removed", async
   await button(page, "Remove my entry").click();
   const nextReply = await holdReplies(page, joinPath(session));
 
+  // It does nothing for the first second.
+  await expect(button(page, "Yes, remove me")).toBeEnabled();
   await press(page, "Yes, remove me");
   await expect(button(page, "Yes, remove me")).toHaveAttribute("aria-disabled", "true");
   await expect(button(page, "Yes, remove me")).toBeFocused();
@@ -180,6 +182,8 @@ for (const [open, send, sending] of [
     await join(page, session, aster);
     await button(page, open).click();
     const nextReply = await holdReplies(page, joinPath(session));
+    // "Yes, remove me" does nothing for the first second.
+    await expect(button(page, send)).toBeEnabled();
     await press(page, send);
     await nextReply("is lost");
     await expect(connectionProblem(page)).toBeVisible();
@@ -291,7 +295,7 @@ test("PICK-6 a full session gives no cookie to someone it can't add", async ({ p
   expect(await page.context().cookies()).toEqual([]);
 });
 
-test("losing the connection is explained, and nothing typed is lost", async ({ page }) => {
+test("losing the connection is explained, and nothing typed is lost", { tag: "@quick" }, async ({ page }) => {
   const session = await createSession();
   await page.goto(joinPath(session));
   await fillForm(page, aster);

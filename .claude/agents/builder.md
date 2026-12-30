@@ -18,8 +18,10 @@ You build one VolleyFlex feature at a time. The coordinator gives you the requir
 - Don't edit the tester's tests. If one looks wrong, stop and explain which spec line it contradicts. You may add tests of your own.
 - Stay on the branch you were given. Never push, merge or change the main branch.
 - When fixing review findings, fix the cause. If you disagree with a finding, say why and leave the code alone.
-- Run `npm run check` before you finish. A hook also runs it when you try to finish, and sends you back once if anything fails.
+- While you work, run only the tests for what you're changing. Before you finish, run the test files for this feature once, and see them pass.
+- Don't run `npm run check`, `npm run check:quick` or the whole browser suite. A hook runs the quick check when you try to finish, and sends you back once if anything fails. The tester runs everything when the feature is finished.
+- Leave wider testing to the tester: trying the feature out as a user, planting mistakes to see if the tests notice, repeating tests that pass, and looking through every size and color mode. Look at a screen you changed once, to see that it's right.
 
 ## Report
 
-Say what you changed and why, the result of each check, and anything unfinished or uncertain. If a check fails, include its output. Never describe failing or skipped work as done.
+Say what you changed and why, which tests you ran and their results, what the tester should look at closely, and anything unfinished or uncertain. If a test fails, include its output. Never describe failing or skipped work as done.

@@ -9,6 +9,11 @@ export interface Entry {
   willingToSub: boolean;
 }
 
+/** An entry as the host sees it, with the ID that says which player is meant. */
+export interface HostedEntry extends Entry {
+  id: string;
+}
+
 export const CHOICES: readonly Choice[] = [...POSITIONS, "fill"];
 
 export const CHOICE_LABELS: Record<Choice, string> = {
@@ -26,17 +31,54 @@ export function describeChoices({ firstChoice, secondChoice }: Entry): string {
   return secondChoice ? `${first}, then ${CHOICE_LABELS[secondChoice]}` : first;
 }
 
+/** What changes together. A second choice only makes sense with its first. */
+const PARTS: readonly (readonly (keyof Entry)[])[] = [
+  ["name"],
+  ["firstChoice", "secondChoice"],
+  ["willingToSub"],
+];
+
+type MaybeEntry = Partial<Record<keyof Entry, unknown>>;
+
+const sameFields = (a: Entry, b: MaybeEntry): (keyof Entry)[] =>
+  PARTS.filter((part) => part.every((field) => a[field] === b[field])).flat();
+
+const pick = (entry: Entry, fields: (keyof Entry)[]): Partial<Entry> =>
+  Object.fromEntries(fields.map((field) => [field, entry[field]]));
+
+export const isSameEntry = (a: Entry, b: Entry): boolean =>
+  sameFields(a, b).length === PARTS.flat().length;
+
+/** What a form showed when it was opened, without what was changed since. */
+export type ShownEntry = Partial<Entry>;
+
+/** The parts of what a form showed that are still the same in what it sends. */
+export const unchangedParts = (sent: Entry, shown: ShownEntry): ShownEntry =>
+  pick(sent, sameFields(sent, shown));
+
+/**
+ * What to save, so that a form only replaces what the person changed in it. The
+ * browser says what it showed, so that can be anything. What isn't in there counts
+ * as changed.
+ */
+export function mergeEntry(sent: Entry, shown: unknown, latest: Entry): Entry {
+  const before: MaybeEntry = typeof shown === "object" && shown !== null ? shown : {};
+  return { ...sent, ...pick(latest, sameFields(sent, before)) };
+}
+
 export type EntryErrors = Partial<
   Record<"name" | "firstChoice" | "secondChoice" | "isAdult", string>
 >;
+
+export const TICK_FOR_THEM = "Tick this box to confirm they're 18 or older.";
 
 const MAX_NAME_LENGTH = 40;
 
 const isChoice = (value: string): value is Choice =>
   (CHOICES as readonly string[]).includes(value);
 
-function nameError(name: string): string | undefined {
-  if (name === "") return "Enter your name.";
+function nameError(name: string, isOwn: boolean): string | undefined {
+  if (name === "") return isOwn ? "Enter your name." : "Enter a name.";
   // Counts characters the way the database does, so an emoji is one, not two.
   if ([...name].length > MAX_NAME_LENGTH) {
     return `Use ${MAX_NAME_LENGTH} characters or fewer.`;
@@ -46,11 +88,13 @@ function nameError(name: string): string | undefined {
 }
 
 /**
- * Reads the join form. Anyone can send anything here, so fields may be missing,
- * unknown or files. The database checks the same rules again.
+ * Reads the join form, or the host's form for someone else. Anyone can send
+ * anything here, so fields may be missing, unknown or files. The database checks
+ * the same rules again.
  */
 export function readEntry(
   form: FormData,
+  isOwn = true,
 ): { entry: Entry; errors: null } | { entry: null; errors: EntryErrors } {
   const text = (field: string) => {
     const value = form.get(field);
@@ -61,7 +105,7 @@ export function readEntry(
   const second = text("secondChoice");
 
   const errors: EntryErrors = {};
-  const badName = nameError(name);
+  const badName = nameError(name, isOwn);
   if (badName) errors.name = badName;
   if (!isChoice(first)) {
     errors.firstChoice = "Choose a position, or Fill.";
@@ -69,7 +113,7 @@ export function readEntry(
     if (!isChoice(second)) {
       errors.secondChoice = "Choose a second position, or Fill.";
     } else if (second === first) {
-      errors.secondChoice = "Choose something different from your first choice.";
+      errors.secondChoice = `Choose something different from ${isOwn ? "your" : "the"} first choice.`;
     }
   }
   if (Object.keys(errors).length > 0) return { entry: null, errors };

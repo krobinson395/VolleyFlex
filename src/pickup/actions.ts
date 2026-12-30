@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { canMakeTeams, teamCounts } from "@/matching/teams";
 import * as database from "./database";
 import { giveDeviceToken, readDeviceToken } from "./device";
-import { readEntry, type EntryErrors } from "./entry";
+import { mergeEntry, readEntry, TICK_FOR_THEM, type EntryErrors } from "./entry";
 import { newTeams } from "./teams";
 
 // Anyone can call these directly with any arguments, so each argument is
@@ -18,6 +18,10 @@ export interface ActionResult {
   /** Nothing is saved yet. This device now has a cookie, so send the form again. */
   sendAgain?: true;
   isClosed?: true;
+  /** The database didn't answer, so it may or may not have worked. */
+  isUnclear?: true;
+  /** The host was changing a player who isn't there anymore. The new page says so. */
+  isGone?: true;
 }
 
 /** Empty when there are too few players now, which the new page explains. */
@@ -46,6 +50,10 @@ const REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
     message:
       "This session is full, so you haven't been added. If someone leaves, you can try again.",
   },
+  not_open: {
+    message:
+      "This session is closed to new players, so you haven't been added. If you'd like to play, ask the host to add you.",
+  },
   not_adult: {
     errors: { isAdult: "Tick this box to confirm you're 18 or older." },
   },
@@ -56,17 +64,35 @@ const REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
   players_changed: { message: "The players keep changing. Please try again." },
   // Only if the matching engine ever makes teams that the database refuses.
   invalid_teams: { message: "Something went wrong, so nothing was saved. Please try again." },
+  player_gone: { isGone: true },
 };
 
-function refuse(refusal: database.Refusal): ActionResult {
-  // The list on the page is out of date, so send a new one along.
-  if (refusal === "session_full") refresh();
-  return REFUSAL_RESULTS[refusal];
+/** The same, for a host whose form is about someone else. */
+const HOST_REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
+  ...REFUSAL_RESULTS,
+  session_full: {
+    message:
+      "This session is full, so they haven't been added. If someone leaves, you can try again.",
+  },
+  not_adult: {
+    errors: { isAdult: TICK_FOR_THEM },
+  },
+  invalid_entry: {
+    message: "Something in the form isn't allowed. Check the name and choices.",
+  },
+};
+
+function refuse(refusal: database.Refusal, results = REFUSAL_RESULTS): ActionResult {
+  // The page is out of date, so send a new one along.
+  if (["session_full", "not_open", "player_gone"].includes(refusal)) refresh();
+  return results[refusal];
 }
 
 /** Explains a failed database call. Any other error is a bug, so it is passed on. */
 function explain(error: unknown): ActionResult {
-  if (error instanceof database.DatabaseError) return { message: UNREACHABLE };
+  if (error instanceof database.DatabaseError) {
+    return { message: UNREACHABLE, isUnclear: true };
+  }
   throw error;
 }
 
@@ -90,10 +116,13 @@ export async function startSession(): Promise<ActionResult> {
  * Joining takes two calls. The first only gives the device its cookie, and the
  * second saves. An entry is never saved with a token that the browser hasn't
  * proved it has, because if the reply were lost nobody could change that entry.
+ *
+ * `shown` is what the form showed of the entry when it was opened.
  */
 export async function saveEntry(
   joinCode: unknown,
   form: unknown,
+  shown: unknown,
 ): Promise<ActionResult> {
   if (typeof joinCode !== "string" || !(form instanceof FormData)) {
     return { message: UNAVAILABLE };
@@ -113,11 +142,13 @@ export async function saveEntry(
     }
 
     if (!token) {
+      if (!session.isOpen) return refuse("not_open");
       if (session.isFull) return refuse("session_full");
       await giveDeviceToken(joinCode, session.closesAt);
       return { sendAgain: true };
     }
-    const refusal = await database.saveEntry(joinCode, token, entry, isAdult);
+    const toSave = session.me ? mergeEntry(entry, shown, session.me) : entry;
+    const refusal = await database.saveEntry(joinCode, token, toSave, isAdult);
     if (refusal) return refuse(refusal);
   } catch (error) {
     return explain(error);
@@ -185,6 +216,68 @@ export async function makeTeams(
   }
   refresh();
   return REFUSAL_RESULTS.players_changed;
+}
+
+/** Adds a player for the host, or changes them if they were added already. */
+export async function addPlayer(
+  hostToken: unknown,
+  playerId: unknown,
+  form: unknown,
+): Promise<ActionResult> {
+  if (!(form instanceof FormData)) return HOST_REFUSAL_RESULTS.invalid_entry;
+  const { entry, errors } = readEntry(form, false);
+  const isAdult = form.has("isAdult");
+  if (errors || !isAdult) {
+    return {
+      errors: { ...errors, ...(isAdult ? {} : HOST_REFUSAL_RESULTS.not_adult.errors) },
+    };
+  }
+  return answerHost(() => database.addPlayer(hostToken, playerId, entry, isAdult));
+}
+
+/** `shown` is what the form showed of the player when it was opened. */
+export async function changePlayer(
+  hostToken: unknown,
+  playerId: unknown,
+  form: unknown,
+  shown: unknown,
+): Promise<ActionResult> {
+  if (!(form instanceof FormData)) return HOST_REFUSAL_RESULTS.invalid_entry;
+  const { entry, errors } = readEntry(form, false);
+  if (errors) return { errors };
+  return answerHost(async () => {
+    const session = await database.getSessionAsHost(hostToken);
+    if (!session) return "session_unavailable";
+    const latest = session.players.find(({ id }) => id === playerId);
+    if (!latest) return "player_gone";
+    return database.changePlayer(hostToken, playerId, mergeEntry(entry, shown, latest));
+  });
+}
+
+export async function removePlayer(
+  hostToken: unknown,
+  playerId: unknown,
+): Promise<ActionResult> {
+  return answerHost(() => database.removePlayer(hostToken, playerId));
+}
+
+/** Closes the session to new players, or opens it again. */
+export async function setOpen(hostToken: unknown, isOpen: unknown): Promise<ActionResult> {
+  if (typeof isOpen !== "boolean") return HOST_REFUSAL_RESULTS.invalid_entry;
+  return answerHost(() => database.setOpen(hostToken, isOpen));
+}
+
+async function answerHost(
+  save: () => Promise<database.Refusal | null>,
+): Promise<ActionResult> {
+  try {
+    const refusal = await save();
+    if (refusal) return refuse(refusal, HOST_REFUSAL_RESULTS);
+  } catch (error) {
+    return explain(error);
+  }
+  refresh();
+  return {};
 }
 
 export async function updateHostPage(hostToken: unknown): Promise<UpdateResult> {

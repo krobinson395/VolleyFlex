@@ -9,6 +9,7 @@ import {
   callDatabase,
   createSession,
   databaseContainer,
+  expectNoOtherTeams,
   expectScreenPasses,
   field,
   getAsHost,
@@ -176,31 +177,12 @@ async function expectLineup(page: Page, title: string, places: Placed[]) {
   }
 }
 
-/**
- * With one team, nothing may mention others. The dropdown is an exception, and
- * so is the "Make teams" heading that comes with it.
- */
-async function expectNoOtherTeams(page: Page) {
-  const text = await main(page).evaluate((root) => {
-    const words: string[] = [];
-    for (const element of [root, ...root.querySelectorAll("*")]) {
-      if (!element.checkVisibility() || element.closest("select, label")) continue;
-      words.push(element.getAttribute("aria-label") ?? "", element.getAttribute("title") ?? "");
-      for (const node of element.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) words.push(node.textContent!);
-      }
-    }
-    return words.join(" ").replace(/\s+/g, " ").replace("Make teams", "");
-  });
-  expect(text).not.toMatch(/\bteams\b|\bteam ?\d|\bopponents?\b|\bopposing\b|\bother team/i);
-}
-
 const teamsDropdown = (page: Page) => field(page, "Number of teams");
 const chosenOption = (page: Page) => teamsDropdown(page).locator("option:checked");
 const nothingToChange = (page: Page) =>
   page.getByText("This is already the best lineup for everyone's choices.");
 
-test("PICK-4 PICK-7 seven people get one lineup from one button, and everyone sees it", async ({
+test("PICK-4 PICK-7 seven people get one lineup from one button, and everyone sees it", { tag: "@quick" }, async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -305,7 +287,7 @@ test("PICK-6 at least 5 players are needed, and 10 before there is a choice", as
   await expect(teamsDropdown(page).locator("option")).toHaveCount(2);
 });
 
-test("PICK-4 PICK-5 thirteen people can be two teams or one", async ({ newPerson }) => {
+test("PICK-4 PICK-5 thirteen people can be two teams or one", { tag: "@quick" }, async ({ newPerson }) => {
   const session = await createSession();
   const [host, player, visitor] = await Promise.all([newPerson(), newPerson(), newPerson()]);
   // Nobody else minds where they play, so Aster is sure to be a Setter.

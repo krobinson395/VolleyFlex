@@ -3,11 +3,13 @@
 import { useRouter } from "next/navigation";
 import {
   createContext,
+  startTransition,
   useCallback,
   useContext,
   useEffect,
   useEffectEvent,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useTransition,
@@ -29,12 +31,18 @@ interface Updates {
   refresh: (buttonId: string) => void;
   /** Holds back updates until the function it gives back is called. */
   hold: () => () => void;
-  /** Says whether someone has started a form, which must then stay. */
-  setHasStartedForm: (hasStarted: boolean) => void;
+  /** Keeps the page, with a form on it, until the function it gives back is called. */
+  keepForm: () => () => void;
+  /** Tells every form on the page that the session has closed. */
+  reportClosed: (message: string | undefined) => void;
+  /** The same, and without any forms the page itself changes to say so. */
+  showClosed: (message: string | undefined) => void;
   /** Whether focus should follow a change of screen that is happening now. */
   mayMoveFocus: () => boolean;
   /** Whether what had focus is gone from the page. */
   hasLostFocus: () => boolean;
+  /** The same as `mayMoveFocus`, but only while nothing has focus. */
+  needsFocus: () => boolean;
 }
 
 const UpdatesContext = createContext<Updates | null>(null);
@@ -68,16 +76,26 @@ export function KeptUpToDate({ update, secret, children }: Props) {
   const [closedMessage, setClosedMessage] = useState<string>();
   const [holds, setHolds] = useState(0);
   const isHeld = holds > 0;
+  /** The same as `holds`, but up to date before the page is drawn again. */
+  const holdCount = useRef(0);
   const isBusy = useRef(false);
   /** Whether only an update can be changing the page, and not the person. */
   const isAlone = useRef(false);
   /** The button pressed while updates were held back. */
   const pressed = useRef<string | undefined>(undefined);
-  const hasStartedForm = useRef(false);
+  const keptForms = useRef(0);
   const focused = useRef<Element | null>(null);
 
+  const showClosed = useCallback(
+    (message: string | undefined) => {
+      if (keptForms.current === 0) router.refresh();
+      setClosedMessage(message);
+    },
+    [router],
+  );
+
   function start(buttonId?: string) {
-    if (isHeld) {
+    if (holdCount.current > 0) {
       if (buttonId) pressed.current = buttonId;
       if (buttonId || !isBusy.current) setAskedBy(undefined);
       return;
@@ -95,10 +113,9 @@ export function KeptUpToDate({ update, secret, children }: Props) {
       } catch {
         result = { message: CONNECTION_PROBLEM };
       }
-      if (result.isClosed && !hasStartedForm.current) router.refresh();
       startTransition(() => {
         setMessage(result.message);
-        if (result.isClosed) setClosedMessage(result.message);
+        if (result.isClosed) showClosed(result.message);
       });
     });
   }
@@ -155,13 +172,20 @@ export function KeptUpToDate({ update, secret, children }: Props) {
 
   const hold = useCallback(() => {
     isAlone.current = false;
-    setHolds((count) => count + 1);
+    holdCount.current += 1;
+    setHolds(holdCount.current);
     // The last answer is old news once a form is sent, unless it's still to come.
     if (!isBusy.current) setAskedBy(undefined);
-    return () => setHolds((count) => count - 1);
+    return () => {
+      holdCount.current -= 1;
+      setHolds(holdCount.current);
+    };
   }, []);
-  const setHasStartedForm = useCallback((hasStarted: boolean) => {
-    hasStartedForm.current = hasStarted;
+  const keepForm = useCallback(() => {
+    keptForms.current += 1;
+    return () => {
+      keptForms.current -= 1;
+    };
   }, []);
   const hasLostFocus = useCallback(
     () => focused.current !== null && !focused.current.isConnected,
@@ -170,6 +194,10 @@ export function KeptUpToDate({ update, secret, children }: Props) {
   const mayMoveFocus = useCallback(
     () => !isAlone.current || hasLostFocus(),
     [hasLostFocus],
+  );
+  const needsFocus = useCallback(
+    () => document.activeElement === document.body && mayMoveFocus(),
+    [mayMoveFocus],
   );
   return (
     <UpdatesContext
@@ -180,9 +208,12 @@ export function KeptUpToDate({ update, secret, children }: Props) {
         closedMessage,
         refresh: start,
         hold,
-        setHasStartedForm,
+        keepForm,
+        reportClosed: setClosedMessage,
+        showClosed,
         mayMoveFocus,
         hasLostFocus,
+        needsFocus,
       }}
     >
       {/* React sends no blur when it removes what has focus, so `focused` is then
@@ -202,12 +233,40 @@ export function KeptUpToDate({ update, secret, children }: Props) {
   );
 }
 
-/** Holds back updates while a form is being sent. */
+/**
+ * Holds back updates while a form is being sent. From the moment the page says so,
+ * because someone can come back to it right then.
+ */
 export function useSending(isSending: boolean) {
   const { hold } = useUpdates();
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (isSending) return hold();
   }, [isSending, hold]);
+}
+
+/** Makes a form stay, with everything typed in it, when the session closes. */
+export function useKeptForm(isKept: boolean) {
+  const { keepForm } = useUpdates();
+  useEffect(() => {
+    if (isKept) return keepForm();
+  }, [isKept, keepForm]);
+}
+
+/**
+ * Leaves a form without sending it. If the session has closed, the page was only
+ * still there for its forms, and now says that the session isn't available.
+ */
+export function useCancel(onCancel: () => void): () => void {
+  const router = useRouter();
+  const { closedMessage } = useUpdates();
+  return () => {
+    if (closedMessage === undefined) return onCancel();
+    // Together, so that what was behind the form doesn't show first.
+    startTransition(() => {
+      onCancel();
+      router.refresh();
+    });
+  };
 }
 
 /** Text with a Refresh button beside it, and how the last press went. */

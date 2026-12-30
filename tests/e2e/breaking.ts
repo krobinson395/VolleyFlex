@@ -37,7 +37,7 @@ export async function withBreakableDatabase(
       headers: { "Content-Type": "application/json" },
       body: Buffer.concat(chunks),
     });
-    const isSaving = request.url?.endsWith("/save_pickup_entry");
+    const isSaving = /\/(save_pickup_entry|add_pickup_player)$/.test(request.url!);
     if (state === "loses saving answers" && isSaving) return;
     response.writeHead(answer.status).end(await answer.text());
   });

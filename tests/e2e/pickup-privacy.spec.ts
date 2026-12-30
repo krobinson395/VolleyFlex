@@ -30,7 +30,7 @@ async function expectUnavailable(page: Page, path: string) {
   await expect(page.locator("body")).toContainText("This session isn't available");
 }
 
-test("PICK-7 the page source holds no secret that its reader should not have", async ({
+test("PICK-7 the page source holds no secret that its reader should not have", { tag: "@quick" }, async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -183,7 +183,7 @@ test("PICK-7 pickup pages are not cached or indexed, and send no referrer", asyn
   }
 });
 
-test("QUAL-3 wrong links show that the session isn't available", async ({
+test("QUAL-3 wrong links show that the session isn't available", { tag: "@quick" }, async ({
   page,
 }) => {
   const session = await createSession();
@@ -305,6 +305,8 @@ test("PICK-1 pickup is off when the database is not set up", async ({
     for (const path of ["/pickup/any-code", "/pickup/host/any-token"]) {
       expect((await page.goto(site + path))?.status()).toBe(404);
     }
+    const { status } = await fetch(`${site}/api/delete-closed-sessions`);
+    expect(status, "PICK-6 the address that deletes closed sessions").toBe(404);
   } finally {
     server.kill();
   }

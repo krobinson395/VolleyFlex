@@ -258,7 +258,12 @@ select is(
   'PICK-8: saving again is allowed'
 );
 select is(
-  pg_temp.look_as_host(:'host') -> 'players',
+  (
+    -- The IDs are random. They have tests of their own.
+    select jsonb_agg(player - 'id' order by place)
+    from jsonb_array_elements(pg_temp.look_as_host(:'host') -> 'players')
+      with ordinality players (player, place)
+  ),
   '[
     {
       "name": "Fen Two", "firstChoice": "opposite", "secondChoice": "libero", "willingToSub": true,

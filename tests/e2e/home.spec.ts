@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 const startButton = (page: Page) =>
   page.getByRole("button", { name: "Start a pickup session", exact: true });
 
-test("home page says what VolleyFlex is", async ({ page }) => {
+test("home page says what VolleyFlex is", { tag: "@quick" }, async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("VolleyFlex");
   await expect(
