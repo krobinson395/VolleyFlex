@@ -19,9 +19,25 @@
     "auto_expose_new_tables": false
   },
 
+  // People sign in with Google only. Tests can't, so locally they create made-up
+  // users with an email address and a password. The hosted project must not allow that,
+  // so never run `supabase config push`.
+  "auth": {
+    "enabled": true,
+    "site_url": "http://localhost:3000",
+    "additional_redirect_urls": ["http://localhost:*/account/callback"],
+    "email": { "enabled": true, "enable_confirmations": false },
+    "external": {
+      // Made up, so Google refuses it. It shows where the sign-in button leads.
+      "google": {
+        "enabled": true,
+        "client_id": "made-up-id.apps.googleusercontent.com",
+        "secret": "made-up-secret"
+      }
+    }
+  },
+
   // Off until a feature needs them, to keep downloads and memory use small.
-  // Sign-in and its test inbox (local_smtp) come with accounts, in milestone 4.
-  "auth": { "enabled": false },
   "local_smtp": { "enabled": false },
   "studio": { "enabled": false },
   "realtime": { "enabled": false },

@@ -97,7 +97,10 @@ select set_eq(
     'anon EXECUTE remove_pickup_player(text,uuid)',
     'anon EXECUTE set_pickup_open(text,boolean)',
     -- The only one that checks nothing. It deletes what nobody can open anymore.
-    'anon EXECUTE delete_closed_pickup_sessions()'
+    'anon EXECUTE delete_closed_pickup_sessions()',
+    -- Accounts. Each finds the person from their session, and never from an argument.
+    'authenticated EXECUTE get_my_profile()',
+    'authenticated EXECUTE save_my_profile(text,boolean)'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );

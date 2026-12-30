@@ -4,11 +4,44 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type APIResponse, type Locator, type Page, type Route } from "@playwright/test";
 import { button } from "./pickup";
+import { databaseUrl, pickupSettings } from "./sites";
 
-type Link = "up" | "down" | "loses saving answers" | "refuses new sessions";
+type Link =
+  | "up"
+  | "down"
+  | "sign-in is down"
+  | "never answers"
+  | "loses saving answers"
+  | "refuses new sessions";
 
 /** Runs before each call is passed on, with the name of the database function. */
-type Hook = (name: string) => Promise<unknown> | void;
+type Hook = (name: string, path: string) => Promise<unknown> | void;
+
+/** Runs a copy of the site with other settings, until the steps are done. Gives back its log. */
+export async function withSite(
+  port: number,
+  settings: Record<string, string>,
+  steps: (site: string) => Promise<void>,
+): Promise<string> {
+  const server = spawn(
+    process.execPath,
+    ["node_modules/next/dist/bin/next", "start", "--port", String(port)],
+    { env: { ...process.env, ...settings } },
+  );
+  let log = "";
+  server.stdout.on("data", (data) => (log += data));
+  server.stderr.on("data", (data) => (log += data));
+  try {
+    const site = `http://localhost:${port}`;
+    await expect(async () => {
+      expect((await fetch(site)).status).toBe(200);
+    }).toPass();
+    await steps(site);
+  } finally {
+    server.kill();
+  }
+  return log;
+}
 
 /**
  * Runs a copy of the site whose link to the database can be broken, and gives
@@ -24,6 +57,7 @@ export async function withBreakableDatabase(
     address: string,
     beforeCalls: (hook: Hook) => void,
   ) => Promise<void>,
+  settings: Record<string, string> = pickupSettings,
 ): Promise<string> {
   let state: Link = "up";
   let hook: Hook = () => {};
@@ -31,18 +65,30 @@ export async function withBreakableDatabase(
     if (state === "down") return void request.socket.destroy();
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
+    // A name or token like "answers-500" gets that answer, without the real database.
+    const status = /"answers-(\d{3})"/.exec(Buffer.concat(chunks).toString())?.[1];
+    if (status) return void response.writeHead(Number(status)).end('{"message":"Made up"}');
     const name = request.url!.split("/").at(-1)!;
-    await hook(name);
+    await hook(name, request.url!);
+    if (state === "never answers") return;
+    if (state === "sign-in is down" && request.url!.startsWith("/auth/")) {
+      return void request.socket.destroy();
+    }
     if (state === "refuses new sessions" && name === "create_pickup_session") {
       // The real limit is for the whole database, so reaching it would stop every
       // other test. pickup_limits.test.sql shows that the database answers this.
       const refusal = { code: "P0001", details: null, hint: null, message: "too_many_sessions" };
       return void response.writeHead(400).end(JSON.stringify(refusal));
     }
-    const answer = await fetch(`http://127.0.0.1:54321${request.url}`, {
+    const { apikey, authorization } = request.headers as Record<string, string | undefined>;
+    const answer = await fetch(databaseUrl + request.url, {
       method: request.method,
-      headers: { "Content-Type": "application/json" },
-      body: Buffer.concat(chunks),
+      headers: {
+        "Content-Type": "application/json",
+        ...(apikey && { apikey }),
+        ...(authorization && { authorization }),
+      },
+      body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
     });
     const isSaving = /\/(save_pickup_entry|add_pickup_player)$/.test(request.url!);
     if (state === "loses saving answers" && isSaving) return;
@@ -51,27 +97,19 @@ export async function withBreakableDatabase(
   await new Promise<void>((resolve) => link.listen(0, "127.0.0.1", resolve));
   const address = `127.0.0.1:${(link.address() as AddressInfo).port}`;
 
-  const port = 3300 + portOffset;
-  const server = spawn(
-    process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--port", String(port)],
-    { env: { ...process.env, SUPABASE_URL: `http://${address}` } },
-  );
-  let log = "";
-  server.stdout.on("data", (data) => (log += data));
-  server.stderr.on("data", (data) => (log += data));
   try {
-    const site = `http://localhost:${port}`;
-    await expect(async () => {
-      expect((await page.goto(site))?.status()).toBe(200);
-    }).toPass();
-    await steps(site, (next) => (state = next), address, (next) => (hook = next));
+    return await withSite(
+      3300 + portOffset,
+      { ...settings, SUPABASE_URL: `http://${address}` },
+      async (site) => {
+        await page.goto(site);
+        await steps(site, (next) => (state = next), address, (next) => (hook = next));
+      },
+    );
   } finally {
-    server.kill();
     link.closeAllConnections();
     link.close();
   }
-  return log;
 }
 
 /** Holds back the replies to a page's forms. Each call lets one go. */
