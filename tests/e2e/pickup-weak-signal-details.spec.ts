@@ -16,10 +16,12 @@ import {
   fillForm,
   getAsHost,
   heading,
+  hostPageWorks,
   hostPath,
   join,
   joinPath,
   main,
+  pageSource,
   removeByHost,
   saveEntry,
   settle,
@@ -386,4 +388,57 @@ test("PICK-2 an update given up for a form with a mistake runs again after it", 
   await expect(main(page)).toContainText("Juniper");
   await expect(main(page)).toContainText("Enter your name.");
   await expect(upToDate(page)).toHaveCount(0);
+});
+
+test("PICK-1 the links on the host page can be read before its scripts run, and copied after", async ({
+  newPerson,
+  baseURL,
+}) => {
+  const session = await createSession();
+  const { port } = new URL(baseURL!);
+  // How Vercel tells the site which address the visitor used. It's wrong here on
+  // purpose: only the page's scripts can find that out.
+  const page = await newPerson({ extraHTTPHeaders: { "x-forwarded-proto": "https" } });
+  await page.addInitScript(() => {
+    const writeText = async (text: string) => {
+      document.documentElement.dataset.copied = text;
+    };
+    Object.defineProperty(navigator, "clipboard", { value: { writeText } });
+  });
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  await page.route("**/*.js", async (route) => {
+    await released;
+    await route.fallback();
+  });
+  await page.goto(hostPath(session), { waitUntil: "commit" });
+
+  const copy = button(page, "Copy join link");
+  const look = () =>
+    copy.evaluate((element) => {
+      const { opacity, color, backgroundColor } = getComputedStyle(element);
+      return { opacity, color, backgroundColor };
+    });
+  await expect(field(page, "Join link")).toHaveValue(`https://localhost:${port}${joinPath(session)}`);
+  await expect(field(page, "Host link")).toHaveValue(`https://localhost:${port}${hostPath(session)}`);
+  await expect(copy).toBeDisabled();
+  await expect(button(page, "Copy host link")).toBeDisabled();
+  const lookBefore = await look();
+
+  release();
+  await hostPageWorks(page);
+  await expect(copy).toBeEnabled();
+  expect(await look()).not.toEqual(lookBefore);
+  const joinLink = baseURL + joinPath(session);
+  await expect(field(page, "Join link")).toHaveValue(joinLink);
+  await expect(field(page, "Host link")).toHaveValue(baseURL + hostPath(session));
+  await copy.click();
+  await expect(page.locator("html")).toHaveAttribute("data-copied", joinLink);
+
+  // In the page as it is sent, for whichever address was asked for.
+  const site = `http://127.0.0.1:${port}`;
+  const source = await pageSource((await newPerson()).context(), site + hostPath(session));
+  for (const path of [joinPath(session), hostPath(session)]) {
+    expect(source).toContain(`value="${site}${path}"`);
+  }
 });

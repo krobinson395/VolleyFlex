@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { connection } from "next/server";
 import { PageTitle } from "@/app/page-title";
 import { isPickupOn } from "@/pickup/database";
@@ -19,7 +20,16 @@ export default async function Home() {
         Players pick the positions they want. VolleyFlex works out a fair lineup
         for every game.
       </p>
-      {showPickup && <StartButton />}
+      {showPickup && (
+        <>
+          <StartButton />
+          <p>
+            <Link href="/privacy" className="underline">
+              Privacy policy
+            </Link>
+          </p>
+        </>
+      )}
     </main>
   );
 }

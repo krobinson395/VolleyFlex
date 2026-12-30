@@ -1,0 +1,27 @@
+name: Delete closed sessions
+
+# A backup for the daily jobs in vercel.json. If this fails, GitHub emails the owner.
+# See "Deleting closed sessions" in docs/design/pickup.md.
+on:
+  schedule:
+    - cron: "37 11 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  delete:
+    name: Delete closed sessions
+    # A repository variable, set when pickup goes live.
+    if: vars.PICKUP_IS_LIVE == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Tries again after errors that can pass, such as 500 or no answer at all.
+      - name: Ask the site to delete them
+        run: |
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --max-time 20 --retry 3 --retry-delay 60 --retry-all-errors \
+            https://volley-flex.vercel.app/api/delete-closed-sessions)
+          echo "The site answered $status. It should be 204."
+          test "$status" = 204

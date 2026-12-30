@@ -142,6 +142,7 @@ test("QUAL-2 every page has one title that says what it is", async ({ page }) =>
     [joinPath(session), "Join a pickup session | VolleyFlex"],
     [hostPath(session), "Your pickup session | VolleyFlex"],
     ["/pickup/wrong-code", "This session isn't available | VolleyFlex"],
+    ["/privacy", "Privacy policy | VolleyFlex"],
   ]) {
     await page.goto(path);
     await expect(page).toHaveTitle(title);

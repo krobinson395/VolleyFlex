@@ -18,6 +18,7 @@ import {
   heading,
   hostForm,
   hostList,
+  hostPageWorks,
   hostPath,
   main,
   removeByHost,
@@ -398,7 +399,7 @@ for (const { send, waiting, open, done } of SENDING) {
     await addByHost(session, "Marlowe");
     await addByHost(session, "Nettle");
     await page.goto(hostPath(session));
-    await expect(field(page, "Host link")).toHaveValue(/^http/);
+    await hostPageWorks(page);
     await open(page);
     const before = await getAsHost(session);
     const nextReply = await holdReplies(page, hostPath(session));

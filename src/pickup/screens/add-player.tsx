@@ -11,6 +11,7 @@ import {
 } from "../entry";
 import { EntryForm } from "./entry-form";
 import { PlayerName } from "./player-name";
+import { PrivacyLink } from "./privacy-link";
 import { CONNECTION_PROBLEM } from "./problem";
 import { otherButtonStyle } from "./styles";
 import { useKeptForm, useUpdates } from "./updates";
@@ -190,10 +191,13 @@ export function AddPlayer({ hostToken, players, isFull, onStart }: Props) {
       focusAtStart="name"
       top={added && <PlayerName name={added.name} after=" added." isBold />}
       note={
-        <p>
-          People you add can&apos;t change their entry themselves, so check with them
-          first.
-        </p>
+        <div>
+          <p>
+            People you add can&apos;t change their entry themselves, so check with them
+            first.
+          </p>
+          <PrivacyLink />
+        </div>
       }
     />
   );

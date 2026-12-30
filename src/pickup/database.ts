@@ -39,6 +39,8 @@ const REFUSALS = [
   "players_changed",
   "invalid_teams",
   "player_gone",
+  "too_many_sessions",
+  "too_many_changes",
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -98,9 +100,13 @@ async function call(name: string, args: object = {}): Promise<Answer> {
   throw new DatabaseError(`${name} failed`);
 }
 
-export async function createSession() {
-  const { data } = await call("create_pickup_session");
-  return data as { joinCode: string; hostToken: string };
+/** Gives back the new session's host token, or why it was refused. */
+export async function createSession(): Promise<
+  { hostToken: string; refusal: null } | { hostToken: null; refusal: Refusal }
+> {
+  const { data, refusal } = await call("create_pickup_session");
+  if (refusal) return { hostToken: null, refusal };
+  return { hostToken: (data as { hostToken: string }).hostToken, refusal: null };
 }
 
 /** `null` when the session doesn't exist, has closed, or pickup is off. */

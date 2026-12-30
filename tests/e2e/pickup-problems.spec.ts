@@ -11,6 +11,7 @@ import {
   fillForm,
   getAsHost,
   heading,
+  hostPageWorks,
   hostPath,
   join,
   joinPath,
@@ -115,8 +116,8 @@ test("PICK-2 names in other alphabets are shown in full", async ({ newPerson }) 
   const page = await newPerson({ deviceScaleFactor: 3 });
   for (const path of [joinPath(session), hostPath(session)]) {
     await page.goto(path);
-    // The links appear once the page is ready, and would change the picture.
-    if (path === hostPath(session)) await expect(field(page, "Host link")).toHaveValue(/^http/);
+    // The "Copy" buttons look different then, which would change the picture.
+    if (path === hostPath(session)) await hostPageWorks(page);
     // The whole page, because what is cut off would be outside the name's row.
     const contained = await page.screenshot({ fullPage: true });
     for (const name of names) {

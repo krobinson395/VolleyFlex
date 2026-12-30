@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { PageTitle } from "@/app/page-title";
@@ -33,6 +34,9 @@ export default async function HostPage({
   }
   if (!session) notFound();
 
+  // Next.js fills in the protocol when nothing in front of the site has done so.
+  const request = await headers();
+  const site = `${request.get("x-forwarded-proto")}://${request.get("host")}`;
   const { joinCode, closesAt, isFull, isOpen, teamsStatus, players } = session;
   const outdated =
     players.length < MIN_PLAYERS
@@ -48,7 +52,7 @@ export default async function HostPage({
         <p>
           Closes <ClosingTime closesAt={closesAt} />. Nobody can open it after that.
         </p>
-        <ShareLinks joinCode={joinCode} hostToken={hostToken} isOpen={isOpen} />
+        <ShareLinks site={site} joinCode={joinCode} hostToken={hostToken} isOpen={isOpen} />
       </section>
 
       <MakeTeams

@@ -4,6 +4,7 @@ import { startTransition, useState } from "react";
 import { saveEntry, type ActionResult } from "../actions";
 import type { Entry, ShownEntry } from "../entry";
 import { EntryForm } from "./entry-form";
+import { PrivacyLink } from "./privacy-link";
 
 const COOKIES_NEEDED =
   "You haven't been added, because your browser is blocking cookies. We use one to remember which entry is yours. Allow cookies for this site, then try again.";
@@ -72,11 +73,14 @@ export function JoinForm({
       }
       note={
         !me && (
-          <p>
-            Everyone with the link can see your name and, once positions are assigned,
-            your team, your position and whether you&apos;re a sub. Only the host can see
-            your choices.
-          </p>
+          <div>
+            <p>
+              Everyone with the link can see your name and, once positions are assigned,
+              your team, your position and whether you&apos;re a sub. Only the host can
+              see your choices.
+            </p>
+            <PrivacyLink />
+          </div>
         )
       }
     />

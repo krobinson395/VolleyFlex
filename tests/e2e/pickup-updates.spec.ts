@@ -13,6 +13,7 @@ import {
   fillForm,
   getAsHost,
   heading,
+  hostPageWorks,
   hostPath,
   join,
   joinPath,
@@ -616,8 +617,7 @@ test("PICK-4 the host page is up to date after going back and forward between ou
   await button(page, "Start a pickup session").click();
   await expect(heading(page, "Your pickup session")).toBeVisible();
   const hostToken = page.url().split("/").at(-1)!;
-  // The link is empty until the page's scripts have run.
-  await expect(field(page, "Join link")).toHaveValue(/^http/);
+  await hostPageWorks(page);
   const joinCode = (await field(page, "Join link").inputValue()).split("/").at(-1)!;
   await page.goBack();
   await expect(button(page, "Start a pickup session")).toBeVisible();

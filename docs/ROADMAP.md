@@ -44,10 +44,11 @@ Then:
 
 ## Needed along the way
 
-- [ ] **Before milestone 3:** write a short privacy policy, because pickup collects names. The draft is in [PRIVACY.md](PRIVACY.md)
-- [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Four daily Vercel jobs start the deletion. Once the hosted database exists, check that they run, that they keep a free Supabase project from pausing, and that someone notices if they fail
-- [ ] **Before milestone 3 goes live:** create the hosted database in East US (North Virginia), which can't be changed later and is where Vercel runs the site by default. Turn off automatic access to new tables and functions in its settings, and run the access tests against it
-- [ ] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit how fast one visitor or device can start and join sessions and change entries. Someone who changes their entry nonstop could otherwise keep the host from assigning positions
+- [x] **Before milestone 3:** write a short privacy policy, because pickup collects names. The approved text is in `src/app/privacy/page.tsx`, and shows at `/privacy` once pickup is on
+- [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Four daily Vercel jobs start the deletion, and a daily GitHub job backs them up. Once the hosted database exists, check that they run and that they keep a free Supabase project from pausing. Set the repository variable `PICKUP_IS_LIVE` to `true` to start the GitHub job, and make it fail once on purpose to check that the owner gets an email. It can't tell when the Vercel jobs stop, so look at both now and then, and at the size of the database
+- [ ] **Before milestone 3 goes live:** create the hosted database in East US (North Virginia), which can't be changed later and is where Vercel runs the site by default. Turn off automatic access to new tables and functions in its settings, and run the access tests against it. Never load `supabase/seed.sql` there, because it lifts the limit on new sessions
+- [x] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit new sessions and entry changes in the database
+- [ ] **Before milestone 3 goes live:** add the Vercel firewall rule that limits requests from one internet address (see "Limits" in [design/pickup.md](design/pickup.md))
 - [ ] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone
 - [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
