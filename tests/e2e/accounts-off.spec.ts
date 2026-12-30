@@ -1,9 +1,10 @@
 // Accounts stay off until the owner has approved the terms and the privacy policy.
 import { expect, type APIRequestContext, type Page } from "@playwright/test";
-import { googleButton, openAccount } from "./accounts";
+import { googleButton, newAccount, openAccount } from "./accounts";
 import { withSite } from "./breaking";
-import { button, heading, test } from "./pickup";
+import { button, field, heading, test } from "./pickup";
 import { accountsSettings, accountsSite, pickupSite } from "./sites";
+import { openAs, sendTeam, storedTeams } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -11,7 +12,14 @@ test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 async function expectOff(page: Page, site: string) {
   await page.goto(`${site}/no-such-page`);
   const missing = await page.locator("body").innerText();
-  for (const path of ["/account", "/account/callback", "/account/callback?code=wrong-code"]) {
+  for (const path of [
+    "/account",
+    "/account/callback",
+    "/account/callback?code=wrong-code",
+    "/account/teams/new",
+    `/account/teams/${crypto.randomUUID()}`,
+    "/account/join/no-such-code",
+  ]) {
     const response = await page.goto(site + path);
     expect(response?.status(), path).toBe(404);
     expect(new URL(page.url()).pathname, path).toBe(path.split("?")[0]);
@@ -28,7 +36,7 @@ test("ACC-1 with accounts off, their pages are like any page that doesn't exist"
   await expect(button(page, "Start a pickup session")).toBeVisible();
 });
 
-test("ACC-1 with accounts off, sending what the button sends does nothing", async ({
+test("ACC-1 TEAM-1 with accounts off, sending what the buttons send does nothing", async ({
   page,
   request,
 }) => {
@@ -57,6 +65,29 @@ test("ACC-1 with accounts off, sending what the button sends does nothing", asyn
     expect(answer, path).not.toContain("/auth/v1/authorize");
     expect(answer, path).not.toMatch(/set-cookie/i);
   }
+
+  // The same for something that only works with a session.
+  const juniper = await newAccount("Juniper");
+  const creating = await page.context().newPage();
+  await openAs(creating, juniper, `${accountsSite}/account/teams/new`);
+  await field(creating, "Team name").fill("Falcons");
+  await field(creating, "Time zone").selectOption("America/Denver");
+  await creating.route("**/account/teams/new", (route) => route.abort());
+  const [form] = await Promise.all([
+    creating.waitForRequest((one) => one.method() === "POST"),
+    sendTeam(creating).click(),
+  ]);
+  const headers = await form.allHeaders();
+  const sendForm = (site: string, path: string) =>
+    request.post(site + path, {
+      headers: { ...headers, origin: site, host: new URL(site).host },
+      data: form.postDataBuffer()!,
+    });
+  for (const path of ["/account/teams/new", "/"]) await sendForm(pickupSite, path);
+  expect(await storedTeams(juniper)).toBe("");
+  // It does create a team where accounts are on.
+  await sendForm(accountsSite, "/account/teams/new");
+  expect(await storedTeams(juniper)).toContain("Falcons");
 });
 
 test("ACC-1 accounts stay off when a setting is missing or isn't exactly true", async ({

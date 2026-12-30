@@ -32,6 +32,15 @@ export const TIME_LIMIT = 5000;
 /** How the proxy tells the page or form how much of the time limit is left. */
 export const TIME_LEFT_HEADER = "x-accounts-time-left";
 
+/** For every cookie of an account page. Scripts can't read it, and other sites can't use it. */
+export const cookieOptions = (headers: Pick<Headers, "get">) => ({
+  path: COOKIE_PATH,
+  httpOnly: true,
+  sameSite: "lax" as const,
+  // Everywhere except plain http, which is only used for local testing.
+  secure: headers.get("x-forwarded-proto") !== "http",
+});
+
 /** The request that someone sent, and where to put the cookies for the reply. */
 export interface Visitor {
   headers: Pick<Headers, "get">;
@@ -57,13 +66,7 @@ export async function askSupabase<T>(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_PUBLISHABLE_KEY!,
     {
-      cookieOptions: {
-        path: COOKIE_PATH,
-        httpOnly: true,
-        sameSite: "lax",
-        // Everywhere except plain http, which is only used for local testing.
-        secure: visitor.headers.get("x-forwarded-proto") !== "http",
-      },
+      cookieOptions: cookieOptions(visitor.headers),
       cookies: {
         getAll: visitor.getAll,
         // After the end, the reply is on its way without them.

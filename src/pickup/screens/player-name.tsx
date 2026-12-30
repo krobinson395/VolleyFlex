@@ -1,3 +1,5 @@
+import { nameBoxStyle } from "./styles";
+
 interface Props {
   name: string;
   isBold?: boolean;
@@ -6,16 +8,10 @@ interface Props {
   after?: string;
 }
 
-/**
- * A name that someone typed. Its box cuts off anything drawn outside it, because
- * a letter can carry dozens of accent marks that would cover the lines around it.
- * The padding leaves room for real accents and wide letters, in every alphabet.
- */
+/** A name that someone typed. */
 export function PlayerName({ name, isBold, before, after }: Props) {
   return (
-    <p
-      className={`-mx-1 overflow-clip px-1 py-1 leading-relaxed wrap-anywhere ${isBold ? "font-semibold" : ""}`}
-    >
+    <p className={`${nameBoxStyle} leading-relaxed ${isBold ? "font-semibold" : ""}`}>
       {before}
       <bdi>{name}</bdi>
       {after}

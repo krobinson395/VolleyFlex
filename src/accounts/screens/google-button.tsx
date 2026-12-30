@@ -9,11 +9,16 @@ import { startSignIn } from "../actions";
 const googleStyle =
   "flex min-h-11 items-center gap-3 rounded-md border border-[#747775] bg-[#ffffff] px-4 py-2 font-medium text-[#1f1f1f] aria-disabled:opacity-60 dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3]";
 
-export function GoogleButton() {
+interface Props {
+  /** The invite to show on the account page once they are signed in. */
+  inviteCode?: string;
+}
+
+export function GoogleButton({ inviteCode }: Props) {
   const [result, start, pending] = useActionState(
     async (): Promise<{ message?: string }> => {
       try {
-        const { address, message } = await startSignIn();
+        const { address, message } = await startSignIn(inviteCode);
         if (address) window.location.assign(address);
         return { message };
       } catch {

@@ -1,16 +1,12 @@
 "use client";
 
-import { useActionState, type RefObject } from "react";
+import { useActionState } from "react";
 import { CONNECTION_PROBLEM, Problem } from "@/pickup/screens/problem";
 import { otherButtonStyle } from "@/pickup/screens/styles";
 import { signOut } from "../actions";
+import { justMoved } from "./just-moved";
 
-interface Props {
-  /** When the name form above this button closed, as told by `performance.now()`. */
-  formClosedAt?: RefObject<number>;
-}
-
-export function SignOutButton({ formClosedAt }: Props) {
+export function SignOutButton() {
   const [message, submit, pending] = useActionState(
     async (): Promise<string | undefined> => {
       try {
@@ -25,9 +21,9 @@ export function SignOutButton({ formClosedAt }: Props) {
     <form
       action={submit}
       onSubmit={(event) => {
-        // The button moves to where "Save" was, so a double tap there would hit it.
-        const justMoved = formClosedAt && performance.now() - formClosedAt.current < 1000;
-        if (pending || justMoved) event.preventDefault();
+        // The button moves up when the form or invite above it closes, so a double tap
+        // there would hit it.
+        if (pending || justMoved()) event.preventDefault();
       }}
       className="flex flex-col items-start gap-3"
     >

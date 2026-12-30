@@ -100,7 +100,14 @@ select set_eq(
     'anon EXECUTE delete_closed_pickup_sessions()',
     -- Accounts. Each finds the person from their session, and never from an argument.
     'authenticated EXECUTE get_my_profile()',
-    'authenticated EXECUTE save_my_profile(text,boolean)'
+    'authenticated EXECUTE save_my_profile(text,boolean)',
+    'authenticated EXECUTE create_team(text,text)',
+    'authenticated EXECUTE get_my_teams()',
+    'authenticated EXECUTE get_team(uuid)',
+    'authenticated EXECUTE get_invite(text)',
+    'authenticated EXECUTE join_team(text)',
+    'authenticated EXECUTE save_team(uuid,text,text)',
+    'authenticated EXECUTE reset_invite(uuid)'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );

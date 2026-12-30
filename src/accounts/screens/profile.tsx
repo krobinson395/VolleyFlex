@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PlayerName } from "@/pickup/screens/player-name";
 import { otherButtonStyle } from "@/pickup/screens/styles";
+import { usePause } from "@/pickup/screens/use-pause";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -17,29 +18,26 @@ interface Props {
  * out" is always below it.
  */
 export function Profile({ userId, displayName }: Props) {
-  const [isChanging, setIsChanging] = useState(false);
-  const changeButton = useRef<HTMLButtonElement>(null);
-  const wasChanging = useRef(false);
-  useEffect(() => {
-    // The form went, and what had focus went with it.
-    if (wasChanging.current && !isChanging) changeButton.current?.focus();
-    wasChanging.current = isChanging;
-  }, [isChanging]);
-
   const isNew = displayName === null;
-  const hasForm = isNew || isChanging;
-  const formClosedAt = useRef(-Infinity);
-  useEffect(() => {
-    if (!hasForm) return;
-    return () => {
-      formClosedAt.current = performance.now();
-    };
-  }, [hasForm]);
+  const [isChanging, setIsChanging] = useState(false);
+  /** The form that closed last. Always a new object, so that each time counts. */
+  const [closed, setClosed] = useState<{ wasNew: boolean } | null>(null);
+  // The button appears then, so a double tap or a second Enter could open the form again.
+  const { isPaused } = usePause(closed);
+  const close = () => {
+    setIsChanging(false);
+    setClosed({ wasNew: isNew });
+  };
 
-  const close = () => setIsChanging(false);
+  const changeButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    // What had focus went with the form. After signing up, the page's heading gets it.
+    if (closed && !closed.wasNew) changeButton.current?.focus();
+  }, [closed]);
+
   return (
     <>
-      {hasForm ? (
+      {isNew || isChanging ? (
         <ProfileForm
           userId={userId}
           displayName={displayName}
@@ -55,14 +53,18 @@ export function Profile({ userId, displayName }: Props) {
           <button
             ref={changeButton}
             type="button"
-            onClick={() => setIsChanging(true)}
+            // Not `disabled`, which would make keyboard users lose their place.
+            aria-disabled={isPaused}
+            onClick={() => {
+              if (!isPaused) setIsChanging(true);
+            }}
             className={otherButtonStyle}
           >
             Change name
           </button>
         </div>
       )}
-      <SignOutButton formClosedAt={formClosedAt} />
+      <SignOutButton />
     </>
   );
 }

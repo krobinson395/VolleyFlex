@@ -27,13 +27,13 @@ Items marked † are details the owner has not explicitly confirmed. They are li
 
 ## Teams
 
-- **TEAM-1** Any signed-in user can create a team, and becomes its captain. The captain is also a player.
+- **TEAM-1** Any signed-in user can create a team, and becomes its captain. The captain is also a player. One person can lead at most 10 teams.
 - **TEAM-2** A team has exactly one captain. The captain can hand the role to another member, and must do so, or delete the team, before leaving.
 - **TEAM-3** A team has 5 to 14 players. It can be created with fewer, but is shown as incomplete until it reaches 5. A 15th player cannot join.
 - **TEAM-4** The captain invites players with a link, and can reset that link so the old one stops working.
 - **TEAM-5** The captain can remove a member, which also resets the invite link so they cannot rejoin with it. A member can leave.
 - **TEAM-6** Each team has a time zone, set by the captain. All game and lock times use it. If it changes, games that have not started keep their clock time, so a 7:00 PM game stays at 7:00 PM. This counts as a time-only change under SCH-3. Games that have started are not affected.
-- **TEAM-7** Only team members can see a team's roster, schedule and lineups.
+- **TEAM-7** Only team members can see a team's roster, schedule and lineups. The one exception is the captain's name, which signed-in people with the invite link see before joining.
 - **TEAM-8** The captain can start a new season, which resets everyone's miss points and sub appearances. Past games stay visible. A game belongs to the season that is current when it starts.
 - **TEAM-9** The captain can delete the team, after a warning that this permanently removes its games and lineups.
 

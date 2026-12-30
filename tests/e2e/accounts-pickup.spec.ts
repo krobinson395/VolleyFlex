@@ -26,6 +26,7 @@ import {
   type Session,
 } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
+import { joinTeam, newTeam } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -46,10 +47,13 @@ for (const state of ["signed out", "signed in"]) {
   }) => {
     const [host, player] = await Promise.all([newPerson(), newPerson()]);
     const accounts: Account[] = [];
+    const teamName = `Falcons${crypto.randomUUID().slice(0, 8)}`;
     if (state === "signed in") {
       // Random, to find them in the tables.
       const names = ["Marlowe", "Juniper"].map((name) => name + crypto.randomUUID().slice(0, 8));
       accounts.push(...(await Promise.all(names.map((name) => newAccount(name)))));
+      const team = await newTeam(accounts[0], teamName);
+      await joinTeam(accounts[1], team.code);
     }
     // Every cookie that the browsers send, apart from those to account pages.
     const cookiesSent: Promise<string>[] = [];
@@ -77,6 +81,7 @@ for (const state of ["signed out", "signed in"]) {
       const source = await player.content();
       expect(source).not.toContain(displayName);
       expect(source).not.toContain(email);
+      expect(source).not.toContain(teamName);
     }
     await join(player, session, { name: "Aster", first: "Setter", second: "Libero" });
     // Everyone can have their first choice, so there is only one best lineup.
@@ -115,7 +120,10 @@ for (const state of ["signed out", "signed in"]) {
       await expect(main(page)).not.toContainText(/sign in|account/i);
     }
     expect((await Promise.all(cookiesSent)).join()).not.toContain("sb-");
-    for (const account of accounts) expect(await linksTo(account)).toBe("0");
+    for (const account of accounts) {
+      expect(await linksTo(account)).toBe("0");
+      expect(await linksTo({ ...account, displayName: teamName })).toBe("0");
+    }
   });
 }
 

@@ -15,3 +15,10 @@ export const otherButtonStyle = button;
 
 export const inputStyle =
   "min-h-11 w-full min-w-0 rounded-md border border-muted bg-background px-[min(0.75rem,3vw)] py-2 text-foreground aria-invalid:border-danger";
+
+/**
+ * For a line with a name that someone typed. It cuts off anything drawn outside it,
+ * because a letter can carry dozens of accent marks that would cover the lines around
+ * it. The padding leaves room for real accents and wide letters, in every alphabet.
+ */
+export const nameBoxStyle = "-mx-1 overflow-clip px-1 py-1 wrap-anywhere";

@@ -21,13 +21,17 @@ const nextConfig: NextConfig = {
       { source: "/", headers: [noReferrer] },
       // These addresses contain secrets.
       { source: "/pickup/:path*", headers: secretPage },
-      // These pages are about one person, and the callback's address contains a code.
+      // These pages are about one person or team. The address of an invite is all that
+      // someone needs to join, and the callback's address contains a code.
       { source: "/account/:path*", headers: secretPage },
     ];
   },
-  // `next dev` would otherwise print pickup links, sign-in codes and the names people enter.
+  // `next dev` would otherwise print pickup links, invites, sign-in codes and the names
+  // people enter.
   logging: {
-    incomingRequests: { ignore: [/^\/pickup\//, /^\/account\/callback/] },
+    incomingRequests: {
+      ignore: [/^\/pickup\//, /^\/account\/callback/, /^\/account\/join\//],
+    },
     serverFunctions: false,
   },
   cacheComponents: true,

@@ -1,6 +1,6 @@
 # Accounts
 
-How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page grows with each step of milestone 4.
+How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page covers signing in and what every account page shares. Teams are in [teams.md](teams.md).
 
 | Step | Requirements |
 |---|---|

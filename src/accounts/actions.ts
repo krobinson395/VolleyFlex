@@ -3,12 +3,13 @@
 import { refresh } from "next/cache";
 import { cookies } from "next/headers";
 import { nameError } from "@/pickup/entry";
-import { UNREACHABLE } from "./messages";
-import { changingVisitor, currentVisitor } from "./session";
+import { changeAs, type Problem } from "./change";
+import { forgetInvite, keepInvite } from "./invite-cookie";
+import { ACCOUNTS_OFF, UNREACHABLE } from "./messages";
+import { changingVisitor, isCode, siteOf } from "./session";
 import {
   askSupabase,
   COOKIE_PATH,
-  findUserId,
   isAccountsOn,
   isSignInCookie,
   UnreachableError,
@@ -17,43 +18,45 @@ import {
 // Anyone can call these directly with any arguments, so each argument is
 // `unknown` until it has been checked.
 
-/** Empty when it worked. `message` is about the whole form. */
-export interface ProfileResult {
-  message?: string;
+/** Empty when it worked. */
+export interface ProfileResult extends Problem {
   errors?: { displayName?: string; isAdult?: string };
-  /** Why the form can't be saved from this page as it is. */
-  problem?: "signed out" | "someone else";
 }
 
-const ACCOUNTS_OFF = "Accounts aren't available yet.";
 const NOT_ADULT = "Tick this box to confirm you're 18 or older.";
 
 /** What the database answers. */
 const REFUSALS = new Map<string, ProfileResult>([
-  ["not_signed_in", { problem: "signed out" }],
   ["not_adult", { errors: { isAdult: NOT_ADULT } }],
   // Only if the check in this file ever differs from the database's.
   ["invalid_name", { errors: { displayName: "Choose a different name." } }],
 ]);
 
-/** Gives back the address to send the browser to, which leads to Google. */
-export async function startSignIn(): Promise<{ address?: string; message?: string }> {
+/**
+ * Gives back the address to send the browser to, which leads to Google. On an invite,
+ * `inviteCode` says which one to show on the account page afterwards.
+ */
+export async function startSignIn(
+  inviteCode?: unknown,
+): Promise<{ address?: string; message?: string }> {
   if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
   const visitor = await changingVisitor();
-  // Supabase only sends people back to addresses on its own list.
-  const site = `${visitor.headers.get("x-forwarded-proto")}://${visitor.headers.get("host")}`;
   try {
     const { data } = await askSupabase(visitor, (supabase) =>
       supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${site}/account/callback`,
+          // Supabase only sends people back to addresses on its own list.
+          redirectTo: `${siteOf(visitor.headers)}/account/callback`,
           // Phones and computers are shared, so people always choose their account.
           queryParams: { prompt: "select_account" },
         },
       }),
     );
-    if (data.url) return { address: data.url };
+    if (data.url) {
+      if (isCode(inviteCode)) await keepInvite(inviteCode);
+      return { address: data.url };
+    }
   } catch (error) {
     if (!(error instanceof UnreachableError)) throw error;
   }
@@ -81,25 +84,9 @@ export async function saveProfile(
     };
   }
 
-  let result: ProfileResult;
-  try {
-    result = await askSupabase(await currentVisitor(), async (supabase) => {
-      const signedInId = await findUserId(supabase);
-      if (!signedInId) return { problem: "signed out" };
-      if (signedInId !== userId) return { problem: "someone else" };
-      const { error, status } = await supabase.rpc("save_my_profile", {
-        p_display_name: displayName,
-        p_is_adult: isAdult,
-      });
-      if (!error) return {};
-      const refusal = REFUSALS.get(error.message);
-      if (refusal) return refusal;
-      throw new UnreachableError(`save_my_profile failed (status ${status})`);
-    });
-  } catch (error) {
-    if (error instanceof UnreachableError) return { message: UNREACHABLE };
-    throw error;
-  }
+  const args = { p_display_name: displayName, p_is_adult: isAdult };
+  const { refused } = await changeAs(userId, "save_my_profile", args, REFUSALS);
+  const result: ProfileResult = refused ?? {};
   // Only when it worked, or when the form has to ask about age after all. Otherwise a new
   // page could replace the form and what was typed in it.
   if (Object.keys(result).length === 0 || result.errors?.isAdult) refresh();
@@ -120,6 +107,7 @@ export async function signOut(): Promise<void> {
     for (const { name } of store.getAll().filter(isSignInCookie)) {
       store.delete({ name, path: COOKIE_PATH });
     }
+    await forgetInvite();
   }
   refresh();
 }
