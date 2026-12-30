@@ -96,6 +96,8 @@ test("QUAL-3 secrets and the database address stay out of the console and other 
   await button(host, "Start a pickup session").click();
   await expect(heading(host, "Your pickup session")).toBeVisible();
   const hostToken = host.url().split("/").at(-1)!;
+  // The link is empty until the page's scripts have run.
+  await expect(field(host, "Join link")).toHaveValue(/^http/);
   const joinCode = (await field(host, "Join link").inputValue()).split("/").at(-1)!;
   const session = { hostToken, joinCode };
 
