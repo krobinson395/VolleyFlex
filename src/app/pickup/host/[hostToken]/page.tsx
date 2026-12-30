@@ -53,7 +53,7 @@ export default async function HostPage({
 
       <MakeTeams
         hostToken={hostToken}
-        playerCount={players.length}
+        players={players}
         options={teamOptions(players.length)}
         startingCount={startingTeamCount(players)}
         currentCount={teamCountOf(players)}

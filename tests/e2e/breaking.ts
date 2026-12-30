@@ -2,7 +2,7 @@
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect, type APIResponse, type Locator, type Page, type Route } from "@playwright/test";
 import { button } from "./pickup";
 
 type Link = "up" | "down" | "loses saving answers";
@@ -89,3 +89,81 @@ export async function press(page: Page, name: string) {
 
 export const connectionProblem = (page: Page) =>
   page.getByRole("alert").filter({ hasText: "Check your connection" });
+
+const isAction = (route: Route) => "next-action" in route.request().headers();
+
+/**
+ * Holds back the answers to some of the forms and updates a page sends, counted
+ * from now. The server gets them and does the work. An answer that is never let
+ * go is a request that hangs, which ends when the test closes the page.
+ */
+export async function holdAnswers(page: Page, ...numbers: number[]) {
+  const answers = new Map<number, { route: Route; response: APIResponse }>();
+  let count = 0;
+  await page.route("**", async (route) => {
+    if (!isAction(route)) return route.fallback();
+    count += 1;
+    const number = count;
+    if (!numbers.includes(number)) return route.fallback();
+    answers.set(number, { route, response: await route.fetch({ maxRedirects: 0 }) });
+  });
+  return numbers.map((number) => ({
+    /** Waits until the server has done the work. */
+    isDone: () => expect.poll(() => answers.has(number)).toBe(true),
+    /** Lets the answer go. It does nothing if the page has given up on it. */
+    arrives: () => {
+      const { route, response } = answers.get(number)!;
+      return route.fulfill({ response });
+    },
+  }));
+}
+
+/**
+ * Lets the answer to the first form a page sends start to arrive, and then stop.
+ * The connection stays open, as it does when a phone loses its signal.
+ */
+export async function withCutAnswer(
+  page: Page,
+  stops: "after its headers" | "just before its end",
+  steps: (isCut: () => Promise<void>) => Promise<void>,
+) {
+  let answer: { status: number; headers: Record<string, string>; body: Buffer } | undefined;
+  let isCut = false;
+  // Playwright can only give whole answers, so this one comes from a server.
+  const server = createServer((_request, response) => {
+    const { status, headers, body } = answer!;
+    response.writeHead(status, headers);
+    response.flushHeaders();
+    if (stops === "just before its end") response.write(body.subarray(0, -20));
+    isCut = true;
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address() as AddressInfo;
+  await page.route("**", async (route) => {
+    if (!isAction(route) || answer) return route.fallback();
+    const response = await route.fetch({ maxRedirects: 0 });
+    const headers = response.headers();
+    // These are about how the whole answer was sent.
+    for (const name of ["content-length", "content-encoding", "transfer-encoding", "connection"]) {
+      delete headers[name];
+    }
+    answer = { status: response.status(), headers, body: await response.body() };
+    await route.continue({ url: `http://127.0.0.1:${port}/` });
+  });
+  try {
+    await steps(() => expect.poll(() => isCut).toBe(true));
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
+/** Stops a page's clock, so that only `page.clock.runFor` moves it. */
+export async function openWithClock(page: Page, path: string, ready: Locator) {
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.goto(path);
+  await expect(ready).toBeVisible();
+  // Later than any page takes to open, because a clock can't go back.
+  await page.clock.pauseAt(start + 60_000);
+}

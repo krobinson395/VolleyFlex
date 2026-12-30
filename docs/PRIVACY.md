@@ -42,7 +42,7 @@ Links can be forwarded, so use a nickname if you'd rather not share your real na
 We use two companies to run VolleyFlex, and they handle this information on our behalf:
 
 - [Vercel](https://vercel.com/legal/privacy-notice) hosts the website
-- [Supabase](https://supabase.com/privacy) stores the session data, in [region]
+- [Supabase](https://supabase.com/privacy) stores the session data, in the eastern United States (North Virginia)
 
 As the site's operator, we can also access stored data to fix problems. We may share information if the law requires it. We don't sell it or share it for advertising.
 

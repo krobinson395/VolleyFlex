@@ -1,7 +1,6 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { redirect } from "next/navigation";
 import { canMakeTeams, teamCounts } from "@/matching/teams";
 import * as database from "./database";
 import { giveDeviceToken, readDeviceToken } from "./device";
@@ -96,18 +95,20 @@ function explain(error: unknown): ActionResult {
   throw error;
 }
 
-export async function startSession(): Promise<ActionResult> {
+/**
+ * Gives back the address of the new host page. It doesn't redirect, because then
+ * Next.js would load the page's files itself, and wait for them forever.
+ */
+export async function startSession(): Promise<ActionResult & { hostPath?: string }> {
   if (!database.isPickupOn()) {
     return { message: "Pickup sessions aren't available yet." };
   }
-  let hostToken: string;
   try {
-    ({ hostToken } = await database.createSession());
+    const { hostToken } = await database.createSession();
+    return { hostPath: `/pickup/host/${hostToken}` };
   } catch (error) {
     return explain(error);
   }
-  // Outside the try block, because it works by throwing.
-  redirect(`/pickup/host/${hostToken}`);
 }
 
 /**
@@ -136,6 +137,9 @@ export async function saveEntry(
     // Someone who has joined already confirmed their age, so they aren't asked.
     const isAdult = session.me !== null || form.has("isAdult");
     if (errors || !isAdult) {
+      // This device has no entry, or not anymore. The new page then turns a form for
+      // changing it into one for joining, and says so.
+      if (!isAdult) refresh();
       return {
         errors: { ...errors, ...(isAdult ? {} : REFUSAL_RESULTS.not_adult.errors) },
       };

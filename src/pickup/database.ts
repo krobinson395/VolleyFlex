@@ -77,7 +77,8 @@ async function call(name: string, args: object = {}): Promise<Answer> {
         },
         body: JSON.stringify(args),
         cache: "no-store",
-        signal: AbortSignal.timeout(8000),
+        // Less than the browser waits, even for three calls in a row.
+        signal: AbortSignal.timeout(5000),
       },
     );
     if (response.ok) {

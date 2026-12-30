@@ -330,6 +330,7 @@ test("QUAL-2 the dropdown keeps focus and a new pick when the answer arrives", a
   await expect(teams).toHaveValue("3");
 
   // A pick made while waiting is newer than what was sent.
+  await expect(button(page, "Reshuffle")).toBeEnabled();
   await press(page, "Reshuffle");
   await expect(button(page, "Assigning…")).toBeVisible();
   await teams.selectOption("2");

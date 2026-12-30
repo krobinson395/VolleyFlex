@@ -1,16 +1,11 @@
 "use client";
 
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useState,
-  type ReactNode,
-} from "react";
+import { startTransition, useActionState, type ReactNode } from "react";
 import type { ActionResult } from "../actions";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
 import { mainButtonStyle, otherButtonStyle } from "./styles";
 import { useCancel, useSending, useUpdates } from "./updates";
+import { usePause } from "./use-pause";
 
 interface Props {
   /** What is asked. */
@@ -43,16 +38,12 @@ export function RemoveQuestion({ children, remove, onRemoved, onKeep, labels }: 
 
   // The page moves when the question opens. Without this, the second tap of a
   // double tap could remove someone before anyone has read it.
-  const [isReady, setIsReady] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setIsReady(true), 1000);
-    return () => clearTimeout(timer);
-  }, []);
+  const { isPaused } = usePause("opened");
   return (
     <form
       action={submit}
       onSubmit={(event) => {
-        if (pending || !isReady) event.preventDefault();
+        if (pending || isPaused) event.preventDefault();
       }}
       className="flex flex-col gap-5"
     >
@@ -60,7 +51,7 @@ export function RemoveQuestion({ children, remove, onRemoved, onKeep, labels }: 
       <Problem message={closedMessage ?? message} isWaiting={pending} />
       <div className="flex flex-wrap gap-3">
         {/* Not `disabled`, which would make keyboard users lose their place. */}
-        <button aria-disabled={pending || !isReady} className={mainButtonStyle}>
+        <button aria-disabled={pending || isPaused} className={mainButtonStyle}>
           {pending ? labels.waiting : labels.remove}
         </button>
         <button

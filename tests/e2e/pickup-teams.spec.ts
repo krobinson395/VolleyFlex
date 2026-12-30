@@ -620,12 +620,14 @@ test("PICK-4 losing the connection while assigning is explained, and pressing tw
   expect(sent).toBe(1);
   expect(await placesOf(session)).toEqual([]);
 
-  // The same problem again is announced again.
+  // The same problem again is announced again. Each time, the button pauses first.
+  await expect(button(page, "Assign positions")).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect(connectionProblem(page)).toHaveCount(0);
   await nextReply("is lost");
   await expect(connectionProblem(page)).toBeVisible();
 
+  await expect(button(page, "Assign positions")).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect(waiting).toBeVisible();
   await nextReply("arrives");

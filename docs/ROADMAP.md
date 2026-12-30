@@ -29,7 +29,7 @@ Needs the owner:
 - [x] Sign in to GitHub on this computer, and choose the name shown on commits
 - [x] Approve installing Node.js
 - [x] Create a Vercel account
-- [ ] Create a Supabase account, needed when pickup mode goes live
+- [x] Create a Supabase account, needed when pickup mode goes live
 
 Then:
 
@@ -46,9 +46,9 @@ Then:
 
 - [ ] **Before milestone 3:** write a short privacy policy, because pickup collects names. The draft is in [PRIVACY.md](PRIVACY.md)
 - [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Four daily Vercel jobs start the deletion. Once the hosted database exists, check that they run, that they keep a free Supabase project from pausing, and that someone notices if they fail
-- [ ] **Before milestone 3 goes live:** create the hosted database, turn off automatic access to new tables and functions in its settings, and run the access tests against it
+- [ ] **Before milestone 3 goes live:** create the hosted database in East US (North Virginia), which can't be changed later and is where Vercel runs the site by default. Turn off automatic access to new tables and functions in its settings, and run the access tests against it
 - [ ] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit how fast one visitor or device can start and join sessions and change entries. Someone who changes their entry nonstop could otherwise keep the host from assigning positions
-- [ ] **Before milestone 3 goes live:** make weak signal safe. If a page's update never gets an answer, "Join", "Assign positions" and the host's tools wait behind it with no message, for as long as it hangs. The same happens if their own request never gets an answer. Then try joining, unlocking and Back on a real iPhone and Android phone
+- [ ] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone
 - [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money
