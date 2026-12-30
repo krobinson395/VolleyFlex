@@ -2,6 +2,7 @@
 -- that a bad request can't hold up everyone else who is joining. A join code
 -- that leads nowhere shows the order: the first check to fail gives the error.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(5);

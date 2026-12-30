@@ -1,7 +1,11 @@
 -- QUAL-3: access rules are enforced in the database. These checks cover
 -- everything in the public schema. They can't tell whether a table's policies
 -- are right, so each table also needs its own tests with a refused user.
+--
+-- Every test file starts as postgres. The local database does that by itself, but
+-- `supabase test db --remote` signs in as a user who can't see pgTAP.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(3);

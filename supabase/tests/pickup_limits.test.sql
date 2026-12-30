@@ -2,6 +2,7 @@
 -- (PICK-1), and how many entries players can save in a minute (PICK-2, PICK-8).
 -- Which refusal comes first when several apply isn't in the design.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 

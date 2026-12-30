@@ -1,6 +1,7 @@
 -- PICK-3: the host's functions refuse a huge name, and work out the hash of the host
 -- token, before they lock the session, so that neither can hold up everyone else.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(8);

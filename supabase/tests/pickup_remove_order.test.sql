@@ -2,6 +2,7 @@
 -- locks the session, so that a huge token can't hold up everyone else. Nothing
 -- shows the order from outside, so this looks at the function itself.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 select plan(1);

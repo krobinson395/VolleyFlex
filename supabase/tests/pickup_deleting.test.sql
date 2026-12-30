@@ -1,6 +1,7 @@
 -- Deleting pickup sessions once their 7 days are over (PICK-6). Not to be confused
 -- with closing a session to new players, which deletes nothing.
 begin;
+set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
