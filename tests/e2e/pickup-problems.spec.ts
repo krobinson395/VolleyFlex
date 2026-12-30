@@ -1,8 +1,6 @@
 // What people see when something breaks, and what direct calls can't do.
-import { spawn } from "node:child_process";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
-import { expect, type Page, type Route } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { connectionProblem, holdReplies, press, withBreakableDatabase } from "./breaking";
 import {
   addPlayers,
   button,
@@ -25,58 +23,6 @@ import {
 test.describe.configure({ mode: "parallel" });
 
 const aster: Player = { name: "Aster", first: "Libero", second: "Middle", sub: true };
-
-type Link = "up" | "down" | "loses saving answers";
-
-/**
- * Runs a copy of the site whose link to the database can be broken, and gives
- * back its log. Behind the link is the real database, so an answer can be lost
- * after the work is done.
- */
-async function withBreakableDatabase(
-  page: Page,
-  portOffset: number,
-  steps: (site: string, setLink: (state: Link) => void, address: string) => Promise<void>,
-): Promise<string> {
-  let state: Link = "up";
-  const link = createServer(async (request, response) => {
-    if (state === "down") return void request.socket.destroy();
-    const chunks: Buffer[] = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const answer = await fetch(`http://127.0.0.1:54321${request.url}`, {
-      method: request.method,
-      headers: { "Content-Type": "application/json" },
-      body: Buffer.concat(chunks),
-    });
-    const isSaving = request.url?.endsWith("/save_pickup_entry");
-    if (state === "loses saving answers" && isSaving) return;
-    response.writeHead(answer.status).end(await answer.text());
-  });
-  await new Promise<void>((resolve) => link.listen(0, "127.0.0.1", resolve));
-  const address = `127.0.0.1:${(link.address() as AddressInfo).port}`;
-
-  const port = 3300 + portOffset;
-  const server = spawn(
-    process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--port", String(port)],
-    { env: { ...process.env, SUPABASE_URL: `http://${address}` } },
-  );
-  let log = "";
-  server.stdout.on("data", (data) => (log += data));
-  server.stderr.on("data", (data) => (log += data));
-  try {
-    const site = `http://localhost:${port}`;
-    await expect(async () => {
-      expect((await page.goto(site))?.status()).toBe(200);
-    }).toPass();
-    await steps(site, (next) => (state = next), address);
-  } finally {
-    server.kill();
-    link.closeAllConnections();
-    link.close();
-  }
-  return log;
-}
 
 test("a database that can't be reached is explained, and nothing typed is lost", async ({
   page,
@@ -185,29 +131,6 @@ test("PICK-2 names in other alphabets are shown in full", async ({ newPerson }) 
   }
 });
 
-/** Holds back the replies to a page's forms. Each call lets one go. */
-async function holdReplies(page: Page, path: string) {
-  const held: Route[] = [];
-  await page.route("**" + path, async (route) => {
-    if (route.request().method() !== "POST") return route.fallback();
-    held.push(route);
-  });
-  return async (reply: "arrives" | "is lost") => {
-    await expect.poll(() => held.length).toBeGreaterThan(0);
-    const route = held.shift()!;
-    await (reply === "arrives" ? route.fallback() : route.abort("connectionreset"));
-  };
-}
-
-// With the keyboard, because Playwright won't click a button that is waiting.
-async function press(page: Page, name: string) {
-  await button(page, name).focus();
-  await page.keyboard.press("Enter");
-}
-
-const connectionProblem = (page: Page) =>
-  page.getByRole("alert").filter({ hasText: "Check your connection" });
-
 test("PICK-8 Cancel does nothing while changes are being saved", async ({ page }) => {
   const session = await createSession();
   await join(page, session, aster);
@@ -270,6 +193,47 @@ for (const [open, send, sending] of [
     await expect(button(page, send)).toBeFocused();
   });
 }
+
+test('QUAL-2 a problem that happens again after "Start a pickup session" is announced again', async ({
+  page,
+}) => {
+  const start = "Start a pickup session";
+  await page.goto("/");
+  const nextReply = await holdReplies(page, "/");
+  await press(page, start);
+  await nextReply("is lost");
+  await expect(connectionProblem(page)).toBeVisible();
+
+  await press(page, start);
+  await expect(connectionProblem(page)).toHaveCount(0);
+  await nextReply("is lost");
+  await expect(connectionProblem(page)).toBeVisible();
+});
+
+test("QUAL-2 starting a session keeps keyboard focus while waiting, and only starts one", async ({
+  page,
+}) => {
+  await page.goto("/");
+  const nextReply = await holdReplies(page, "/");
+  let sent = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST") sent += 1;
+  });
+  const start = button(page, "Start a pickup session");
+  await press(page, "Start a pickup session");
+  await expect(start).toHaveAttribute("aria-disabled", "true");
+  await expect(start).toBeFocused();
+  await page.keyboard.press("Enter");
+  await nextReply("is lost");
+  await expect(connectionProblem(page)).toBeVisible();
+  await expect(start).toBeFocused();
+  expect(sent).toBe(1);
+
+  await page.keyboard.press("Enter");
+  await nextReply("arrives");
+  await expect(heading(page, "Your pickup session")).toBeVisible();
+  expect(sent).toBe(2);
+});
 
 test("PICK-6 someone who cancels a change and then leaves a full session is told it is full", async ({
   page,

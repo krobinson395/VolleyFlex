@@ -147,7 +147,7 @@ from (values
   ('...', 'only punctuation')
 ) names (entered, what);
 select is(
-  pg_temp.look(:'code') -> 'players', '[{"name": "Fen Tib"}]',
+  pg_temp.look(:'code') -> 'players', '[{"name": "Fen Tib", "placement": null}]',
   'PICK-2: a refused change leaves the entry as it was'
 );
 
@@ -229,7 +229,7 @@ select is(
 )
 from unnest(array[false, null]) adult;
 select is(
-  pg_temp.look(:'code') -> 'players', '[{"name": "Fen"}]',
+  pg_temp.look(:'code') -> 'players', '[{"name": "Fen", "placement": null}]',
   'PICK-9: nobody is added without confirming their age'
 );
 select is(
@@ -260,8 +260,14 @@ select is(
 select is(
   pg_temp.look_as_host(:'host') -> 'players',
   '[
-    {"name": "Fen Two", "firstChoice": "opposite", "secondChoice": "libero", "willingToSub": true},
-    {"name": "Gorse", "firstChoice": "fill", "secondChoice": null, "willingToSub": false}
+    {
+      "name": "Fen Two", "firstChoice": "opposite", "secondChoice": "libero", "willingToSub": true,
+      "placement": null
+    },
+    {
+      "name": "Gorse", "firstChoice": "fill", "secondChoice": null, "willingToSub": false,
+      "placement": null
+    }
   ]',
   'PICK-8: saving again changes the entry, keeps its place and adds nobody'
 );

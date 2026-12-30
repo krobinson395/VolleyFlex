@@ -1,6 +1,6 @@
 /** When the visitor's own connection fails, or the site was just updated. */
 export const CONNECTION_PROBLEM =
-  "That didn't work. Check your connection and try again. If it keeps happening, reload the page.";
+  "That didn't work. Check your connection and try again. If you're online and it keeps happening, reload the page. That clears anything you've typed.";
 
 interface Props {
   message?: string;

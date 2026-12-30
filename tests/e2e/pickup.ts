@@ -12,7 +12,7 @@ import {
 } from "@playwright/test";
 
 const databaseUrl = "http://127.0.0.1:54321";
-const databaseContainer = "supabase_db_volleyflex";
+export const databaseContainer = "supabase_db_volleyflex";
 
 export type Session = { joinCode: string; hostToken: string };
 

@@ -2,9 +2,11 @@
 
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
+import { canMakeTeams, teamCounts } from "@/matching/teams";
 import * as database from "./database";
 import { giveDeviceToken, readDeviceToken } from "./device";
 import { readEntry, type EntryErrors } from "./entry";
+import { newTeams } from "./teams";
 
 // Anyone can call these directly with any arguments, so each argument is
 // `unknown` until it has been checked.
@@ -15,14 +17,31 @@ export interface ActionResult {
   errors?: EntryErrors;
   /** Nothing is saved yet. This device now has a cookie, so send the form again. */
   sendAgain?: true;
+  isClosed?: true;
+}
+
+/** Empty when there are too few players now, which the new page explains. */
+export interface TeamsResult {
+  outcome?: "made" | "already best" | "impossible" | "only one team";
+  /** What went wrong. */
+  message?: string;
+}
+
+/** Empty when the page is up to date. */
+export interface UpdateResult {
+  isClosed?: true;
+  message?: string;
 }
 
 const UNREACHABLE =
   "We can't reach our database right now. Please try again in a minute.";
 const UNAVAILABLE = "This session isn't available. It may have closed.";
+const IMPOSSIBLE_TEAM_COUNT =
+  "That number of teams isn't possible anymore. Choose again.";
+const ONLY_ONE_TEAM = "Only one team is possible now.";
 
 const REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
-  session_unavailable: { message: UNAVAILABLE },
+  session_unavailable: { message: UNAVAILABLE, isClosed: true },
   session_full: {
     message:
       "This session is full, so you haven't been added. If someone leaves, you can try again.",
@@ -34,6 +53,9 @@ const REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
   invalid_entry: {
     message: "Something in the form isn't allowed. Check your name and choices.",
   },
+  players_changed: { message: "The players keep changing. Please try again." },
+  // Only if the matching engine ever makes teams that the database refuses.
+  invalid_teams: { message: "Something went wrong, so nothing was saved. Please try again." },
 };
 
 function refuse(refusal: database.Refusal): ActionResult {
@@ -79,7 +101,7 @@ export async function saveEntry(
   try {
     const token = await readDeviceToken(joinCode);
     const session = await database.getSession(joinCode, token);
-    if (!session) return { message: UNAVAILABLE };
+    if (!session) return REFUSAL_RESULTS.session_unavailable;
 
     const { entry, errors } = readEntry(form);
     // Someone who has joined already confirmed their age, so they aren't asked.
@@ -112,6 +134,77 @@ export async function removeEntry(joinCode: unknown): Promise<ActionResult> {
       const refusal = await database.removeEntry(joinCode, token);
       if (refusal) return refuse(refusal);
     }
+  } catch (error) {
+    return explain(error);
+  }
+  refresh();
+  return {};
+}
+
+/**
+ * Puts everyone in the session on a team. Every answer brings the page up to
+ * date, because it may have been open while people came and went.
+ */
+export async function makeTeams(
+  hostToken: unknown,
+  teamCount: unknown,
+): Promise<TeamsResult> {
+  if (typeof hostToken !== "string") return { message: UNAVAILABLE };
+  try {
+    for (let tries = 0; tries < 3; tries++) {
+      const session = await database.getSessionAsHost(hostToken);
+      if (!session) {
+        // The page then says so itself.
+        refresh();
+        return { message: UNAVAILABLE };
+      }
+
+      const { players, teamsStatus, entriesVersion } = session;
+      if (!canMakeTeams(players.length, teamCount)) {
+        refresh();
+        const counts = teamCounts(players.length);
+        if (!counts) return {};
+        return counts.max === 1
+          ? { outcome: "only one team", message: ONLY_ONE_TEAM }
+          : { outcome: "impossible", message: IMPOSSIBLE_TEAM_COUNT };
+      }
+      const places = newTeams(players, teamsStatus, teamCount);
+      if (!places) {
+        refresh();
+        return { outcome: "already best" };
+      }
+      const refusal = await database.saveTeams(hostToken, entriesVersion, places);
+      if (!refusal) {
+        refresh();
+        return { outcome: "made" };
+      }
+      if (refusal !== "players_changed") return refuse(refusal);
+    }
+  } catch (error) {
+    return explain(error);
+  }
+  refresh();
+  return REFUSAL_RESULTS.players_changed;
+}
+
+export async function updateHostPage(hostToken: unknown): Promise<UpdateResult> {
+  return updatePage(database.getSessionAsHost(hostToken));
+}
+
+export async function updateJoinPage(joinCode: unknown): Promise<UpdateResult> {
+  return updatePage(database.getSession(joinCode));
+}
+
+/**
+ * Sends the page again, but only if its session can be read. Otherwise an error
+ * would take the place of the page, and of anything typed in it. That can still
+ * happen if the database fails right after this, because the page reads the
+ * session again. Next.js has no simple way for the two to share one read: React's
+ * `cache` only works inside the page.
+ */
+async function updatePage(reading: Promise<object | null>): Promise<UpdateResult> {
+  try {
+    if (!(await reading)) return { isClosed: true, message: UNAVAILABLE };
   } catch (error) {
     return explain(error);
   }

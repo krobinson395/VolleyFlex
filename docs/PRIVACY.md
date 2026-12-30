@@ -33,7 +33,7 @@ VolleyFlex helps volleyball players form teams. You can use pickup mode without 
 
 | Information | Who can see it in VolleyFlex |
 |---|---|
-| Your name, and your team and position | Anyone with the session's join link or host link |
+| Your name, and your team and position, including whether you're a sub | Anyone with the session's join link or host link |
 | Your position choices and whether you'd sub | You, and anyone with the session's host link |
 
 Links can be forwarded, so use a nickname if you'd rather not share your real name.

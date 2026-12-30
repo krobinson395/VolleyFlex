@@ -84,7 +84,7 @@ The schedule belongs to one team. League-wide features such as standings are out
 - **PICK-1** Anyone can start a pickup session without an account. They get a private host link and a join link to share.
 - **PICK-2** Players join with a name, their position choices, and whether they are willing to be a sub. No account is needed.
 - **PICK-3** The host can add, edit and remove any player, including people without a phone handy, and can close the session to new players. When adding someone, the host confirms that they are 18 or older.
-- **PICK-4** The host chooses the number of teams, starting from a suggested number, and generates them. They can re-run at any time.
+- **PICK-4** The host chooses the number of teams, starting from a suggested number, and generates them. They can re-run at any time. One team is a normal choice, for a group that only wants positions assigned. It is shown as a lineup, with no mention of other teams. If re-running can't change the result, the page says so.
 - **PICK-5** Teams are balanced by position and size, not by skill. Pickup has no miss points or history.
 - **PICK-6** † A session holds up to 42 players, and needs at least 5 to generate teams. It closes 7 days after it is created, and nobody can open it after that. Everything in it is deleted within a day of closing.
 - **PICK-7** Anyone with the join link can see the players' names and the finished teams. Position choices and sub volunteering are visible only to that player and the host.
@@ -94,7 +94,7 @@ The schedule belongs to one team. League-wide features such as standings are out
 ## Quality
 
 - **QUAL-1** Every screen works on a phone 360 pixels wide.
-- **QUAL-2** The app meets WCAG 2.2 AA for contrast, keyboard use and screen reader labels.
+- **QUAL-2** The app meets WCAG 2.2 AA for contrast, text size and keyboard use.
 - **QUAL-3** Access rules are enforced in the database, not only in the interface.
 - **QUAL-4** Secrets never go into the repository, which is public.
 

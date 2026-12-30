@@ -20,11 +20,18 @@ export function StartButton() {
     {},
   );
   return (
-    <form action={start} className="flex flex-col items-start gap-3">
-      <button disabled={pending} className={mainButtonStyle}>
+    <form
+      action={start}
+      onSubmit={(event) => {
+        if (pending) event.preventDefault();
+      }}
+      className="flex flex-col items-start gap-3"
+    >
+      {/* Not `disabled`, which would make keyboard users lose their place. */}
+      <button aria-disabled={pending} className={mainButtonStyle}>
         Start a pickup session
       </button>
-      <Problem message={result.message} />
+      <Problem message={result.message} isWaiting={pending} />
     </form>
   );
 }
