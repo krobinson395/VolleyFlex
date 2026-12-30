@@ -1,5 +1,6 @@
 import { expect, type Page, type Route } from "@playwright/test";
 import {
+  PLAYER_ID,
   addPlayers,
   button,
   createSession,
@@ -22,7 +23,7 @@ test.describe.configure({ mode: "parallel" });
 const aster: Player = { name: "Aster", first: "Libero", second: "Middle", sub: true };
 const bramble: Player = { name: "Bramble", first: "Setter", second: "Outside" };
 
-test("PICK-1 anyone can start a session and share the join link", async ({
+test("PICK-1 anyone can start a session and share the join link", { tag: "@quick" }, async ({
   newPerson,
 }) => {
   const host = await newPerson();
@@ -168,7 +169,7 @@ for (const timeZone of ["Pacific/Kiritimati", "Pacific/Pago_Pago"]) {
   });
 }
 
-test("PICK-2 PICK-7 two people join, and only the host sees their choices", async ({
+test("PICK-2 PICK-7 two people join, and only the host sees their choices", { tag: "@quick" }, async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -305,7 +306,7 @@ test("PICK-8 a browser that refuses cookies is told why, and nobody is added", a
   expect((await getAsHost(session)).players).toEqual([]);
 });
 
-test("PICK-8 a player can change their entry", async ({ page }) => {
+test("PICK-8 a player can change their entry", { tag: "@quick" }, async ({ page }) => {
   const session = await createSession();
   await join(page, session, aster);
   await button(page, "Change my entry").click();
@@ -325,6 +326,7 @@ test("PICK-8 a player can change their entry", async ({ page }) => {
   await expect(main(page)).toContainText("Aster Two");
   expect((await getAsHost(session)).players).toEqual([
     {
+      id: PLAYER_ID,
       name: "Aster Two",
       firstChoice: "outside",
       secondChoice: "opposite",
@@ -393,6 +395,7 @@ test("PICK-8 a second device cannot change the first one's entry", async ({
   await expect(heading(first, "You're in")).toBeVisible();
   expect((await getAsHost(session)).players).toEqual([
     {
+      id: PLAYER_ID,
       name: "Aster",
       firstChoice: "libero",
       secondChoice: "middle",
@@ -484,6 +487,7 @@ test("PICK-2 PICK-9 form mistakes are explained and nothing typed is lost", asyn
   await expect(heading(page, "You're in")).toBeVisible();
   expect((await getAsHost(session)).players).toEqual([
     {
+      id: PLAYER_ID,
       name: "Clover",
       firstChoice: "middle",
       secondChoice: "setter",
@@ -538,6 +542,7 @@ test("PICK-2 Fill as a first choice hides the second choice", async ({
   await expect(heading(page, "You're in")).toBeVisible();
   expect((await getAsHost(session)).players).toEqual([
     {
+      id: PLAYER_ID,
       name: "Bramble",
       firstChoice: "fill",
       secondChoice: null,
@@ -594,6 +599,7 @@ test("QUAL-2 someone can join using only the keyboard", async ({ page }) => {
   await expect(heading(page, "You're in")).toBeVisible();
   expect((await getAsHost(session)).players).toEqual([
     {
+      id: PLAYER_ID,
       name: "Heather",
       firstChoice: "opposite",
       secondChoice: "libero",

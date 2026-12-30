@@ -250,7 +250,7 @@ select is(pg_temp.version(:'host'), :version, 'PICK-4: saving teams does not cou
 select is(
   pg_temp.look(:'code') - 'closesAt',
   jsonb_build_object(
-    'isFull', false, 'teamsStatus', 'current', 'me', null,
+    'isFull', false, 'isOpen', true, 'teamsStatus', 'current', 'me', null,
     'players', (
       select jsonb_agg(
         jsonb_build_object('name', 'Player ' || number, 'placement', :'two_teams'::jsonb -> number - 1)
@@ -435,7 +435,7 @@ from generate_series(1, 11) number \g /dev/null
 select is(
   pg_temp.look(:'code') - 'closesAt',
   '{
-    "isFull": false, "teamsStatus": null, "me": null,
+    "isFull": false, "isOpen": true, "teamsStatus": null, "me": null,
     "players": [{"name": "Later", "placement": null}]
   }',
   'PICK-4: there is no status once everyone on a team has left'

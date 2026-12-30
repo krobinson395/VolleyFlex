@@ -87,7 +87,13 @@ select set_eq(
     'anon EXECUTE get_pickup_session_as_host(text)',
     'anon EXECUTE save_pickup_entry(text,text,text,text,text,boolean,boolean)',
     'anon EXECUTE remove_pickup_entry(text,text)',
-    'anon EXECUTE save_pickup_teams(text,integer,jsonb)'
+    'anon EXECUTE save_pickup_teams(text,integer,jsonb)',
+    'anon EXECUTE add_pickup_player(text,uuid,text,text,text,boolean,boolean)',
+    'anon EXECUTE change_pickup_player(text,uuid,text,text,text,boolean)',
+    'anon EXECUTE remove_pickup_player(text,uuid)',
+    'anon EXECUTE set_pickup_open(text,boolean)',
+    -- The only one that checks nothing. It deletes what nobody can open anymore.
+    'anon EXECUTE delete_closed_pickup_sessions()'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );

@@ -6,6 +6,8 @@ import {
   ageSession,
   button,
   callDatabase,
+  comeBack,
+  countSent,
   createSession,
   field,
   fillForm,
@@ -16,31 +18,13 @@ import {
   joinPath,
   main,
   saveEntry,
+  settle,
   test,
+  told,
   type Session,
 } from "./pickup";
 
 test.describe.configure({ mode: "parallel" });
-
-type Way = "unlocking" | "Back" | "both";
-
-/** Sends the events a browser sends when someone comes back to a page. */
-const comeBack = (page: Page, way: Way = "unlocking") =>
-  page.evaluate((way) => {
-    if (way !== "unlocking") {
-      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-    }
-    if (way !== "Back") document.dispatchEvent(new Event("visibilitychange"));
-  }, way);
-
-/** Counts what a page sends to the server, apart from opening pages. */
-function countSent(page: Page) {
-  const sent = { count: 0 };
-  page.on("request", (request) => {
-    if (request.method() === "POST" || "rsc" in request.headers()) sent.count += 1;
-  });
-  return sent;
-}
 
 const LINEUP = ["setter", "outside", "outside", "middle", "middle", "opposite", "libero"];
 
@@ -54,15 +38,8 @@ async function saveLineup(session: Session, positions = LINEUP) {
   expect(error).toBeNull();
 }
 
-/** What someone is told about the whole page or form, wherever it is. */
-const told = (page: Page, text: string | RegExp) =>
-  page.getByRole("alert").filter({ hasText: text });
-
-/** Long enough for an update that shouldn't happen to show itself. */
-const settle = (page: Page) => page.waitForTimeout(700);
-
 for (const way of ["unlocking", "Back"] as const) {
-  test(`PICK-4 the host page is up to date after coming back to it (${way})`, async ({ page }) => {
+  test(`PICK-4 the host page is up to date after coming back to it (${way})`, { tag: "@quick" }, async ({ page }) => {
     const session = await createSession();
     await page.goto(hostPath(session));
     await expect(main(page)).toContainText("5 more to go");
@@ -73,7 +50,7 @@ for (const way of ["unlocking", "Back"] as const) {
     await expect(page.getByText("Up to date")).toHaveCount(0);
   });
 
-  test(`PICK-7 the join page is up to date after coming back to it (${way})`, async ({ page }) => {
+  test(`PICK-7 the join page is up to date after coming back to it (${way})`, { tag: "@quick" }, async ({ page }) => {
     const session = await createSession();
     await join(page, session, { name: "Aster", first: "Setter", second: "Libero" });
     await addPlayers(session, 6);

@@ -2,7 +2,7 @@ import { POSITIONS, type Position } from "@/matching/types";
 import { CHOICE_LABELS } from "../entry";
 import { openPlaces, teamCountOf, type Placed, type TeamPlace } from "../teams";
 import { PlayerName } from "./player-name";
-import { subheadingStyle } from "./styles";
+import { subheadingStyle, warningStyle } from "./styles";
 
 interface Props {
   players: ({ name: string } & Placed)[];
@@ -22,7 +22,7 @@ export function Lineups({ players, onlyTeamTitle, warning }: Props) {
   const unplaced = players.filter(({ placement }) => !placement);
   return (
     <>
-      {warning && <p className="border-l-4 border-accent pl-3 font-medium">{warning}</p>}
+      {warning && <p className={warningStyle}>{warning}</p>}
       {teams.map((team) => {
         const members = placed.filter((player) => player.team === team);
         const subs = members.filter(({ isSub }) => isSub);

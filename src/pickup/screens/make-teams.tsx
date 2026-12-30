@@ -92,7 +92,7 @@ export function MakeTeams({
   const tooFew = useRef<HTMLParagraphElement>(null);
   const couldMake = useRef(canMake);
   const hadChoice = useRef(hasChoice);
-  const { mayMoveFocus } = useUpdates();
+  const { mayMoveFocus, needsFocus } = useUpdates();
   useEffect(() => {
     if (couldMake.current !== canMake && mayMoveFocus()) {
       (canMake ? heading : tooFew).current?.focus();
@@ -101,12 +101,9 @@ export function MakeTeams({
   }, [canMake, mayMoveFocus]);
   useEffect(() => {
     // Only the dropdown goes, so whoever is at the button stays there.
-    const isNowhere = document.activeElement === document.body;
-    if (!hasChoice && hadChoice.current && isNowhere && mayMoveFocus()) {
-      heading.current?.focus();
-    }
+    if (!hasChoice && hadChoice.current && needsFocus()) heading.current?.focus();
     hadChoice.current = hasChoice;
-  }, [hasChoice, mayMoveFocus]);
+  }, [hasChoice, needsFocus]);
 
   return (
     <section className="flex flex-col gap-5">
@@ -114,11 +111,15 @@ export function MakeTeams({
         {hasChoice ? "Make teams" : "Assign positions"}
       </h2>
       {!canMake && (
-        <WithRefresh>
-          <p ref={tooFew} tabIndex={-1}>
-            You need at least {MIN_PLAYERS} players. {MIN_PLAYERS - playerCount} more to go.
-          </p>
-        </WithRefresh>
+        <>
+          <WithRefresh>
+            <p ref={tooFew} tabIndex={-1}>
+              You need at least {MIN_PLAYERS} players. {MIN_PLAYERS - playerCount} more to
+              go.
+            </p>
+          </WithRefresh>
+          <p>Press Refresh to see who has joined.</p>
+        </>
       )}
       {canMake && (
         <form
@@ -179,7 +180,11 @@ export function MakeTeams({
             </div>
           </div>
           {teamsStatus === "current" && (
-            <p>Tell everyone to open the join link again to see where they play.</p>
+            <p>
+              Tell everyone to open the join link again to see where they play.
+              <br />
+              Show or tell anyone without a phone.
+            </p>
           )}
         </form>
       )}

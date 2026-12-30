@@ -14,11 +14,11 @@ The main session is the coordinator. It plans the work, briefs the agents, and r
 
 1. **Brief.** Pick one small feature and list its requirement IDs and what done looks like. Create a branch for it.
 2. **Test first.** The `tester` agent writes failing tests from the spec.
-3. **Build.** The `builder` agent makes them pass.
-4. **Check.** Run every automated check. Failures go back to the builder.
-5. **Review.** Save the full diff to `.review/diff.patch` and give the `reviewer` agent that path and the requirement IDs. Don't pass on the builder's explanation.
-6. **Fix.** The builder fixes confirmed findings, then steps 4 and 5 repeat. After 3 rounds, stop and ask the owner.
-7. **Try it.** For anything with a screen, the `tester` uses the feature in a browser.
+3. **Build.** The `builder` agent makes them pass. It runs only the tests for what it's changing, and a hook runs the quick check when it finishes.
+4. **Review.** Save the full diff to `.review/diff.patch` and give the `reviewer` agent that path and the requirement IDs. Don't pass on the builder's explanation.
+5. **Try it.** For anything with a screen, the `tester` uses the feature in a browser. This can run beside the review.
+6. **Fix.** The builder fixes confirmed findings, then the review repeats for the fixes. After 3 rounds, stop and ask the owner.
+7. **Check everything.** Once the feature is finished, the `tester` runs `npm run check` on the exact code for the pull request. Failures go back to the builder.
 8. **Merge.** Open a pull request and summarize it for the owner. **Only the owner approves merging.**
 
 Run one builder at a time. Two check runs at once collide, because they share a port and a build folder. Run a security review as well for anything involving sign-in, access rules or personal data.
@@ -40,7 +40,8 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 |---|---|
 | `npm ci` | Install the exact package versions |
 | `npm run dev` | Run the site locally at http://localhost:3000 |
-| `npm run check` | Run every check below. Rebuilds the local database first, wiping its data |
+| `npm run check` | Run every check below, when a feature is finished. Rebuilds the local database first, wiping its data |
+| `npm run check:quick` | The same, but with only the browser tests tagged `@quick`, at phone width. For frequent use |
 | `npm run typecheck` | Check types |
 | `npm run lint` | Check code style and common mistakes |
 | `npm run test` | Run unit tests: `tests/unit/**/*.test.ts` |

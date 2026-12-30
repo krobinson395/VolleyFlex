@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   startTransition,
   useActionState,
@@ -8,90 +7,139 @@ import {
   useId,
   useRef,
   useState,
+  type ReactNode,
+  type Ref,
 } from "react";
-import { saveEntry, type ActionResult } from "../actions";
-import { CHOICE_LABELS, CHOICES, type Entry } from "../entry";
+import type { ActionResult } from "../actions";
+import {
+  CHOICE_LABELS,
+  CHOICES,
+  readEntry,
+  unchangedParts,
+  type Entry,
+  type ShownEntry,
+} from "../entry";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
 import { inputStyle, mainButtonStyle, otherButtonStyle } from "./styles";
-import { useSending, useUpdates } from "./updates";
+import { useCancel, useSending, useUpdates } from "./updates";
 
-const COOKIES_NEEDED =
-  "You haven't been added, because your browser is blocking cookies. We use one to remember which entry is yours. Allow cookies for this site, then try again.";
-
-/** What someone filling in the form should know, whether or not they press Join. */
-function explainPage(isFull: boolean, wasRemoved: boolean): string | undefined {
-  const next = isFull
-    ? "This session is full. If someone leaves, you can still join."
-    : wasRemoved && "To rejoin, confirm that you're 18 or older and press Join.";
-  if (!next) return undefined;
-  return wasRemoved ? `Your entry has been removed. ${next}` : next;
-}
+const LABELS = {
+  own: {
+    name: "Your name",
+    willingToSub: "I'm willing to be a sub",
+    isAdult: "I'm 18 or older",
+  },
+  host: {
+    name: "Name",
+    willingToSub: "Willing to be a sub",
+    isAdult: "They're 18 or older",
+  },
+};
 
 interface Props {
-  joinCode: string;
-  /** The entry to change, or `null` to join. */
-  me: Entry | null;
-  isFull: boolean;
+  /** Whether people fill it in about themselves, or the host about someone else. */
+  kind: keyof typeof LABELS;
+  /**
+   * The entry to change, or `null` for a new one, which needs an answer about age.
+   * The form starts from it, and an update doesn't change what it shows.
+   */
+  entry: Entry | null;
+  /**
+   * What the form is for. When it changes, an older answer and the tick about age
+   * go, because they were about something else.
+   */
+  purpose: string | number;
+  /** Whether the question about age can't be ticked just now. */
+  isTickOff?: boolean;
+  /** What to know about the session, whether or not the form is sent. */
+  news?: string;
+  /** Gives back an empty result when it worked. */
+  send: (data: FormData, shown: ShownEntry) => Promise<ActionResult>;
+  /** What the main button says. */
+  label: string;
+  waitingLabel: string;
+  onCancel?: () => void;
+  cancelLabel?: string;
   /** From the first touch, so that the form can stay with everything typed. */
-  onStart: () => void;
-  onSend: () => void;
-  onSaved: () => void;
-  onCancel: () => void;
+  onStart?: () => void;
+  /** Whenever something is typed or chosen, also while the form is being sent. */
+  onChange?: (data: FormData) => void;
+  /** What gets focus when the form opens, if what was pressed is gone. */
+  focusAtStart?: "form" | "name";
+  /** Above the first field. */
+  top?: ReactNode;
+  /** Just above the messages and buttons. */
+  note?: ReactNode;
+  /** Adds a "Remove player" button. */
+  onRemove?: () => void;
+  removeButton?: Ref<HTMLButtonElement>;
+  hidden?: boolean;
 }
 
+/** The form for an entry: joining, or changing one, or the host doing that. */
 export function EntryForm({
-  joinCode,
-  me,
-  isFull,
-  onStart,
-  onSend,
-  onSaved,
+  kind,
+  entry,
+  purpose,
+  isTickOff = false,
+  news,
+  send,
+  label,
+  waitingLabel,
   onCancel,
+  cancelLabel = "Cancel",
+  onStart,
+  onChange,
+  focusAtStart,
+  top,
+  note,
+  onRemove,
+  removeButton,
+  hidden,
 }: Props) {
-  const router = useRouter();
   const id = useId();
+  const labels = LABELS[kind];
   const form = useRef<HTMLFormElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const firstSelect = useRef<HTMLSelectElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
-  const [firstChoice, setFirstChoice] = useState<string>(me?.firstChoice ?? "");
+  const ageBox = useRef<HTMLInputElement>(null);
+  const [start] = useState(entry);
+  const [firstChoice, setFirstChoice] = useState<string>(start?.firstChoice ?? "");
+  /** What the person hasn't changed, so that saving doesn't change it either. */
+  const shownEntry = useRef<ShownEntry>(start ? unchangedParts(start, start) : {});
+  const { closedMessage, reportClosed, hasLostFocus, needsFocus } = useUpdates();
 
-  const [result, save, pending] = useActionState(
+  const [result, submit, pending] = useActionState(
     async (_previous: ActionResult, data: FormData): Promise<ActionResult> => {
-      onSend();
-      let answer: ActionResult;
+      const sent = readEntry(data).entry;
+      const before = shownEntry.current;
+      // Even if the reply is lost, what they changed may be saved. If they change it
+      // back, that is a change too.
+      if (sent) shownEntry.current = unchangedParts(sent, before);
       try {
-        answer = await saveEntry(joinCode, data);
-        // Once only. A browser that refuses cookies would be asked forever.
-        if (answer.sendAgain) answer = await saveEntry(joinCode, data);
+        const answer = await send(data, before);
+        if (answer.isClosed) startTransition(() => reportClosed(answer.message));
+        // Something typed in the meantime is a change to what was just saved.
+        if (sent && Object.keys(answer).length === 0) shownEntry.current = sent;
+        return answer;
       } catch {
         return { message: CONNECTION_PROBLEM };
       }
-      if (answer.sendAgain) return { message: COOKIES_NEEDED };
-      if (!answer.message && !answer.errors) startTransition(onSaved);
-      // Changing an entry never asks about age, so the entry must be gone. The
-      // new page turns this form into one for joining, and says so.
-      if (answer.errors?.isAdult && me) router.refresh();
-      return answer;
     },
     {},
   );
   const { errors = {} } = result;
-  const waiting = me ? "Saving…" : "Joining…";
   useSending(pending);
+  const cancel = useCancel(() => onCancel?.());
 
-  const hasEntry = me !== null;
-  const [hadEntry, setHadEntry] = useState(hasEntry);
-  if (hasEntry && !hadEntry) setHadEntry(true);
-  const { closedMessage, hasLostFocus } = useUpdates();
-  const isClosed = closedMessage !== undefined || result.isClosed;
-  const news = closedMessage ?? (hasEntry ? undefined : explainPage(isFull, hadEntry));
-  // An answer and news about the session take each other's place. An entry that
-  // appears is news too, because joining may have worked after all.
-  const [shown, setShown] = useState({ result, news, hasEntry, message: news });
+  // An answer and news about the session take each other's place.
+  const latest = closedMessage ?? news;
+  const [shown, setShown] = useState({ result, latest, purpose, message: latest });
   if (shown.result !== result) {
-    setShown({ result, news, hasEntry, message: result.message ?? news });
-  } else if (shown.news !== news || shown.hasEntry !== hasEntry) {
-    setShown({ result, news, hasEntry, message: news });
+    setShown({ result, latest, purpose, message: result.message ?? latest });
+  } else if (shown.latest !== latest || shown.purpose !== purpose) {
+    setShown({ result, latest, purpose, message: latest });
   }
 
   useEffect(() => {
@@ -99,6 +147,21 @@ export function EntryForm({
     if (firstSelect.current) setFirstChoice(firstSelect.current.value);
   }, []);
 
+  const isNew = useRef(true);
+  useEffect(() => {
+    if (isNew.current && focusAtStart && needsFocus()) {
+      (focusAtStart === "name" ? nameInput : form).current?.focus();
+    }
+    isNew.current = false;
+  }, [focusAtStart, needsFocus]);
+
+  const lastPurpose = useRef(purpose);
+  useEffect(() => {
+    if (lastPurpose.current !== purpose && ageBox.current) ageBox.current.checked = false;
+    lastPurpose.current = purpose;
+  }, [purpose]);
+
+  const asksAge = entry === null;
   const lastExplained = useRef(result);
   useEffect(() => {
     // Once for each answer. The page can change later for other reasons.
@@ -107,15 +170,15 @@ export function EntryForm({
     if (!mistake) return;
     mistake.focus();
     lastExplained.current = result;
-    // Also when `me` goes, because that adds the question about age.
-  }, [result, me]);
+    // Also when the question about age is added, because that can be the mistake.
+  }, [result, asksAge]);
 
-  const lastHadEntry = useRef(hasEntry);
+  const lastAskedAge = useRef(asksAge);
   useEffect(() => {
     // Cancel goes with the entry, and the question about age when there is one.
-    if (lastHadEntry.current !== hasEntry && hasLostFocus()) mainButton.current?.focus();
-    lastHadEntry.current = hasEntry;
-  }, [hasEntry, hasLostFocus]);
+    if (lastAskedAge.current !== asksAge && hasLostFocus()) mainButton.current?.focus();
+    lastAskedAge.current = asksAge;
+  }, [asksAge, hasLostFocus]);
 
   const errorProps = (field: keyof typeof errors) => ({
     id: `${id}-${field}`,
@@ -133,8 +196,10 @@ export function EntryForm({
   return (
     <form
       ref={form}
+      hidden={hidden}
+      tabIndex={focusAtStart === "form" ? -1 : undefined}
       noValidate
-      action={save}
+      action={submit}
       onSubmit={(event) => {
         if (pending) event.preventDefault();
       }}
@@ -142,26 +207,26 @@ export function EntryForm({
       onReset={(event) => event.preventDefault()}
       // Not every browser gives focus to a checkbox that is pressed.
       onFocus={() => {
-        if (!pending) onStart();
+        if (!pending) onStart?.();
       }}
-      onChange={() => {
-        if (!pending) onStart();
+      onChange={(event) => {
+        if (!pending) onStart?.();
+        onChange?.(new FormData(event.currentTarget));
       }}
       className="flex flex-col gap-5"
     >
-      <noscript>
-        <p className="font-medium text-danger">Turn on JavaScript to use this form.</p>
-      </noscript>
+      {top}
 
       <div className="flex flex-col gap-2">
         <label htmlFor={`${id}-name`} className="font-semibold">
-          Your name
+          {labels.name}
         </label>
         <input
           {...errorProps("name")}
+          ref={nameInput}
           required
-          autoComplete="nickname"
-          defaultValue={me?.name}
+          autoComplete={kind === "own" ? "nickname" : "off"}
+          defaultValue={start?.name}
           className={inputStyle}
         />
         {errorText("name")}
@@ -175,7 +240,7 @@ export function EntryForm({
           {...errorProps("firstChoice")}
           ref={firstSelect}
           required
-          defaultValue={me?.firstChoice}
+          defaultValue={start?.firstChoice}
           onChange={(event) => setFirstChoice(event.target.value)}
           className={inputStyle}
         >
@@ -192,7 +257,7 @@ export function EntryForm({
         <select
           {...errorProps("secondChoice")}
           required
-          defaultValue={me?.secondChoice ?? ""}
+          defaultValue={start?.secondChoice ?? ""}
           className={inputStyle}
         >
           <ChoiceOptions except={firstChoice} />
@@ -205,67 +270,73 @@ export function EntryForm({
           type="checkbox"
           id={`${id}-willingToSub`}
           name="willingToSub"
-          defaultChecked={me?.willingToSub}
+          defaultChecked={start?.willingToSub}
           aria-describedby={`${id}-willingToSub-note`}
           className="size-6 shrink-0"
         />
         <div>
-          <label htmlFor={`${id}-willingToSub`}>I&apos;m willing to be a sub</label>
+          <label htmlFor={`${id}-willingToSub`}>{labels.willingToSub}</label>
           <p id={`${id}-willingToSub-note`} className="text-sm text-muted">
             There are only subs in a team of 8 or more.
           </p>
         </div>
       </div>
 
-      {!me && (
+      {asksAge && (
         <div className="flex flex-col gap-2">
           <div className="flex items-center gap-3">
             <input
               {...errorProps("isAdult")}
+              ref={ageBox}
               type="checkbox"
               required
-              className="size-6 shrink-0"
+              // Not `disabled`, which would make keyboard users lose their place.
+              aria-disabled={isTickOff}
+              onChange={(event) => {
+                if (isTickOff) event.target.checked = false;
+              }}
+              className="size-6 shrink-0 aria-disabled:opacity-60"
             />
-            <label htmlFor={`${id}-isAdult`}>I&apos;m 18 or older</label>
+            <label htmlFor={`${id}-isAdult`}>{labels.isAdult}</label>
           </div>
           {errorText("isAdult")}
         </div>
       )}
 
-      {!me && (
-        <p>
-          Everyone with the link can see your name and, once positions are assigned, your
-          team, your position and whether you&apos;re a sub. Only the host can see your
-          choices.
-        </p>
-      )}
+      {note}
       <Problem message={shown.message} isWaiting={pending} />
       <div className="flex flex-wrap gap-3">
         {/* Not `disabled`, which would make keyboard users lose their place. */}
         <button ref={mainButton} aria-disabled={pending} className={mainButtonStyle}>
-          {pending ? waiting : me ? "Save changes" : "Join"}
+          {pending ? waitingLabel : label}
         </button>
-        {me && (
+        {onCancel && (
           <button
             type="button"
             aria-disabled={pending}
             onClick={() => {
-              if (pending) return;
-              if (!isClosed) return onCancel();
-              // Together, so that the entry doesn't show before the page says
-              // that the session isn't available.
-              startTransition(() => {
-                onCancel();
-                router.refresh();
-              });
+              if (!pending) cancel();
             }}
             className={otherButtonStyle}
           >
-            Cancel
+            {cancelLabel}
+          </button>
+        )}
+        {onRemove && (
+          <button
+            ref={removeButton}
+            type="button"
+            aria-disabled={pending}
+            onClick={() => {
+              if (!pending) onRemove();
+            }}
+            className={otherButtonStyle}
+          >
+            Remove player
           </button>
         )}
         <span role="status" className="sr-only">
-          {pending && waiting}
+          {pending && waitingLabel}
         </span>
       </div>
     </form>
