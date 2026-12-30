@@ -12,6 +12,8 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app.
+
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 
 QUAL-1 and QUAL-2 apply to every milestone with a screen, and QUAL-3 to every milestone that stores data. Milestone 7 is the final full check.
@@ -45,11 +47,11 @@ Then:
 ## Needed along the way
 
 - [x] **Before milestone 3:** write a short privacy policy, because pickup collects names. The approved text is in `src/app/privacy/page.tsx`, and shows at `/privacy` once pickup is on
-- [ ] **Before milestone 3 goes live:** make sure pickup sessions are deleted on time even in a quiet week. Four daily Vercel jobs start the deletion, and a daily GitHub job backs them up. Once the hosted database exists, check that they run and that they keep a free Supabase project from pausing. Set the repository variable `PICKUP_IS_LIVE` to `true` to start the GitHub job, and make it fail once on purpose to check that the owner gets an email. It can't tell when the Vercel jobs stop, so look at both now and then, and at the size of the database
+- [ ] **Now that pickup is live:** make sure sessions are deleted on time even in a quiet week. Four daily Vercel jobs start the deletion, and a daily GitHub job backs them up. The GitHub job is on, and worked when it was run by hand. Still to check: that the Vercel jobs run, and that the daily jobs keep the free Supabase project from pausing. GitHub's email about a failed job hasn't been tested, by the owner's choice. The GitHub job can't tell when the Vercel jobs stop, so look at both now and then, and at the size of the database
 - [x] **Before milestone 3 goes live:** create the hosted database in East US (North Virginia), which can't be changed later and is where Vercel runs the site by default. Automatic access to new tables is off, and all database tests passed on it. After each new migration, run them there again with `npx supabase test db --remote`. Never load `supabase/seed.sql` there, because it lifts the limit on new sessions
 - [x] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit new sessions and entry changes in the database
-- [ ] **Before milestone 3 goes live:** add the Vercel firewall rule that limits requests from one internet address (see "Limits" in [design/pickup.md](design/pickup.md))
-- [ ] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone
+- [x] **Before milestone 3 goes live:** add the Vercel firewall rule that limits requests from one internet address (see "Limits" in [design/pickup.md](design/pickup.md)). A test on the live site was stopped after about 300 requests
+- [x] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone. The owner did, and reported that every step worked
 - [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money
