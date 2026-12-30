@@ -26,7 +26,7 @@ export type Account = {
   session: AccountSession;
 };
 
-async function callSupabase(path: string, body: object, session?: AccountSession) {
+export async function callSupabase(path: string, body: object, session?: AccountSession) {
   const response = await fetch(databaseUrl + path, {
     method: "POST",
     headers: {
@@ -177,13 +177,17 @@ export async function askedGoogle(context: BrowserContext): Promise<Request> {
 }
 
 /** Presses the button. Gives back the address at Google that it leads to. */
-export async function goToGoogle(page: Page): Promise<URL> {
-  await openAccount(page);
+export async function pressGoogle(page: Page): Promise<URL> {
   const [request] = await Promise.all([
     askedGoogle(page.context()),
     googleButton(page).click(),
   ]);
   return new URL(request.url());
+}
+
+export async function goToGoogle(page: Page): Promise<URL> {
+  await openAccount(page);
+  return pressGoogle(page);
 }
 
 /** Supabase calls each attempt to sign in a flow. Google gets its ID, to send back. */

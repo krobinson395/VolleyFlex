@@ -19,7 +19,7 @@ export const config = { matcher: ["/pickup/:path*", "/privacy", "/account/:path*
 export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   if (pathname.startsWith("/account")) {
-    if (!isAccountsOn()) return notFound(request);
+    if (!isAccountsOn() || !isWellFormed(pathname)) return notFound(request);
     // The callback starts a new session, and sets the cookies for it itself.
     return pathname === "/account/callback" ? NextResponse.next() : renewSession(request);
   }
@@ -32,6 +32,16 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   return NextResponse.rewrite(new URL("/pickup/unavailable", request.url));
+}
+
+/** Next.js answers with a 500 for an address that it can't decode, such as one with "%E0". */
+function isWellFormed(pathname: string): boolean {
+  try {
+    decodeURIComponent(pathname);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** There is no such page, so this looks like any other wrong address. */

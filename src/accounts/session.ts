@@ -26,27 +26,61 @@ export async function changingVisitor(): Promise<Visitor> {
   };
 }
 
-export interface Account {
+export interface Account<More> {
   userId: string;
   /** `null` until they have finished signing up. */
   displayName: string | null;
+  more: More;
 }
 
-/** For pages. `null` when nobody is signed in. */
-export async function getAccount(): Promise<Account | null> {
+/**
+ * Asks one of the database's functions, as the person who is signed in. `null` also when
+ * it is only for people who have finished signing up, and this person hasn't.
+ */
+export type Read = <T>(name: string, args?: object) => Promise<T | null>;
+
+/**
+ * For pages. `null` when nobody is signed in. `readMore` asks for the rest of what the
+ * page needs, at the same time as the name, because all of it shares one time limit.
+ */
+export async function getAccount<More>(
+  readMore: (read: Read) => Promise<More>,
+): Promise<Account<More> | null | "unreachable"> {
   const visitor = await currentVisitor();
   // Just after signing out, there can be no time left to ask Supabase anything. The
   // cookies that were just removed are still here, but empty.
   const store = await cookies();
   if (!store.getAll().some((cookie) => isSignInCookie(cookie) && cookie.value)) return null;
-  return askSupabase(visitor, async (supabase) => {
-    const userId = await findUserId(supabase);
-    if (!userId) return null;
-    const { data, error, status } = await supabase.rpc("get_my_profile");
-    if (error) throw new UnreachableError(`get_my_profile failed (status ${status})`);
-    return { userId, displayName: data as string | null };
-  });
+  try {
+    return await askSupabase(visitor, async (supabase) => {
+      const userId = await findUserId(supabase);
+      if (!userId) return null;
+      const read: Read = async (name, args) => {
+        const { data, error, status } = await supabase.rpc(name, args);
+        if (error && error.message !== "no_profile") {
+          throw new UnreachableError(`${name} failed (status ${status})`);
+        }
+        return data;
+      };
+      const [displayName, more] = await Promise.all([
+        read<string>("get_my_profile"),
+        readMore(read),
+      ]);
+      return { userId, displayName, more };
+    });
+  } catch (error) {
+    if (error instanceof UnreachableError) return "unreachable";
+    throw error;
+  }
 }
+
+/** The site's own address, as this request had it. */
+export const siteOf = (headers: Visitor["headers"]) =>
+  `${headers.get("x-forwarded-proto")}://${headers.get("host")}`;
+
+/** Whether this can be a code from an address or a cookie. Those can hold anything. */
+export const isCode = (value: unknown): value is string =>
+  typeof value === "string" && /^[\w-]{1,100}$/.test(value);
 
 /**
  * Exchanges the code that someone came back from Google with for a session. They can
@@ -57,7 +91,7 @@ export async function finishSignIn(
 ): Promise<"signed in" | "failed" | "unreachable"> {
   try {
     return await askSupabase(await changingVisitor(), async (supabase) => {
-      if (code && /^[\w-]{1,100}$/.test(code)) {
+      if (isCode(code)) {
         const { error } = await supabase.auth.exchangeCodeForSession(code);
         throwIfUnreachable(error);
         if (!error) return "signed in";

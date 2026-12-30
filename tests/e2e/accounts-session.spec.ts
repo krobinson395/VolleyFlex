@@ -11,6 +11,7 @@ import {
   nameField,
   newAccount,
   openAccount,
+  pressGoogle,
   putSession,
   readSession,
   returnFromGoogle,
@@ -21,6 +22,7 @@ import {
 import { withBreakableDatabase } from "./breaking";
 import { pageSource, test } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
+import { invitePath, newTeam, teamPath } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -69,7 +71,7 @@ test("ACC-1 QUAL-3 scripts and other sites can't use the session, also after it 
   expect((await readSession(context)).refresh_token).toBe(renewed.refresh_token);
 });
 
-test("ACC-1 QUAL-3 the session cookies are only sent over https on a site that uses it", async ({
+test("ACC-1 TEAM-4 QUAL-3 the cookies for a session and an invite are only sent over https on a site that uses it", async ({
   newPerson,
 }) => {
   // How Vercel tells the site which one the visitor used.
@@ -80,10 +82,15 @@ test("ACC-1 QUAL-3 the session cookies are only sent over https on a site that u
   await expectSignedIn(page, "Marlowe");
   const cookies = await sessionCookies(context);
   expect(cookies).not.toEqual([]);
+  await context.clearCookies();
+  await page.goto(invitePath("no-such-code"));
+  await pressGoogle(page);
+  cookies.push(...(await context.cookies()));
+  expect(cookies.map(({ name }) => name)).toContain("team-invite");
   expect(cookies.filter(({ secure }) => !secure)).toEqual([]);
 });
 
-test("ACC-1 QUAL-3 account pages are never cached or shown inside other sites", async ({
+test("ACC-1 TEAM-4 QUAL-3 account pages are never cached or shown inside other sites", async ({
   page,
   context,
 }) => {
@@ -94,6 +101,9 @@ test("ACC-1 QUAL-3 account pages are never cached or shown inside other sites", 
     expect.soft(headers["cache-control"], path).toContain("private");
     expect.soft(headers["cache-control"], path).toContain("no-store");
     expect.soft(headers["content-security-policy"], path).toContain("frame-ancestors 'none'");
+    // The address of an invite is all that someone needs to join.
+    expect.soft(headers["referrer-policy"], path).toBe("no-referrer");
+    expect.soft(headers["x-robots-tag"], path).toContain("noindex");
   };
   await check("/account", 2);
   await check("/account/callback?code=wrong-code", 3);
@@ -101,6 +111,11 @@ test("ACC-1 QUAL-3 account pages are never cached or shown inside other sites", 
   for (const { session } of [starting, finished]) {
     await putSession(context, session);
     await check("/account", 2);
+  }
+  const { id, code } = await newTeam(finished);
+  for (const path of ["/account/teams/new", teamPath(id), invitePath(code)]) await check(path, 2);
+  for (const path of [teamPath("%E0%A4%A"), invitePath("%E0%A4%A")]) {
+    expect.soft((await context.request.get(path)).status(), path).toBe(404);
   }
   await openAccount(page);
   await expectSignedIn(page, "Marlowe");

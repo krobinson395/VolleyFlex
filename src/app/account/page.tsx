@@ -1,15 +1,19 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { readKeptInvite } from "@/accounts/invite-cookie";
 import { UNREACHABLE } from "@/accounts/messages";
+import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
 import { GoogleButton } from "@/accounts/screens/google-button";
+import { GoogleNote } from "@/accounts/screens/google-note";
+import { InviteDetails, InviteTitle } from "@/accounts/screens/invite";
 import { Profile } from "@/accounts/screens/profile";
 import { SignOutButton } from "@/accounts/screens/sign-out-button";
+import { TeamList } from "@/accounts/screens/team-list";
 import { getAccount } from "@/accounts/session";
-import { isAccountsOn, UnreachableError } from "@/accounts/supabase";
-import { PageTitle } from "@/app/page-title";
-import { pageStyle } from "@/pickup/screens/styles";
+import { isAccountsOn } from "@/accounts/supabase";
+import { inviteState, type Invite, type TeamSummary } from "@/accounts/teams";
+import { nameBoxStyle, subheadingStyle } from "@/pickup/screens/styles";
 
 // Every part of this page depends on who is signed in.
 export const instant = false;
@@ -20,21 +24,18 @@ const PROBLEMS = new Map<unknown, string>([
   ["unreachable", UNREACHABLE],
 ]);
 
-async function findAccount() {
-  try {
-    return await getAccount();
-  } catch (error) {
-    if (error instanceof UnreachableError) return "unreachable";
-    throw error;
-  }
-}
-
 export default async function AccountPage({ searchParams }: PageProps<"/account">) {
   await connection();
   // proxy.ts already answers with a 404 then. This is in case it ever misses this page.
   if (!isAccountsOn()) notFound();
   const problem = PROBLEMS.get((await searchParams).problem);
-  const account = await findAccount();
+  const code = await readKeptInvite();
+  const account = await getAccount((read) =>
+    Promise.all([
+      read<TeamSummary[]>("get_my_teams"),
+      code ? read<Invite>("get_invite", { p_code: code }) : null,
+    ]),
+  );
 
   let state: string;
   let content;
@@ -56,37 +57,47 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
           pickup.
         </p>
         <GoogleButton />
-        <p className="text-muted">
-          Google will show an address that ends in supabase.co. That&apos;s the service we
-          use for signing in.
-        </p>
+        <GoogleNote />
       </>
     );
   } else {
-    state = account.displayName === null ? "signing up" : "signed in";
+    const { userId, displayName } = account;
+    const [teams, invite] = account.more;
+    state = displayName === null ? "signing up" : "signed in";
+    // Without a name, choosing one comes first.
+    const showsInvite = displayName !== null && code !== null;
+    if (showsInvite) state += ` with an invite that is ${inviteState(invite)}`;
     content = (
-      // The key gives another account a page of its own, instead of this one's open form.
-      <Profile
-        key={account.userId}
-        userId={account.userId}
-        displayName={account.displayName}
-      />
+      <>
+        {showsInvite && (
+          <section className="flex flex-col gap-3">
+            <h2 className={`${subheadingStyle} ${nameBoxStyle}`}>
+              <InviteTitle invite={invite} />
+            </h2>
+            <InviteDetails
+              invite={invite}
+              code={code}
+              userId={userId}
+              displayName={displayName}
+              isKept
+            />
+          </section>
+        )}
+        {displayName === null && code !== null && (
+          <p>After this, you can join the team you were invited to.</p>
+        )}
+        {displayName !== null && <TeamList teams={teams ?? []} />}
+        {/* The key gives another account a page of its own, instead of this one's open
+            form. */}
+        <Profile key={userId} userId={userId} displayName={displayName} />
+      </>
     );
   }
 
   return (
-    <main className={`${pageStyle} gap-8 py-12`}>
-      <PageTitle title="Your account" />
-      <p>
-        <Link href="/" className="underline">
-          VolleyFlex
-        </Link>
-      </p>
-      <AccountHeading state={state} />
-      <noscript>
-        <p className="font-medium text-danger">Turn on JavaScript to use this page.</p>
-      </noscript>
+    <AccountFrame title="Your account" isAccountPage>
+      <AccountHeading state={state}>Your account</AccountHeading>
       {content}
-    </main>
+    </AccountFrame>
   );
 }

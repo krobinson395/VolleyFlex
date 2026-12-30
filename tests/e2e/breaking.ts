@@ -126,6 +126,17 @@ export async function holdReplies(page: Page, path: string) {
   };
 }
 
+/** Has the server do what the next form or button asks, and then loses the answer. */
+export async function loseNextAnswer(page: Page) {
+  let isLost = false;
+  await page.route("**", async (route) => {
+    if (isLost || !isAction(route)) return route.fallback();
+    isLost = true;
+    await route.fetch({ maxRedirects: 0 });
+    await route.abort("connectionreset");
+  });
+}
+
 // With the keyboard, because Playwright won't click a button that is waiting.
 export async function press(page: Page, name: string) {
   await button(page, name).focus();
