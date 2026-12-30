@@ -16,6 +16,7 @@ import {
   heading,
   hostForm,
   hostList,
+  hostPageWorks,
   hostPath,
   join,
   joinPath,
@@ -50,7 +51,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     const check = checkIn(page);
     const session = await createSession();
     await page.goto(hostPath(session));
-    await expect(field(page, "Host link")).toHaveValue(/^http/);
+    await hostPageWorks(page);
 
     await button(page, "Add a player").click();
     await expect(field(page, "Name")).toBeVisible();
@@ -141,7 +142,7 @@ test("QUAL-2 the host can add players and close to new ones using only the keybo
 }) => {
   const session = await createSession();
   await page.goto(hostPath(session));
-  await expect(field(page, "Host link")).toHaveValue(/^http/);
+  await hostPageWorks(page);
   await tabTo(page, button(page, "Close to new players"));
   await page.keyboard.press("Enter");
   await expect(button(page, "Open to new players")).toBeVisible();
@@ -186,7 +187,7 @@ test("QUAL-2 the host can change and remove players using only the keyboard", as
   await addByHost(session, "Marlowe");
   await addByHost(session, "Nettle");
   await page.goto(hostPath(session));
-  await expect(field(page, "Host link")).toHaveValue(/^http/);
+  await hostPageWorks(page);
   const change = hostList(page).nth(0).getByRole("button", { name: "Change", exact: true });
   await tabTo(page, change);
   await page.keyboard.press("Enter");
@@ -220,7 +221,7 @@ test("QUAL-2 the host can change and remove players using only the keyboard", as
   await expect(main(page)).toContainText("Players (2)");
 
   await page.reload();
-  await expect(field(page, "Host link")).toHaveValue(/^http/);
+  await hostPageWorks(page);
   await tabTo(page, change);
   await page.keyboard.press("Enter");
   await tabTo(page, button(page, "Remove player"));

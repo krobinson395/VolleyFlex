@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { expect, type APIResponse, type Locator, type Page, type Route } from "@playwright/test";
 import { button } from "./pickup";
 
-type Link = "up" | "down" | "loses saving answers";
+type Link = "up" | "down" | "loses saving answers" | "refuses new sessions";
 
 /** Runs before each call is passed on, with the name of the database function. */
 type Hook = (name: string) => Promise<unknown> | void;
@@ -31,7 +31,14 @@ export async function withBreakableDatabase(
     if (state === "down") return void request.socket.destroy();
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
-    await hook(request.url!.split("/").at(-1)!);
+    const name = request.url!.split("/").at(-1)!;
+    await hook(name);
+    if (state === "refuses new sessions" && name === "create_pickup_session") {
+      // The real limit is for the whole database, so reaching it would stop every
+      // other test. pickup_limits.test.sql shows that the database answers this.
+      const refusal = { code: "P0001", details: null, hint: null, message: "too_many_sessions" };
+      return void response.writeHead(400).end(JSON.stringify(refusal));
+    }
     const answer = await fetch(`http://127.0.0.1:54321${request.url}`, {
       method: request.method,
       headers: { "Content-Type": "application/json" },

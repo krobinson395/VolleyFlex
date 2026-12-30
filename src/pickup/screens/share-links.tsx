@@ -6,6 +6,8 @@ import { inputStyle, mainButtonStyle, otherButtonStyle } from "./styles";
 import { useBrowserValue } from "./use-browser-value";
 
 interface Props {
+  /** The site's address, as the request for the page had it. */
+  site: string;
   joinCode: string;
   hostToken: string;
   /** Whether new players can join with the join link. */
@@ -13,12 +15,13 @@ interface Props {
 }
 
 /** The host's two links, each with a button to copy it. */
-export function ShareLinks({ joinCode, hostToken, isOpen }: Props) {
+export function ShareLinks({ site, joinCode, hostToken, isOpen }: Props) {
   // One result for both links. If each kept its own, "Copied" could stay beside
   // the join link while the private one is what a paste would share.
   const [last, setLast] = useState({ label: "", result: "" });
   const about = (label: string) => ({
     label,
+    site,
     result: last.label === label ? last.result : "",
     onCopy: (result: string) => setLast({ label, result }),
   });
@@ -49,6 +52,7 @@ export function ShareLinks({ joinCode, hostToken, isOpen }: Props) {
 
 interface LinkFieldProps {
   label: string;
+  site: string;
   path: string;
   isMain?: boolean;
   /** How the last try to copy this link went, if it was the last link tried. */
@@ -57,13 +61,16 @@ interface LinkFieldProps {
 }
 
 /**
- * The browser fills in the site's address, so that it is right wherever the site
- * runs, and no request can forge it.
+ * Until the page's scripts run, the link has the address from the request, so that it
+ * can be read and copied by hand. A request can forge that, but only for whoever sent
+ * it, because the page is never cached. Then the browser fills in the address it
+ * really uses, and only that one is ever copied by the button.
  */
-function LinkField({ label, path, isMain, result, onCopy }: LinkFieldProps) {
+function LinkField({ label, site, path, isMain, result, onCopy }: LinkFieldProps) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
-  const link = useBrowserValue(() => window.location.origin + path, "");
+  const browserSite = useBrowserValue(() => window.location.origin, "");
+  const link = (browserSite || site) + path;
 
   async function copy() {
     try {
@@ -85,7 +92,7 @@ function LinkField({ label, path, isMain, result, onCopy }: LinkFieldProps) {
         <button
           type="button"
           onClick={copy}
-          disabled={link === ""}
+          disabled={browserSite === ""}
           className={isMain ? mainButtonStyle : otherButtonStyle}
         >
           Copy {label.toLowerCase()}

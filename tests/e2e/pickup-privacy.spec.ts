@@ -9,6 +9,7 @@ import {
   fillForm,
   getAsHost,
   heading,
+  hostPageWorks,
   hostPath,
   join,
   joinPath,
@@ -96,8 +97,7 @@ test("QUAL-3 secrets and the database address stay out of the console and other 
   await button(host, "Start a pickup session").click();
   await expect(heading(host, "Your pickup session")).toBeVisible();
   const hostToken = host.url().split("/").at(-1)!;
-  // The link is empty until the page's scripts have run.
-  await expect(field(host, "Join link")).toHaveValue(/^http/);
+  await hostPageWorks(host);
   const joinCode = (await field(host, "Join link").inputValue()).split("/").at(-1)!;
   const session = { hostToken, joinCode };
 
@@ -158,7 +158,7 @@ test("PICK-8 the device cookie is only set on joining, is hidden from scripts an
 
 test("PICK-7 other sites can't show our pages inside their own", async ({ request }) => {
   const session = await createSession();
-  for (const path of ["/", joinPath(session), hostPath(session), "/pickup/wrong-code"]) {
+  for (const path of ["/", "/privacy", joinPath(session), hostPath(session), "/pickup/wrong-code"]) {
     const headers = (await request.get(path)).headers();
     expect
       .soft(headers["content-security-policy"], path)
@@ -304,9 +304,15 @@ test("PICK-1 pickup is off when the database is not set up", async ({
     }).toPass();
     await expect(page.getByText("Coming soon")).toBeVisible();
     await expect(button(page, "Start a pickup session")).toHaveCount(0);
-    for (const path of ["/pickup/any-code", "/pickup/host/any-token"]) {
-      expect((await page.goto(site + path))?.status()).toBe(404);
+    await expect(page.locator('a[href="/privacy"]')).toHaveCount(0);
+    for (const path of ["/pickup/any-code", "/pickup/host/any-token", "/privacy"]) {
+      expect((await page.goto(site + path))?.status(), path).toBe(404);
     }
+    const policyText = await page.locator("body").innerText();
+    await page.goto(`${site}/no-such-page`);
+    expect(policyText, "like any page that doesn't exist").toBe(
+      await page.locator("body").innerText(),
+    );
     const { status } = await fetch(`${site}/api/delete-closed-sessions`);
     expect(status, "PICK-6 the address that deletes closed sessions").toBe(404);
   } finally {

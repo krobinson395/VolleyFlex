@@ -12,7 +12,7 @@ import {
   type Page,
 } from "@playwright/test";
 
-const databaseUrl = "http://127.0.0.1:54321";
+export const databaseUrl = "http://127.0.0.1:54321";
 export const databaseContainer = "supabase_db_volleyflex";
 
 /** The random ID that only the host is told, and never the table's own number. */
@@ -86,11 +86,17 @@ export function saveEntry(
   });
 }
 
+/**
+ * Fills a session up to this many players, besides anyone else. Those who are there
+ * already aren't saved again, because that would count toward the limit of 60 a minute.
+ */
 export async function addPlayers(session: Session, count: number) {
+  const { players } = await getAsHost(session);
+  const there = new Set(players.map(({ name }: { name: string }) => name));
   const results = await Promise.all(
-    Array.from({ length: count }, (_, index) =>
-      saveEntry(session, `filler-${index}`, `Filler ${index + 1}`),
-    ),
+    Array.from({ length: count }, (_, index) => ({ index, name: `Filler ${index + 1}` }))
+      .filter(({ name }) => !there.has(name))
+      .map(({ index, name }) => saveEntry(session, `filler-${index}`, name)),
   );
   expect(results.filter(({ ok }) => !ok)).toEqual([]);
 }
@@ -168,6 +174,38 @@ export async function ageSession(session: Session, hours: number) {
      where join_code = '${session.joinCode}'`,
   );
   expect(result).toBe("UPDATE 1");
+}
+
+/** Saves entries until the session's players have reached the limit for this minute. */
+export async function reachEntryLimit(session: Session) {
+  await Promise.all(Array.from({ length: 60 }, () => saveEntry(session, "busy", "Busy")));
+  expect((await saveEntry(session, "busy", "Busy")).error).toBe("too_many_changes");
+}
+
+/**
+ * Moves every time that is stored about a session back, whatever the columns are
+ * called, so that nobody has to wait.
+ */
+export async function passMinutes(session: Session, minutes: number) {
+  expect(session.joinCode).toMatch(/^[A-Za-z0-9_-]+$/);
+  await runAsOwner(`do $$
+    declare
+      session bigint := (select id from public.pickup_sessions where join_code = '${session.joinCode}');
+      place record;
+    begin
+      for place in
+        select t.relname, a.attname, case when t.relname = 'pickup_sessions' then 'id' else 'session_id' end as key
+        from pg_class t join pg_attribute a on a.attrelid = t.oid and a.attnum > 0 and not a.attisdropped
+        where t.relnamespace = 'public'::regnamespace and t.relkind = 'r'
+          and a.atttypid in ('timestamptz'::regtype, 'timestamp'::regtype)
+          and (t.relname = 'pickup_sessions' or exists (
+            select from pg_attribute k where k.attrelid = t.oid and k.attname = 'session_id'
+          ))
+      loop
+        execute format('update public.%I set %I = %2$I - interval ''${minutes} minutes'' where %I = %L',
+          place.relname, place.attname, place.key, session);
+      end loop;
+    end $$`);
 }
 
 export const button = (page: Page, name: string) =>
@@ -264,6 +302,13 @@ export function countSent(page: Page) {
 /** What someone is told about the whole page or form, wherever it is. */
 export const told = (page: Page, text: string | RegExp) =>
   page.getByRole("alert").filter({ hasText: text });
+
+/**
+ * Waits until the host page's scripts have run. Its links are there before that,
+ * and the buttons that copy them don't work yet.
+ */
+export const hostPageWorks = (page: Page) =>
+  expect(button(page, "Copy host link")).toBeEnabled();
 
 /** Long enough for an update that shouldn't happen to show itself. */
 export const settle = (page: Page) => page.waitForTimeout(700);

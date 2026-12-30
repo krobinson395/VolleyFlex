@@ -64,6 +64,12 @@ const REFUSAL_RESULTS: Record<database.Refusal, ActionResult> = {
   // Only if the matching engine ever makes teams that the database refuses.
   invalid_teams: { message: "Something went wrong, so nothing was saved. Please try again." },
   player_gone: { isGone: true },
+  too_many_sessions: {
+    message: "Too many sessions are being started right now. Try again in an hour.",
+  },
+  too_many_changes: {
+    message: "Lots of changes are coming in right now. Wait a minute and try again.",
+  },
 };
 
 /** The same, for a host whose form is about someone else. */
@@ -104,7 +110,8 @@ export async function startSession(): Promise<ActionResult & { hostPath?: string
     return { message: "Pickup sessions aren't available yet." };
   }
   try {
-    const { hostToken } = await database.createSession();
+    const { hostToken, refusal } = await database.createSession();
+    if (refusal) return refuse(refusal);
     return { hostPath: `/pickup/host/${hostToken}` };
   } catch (error) {
     return explain(error);

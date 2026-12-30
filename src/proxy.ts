@@ -6,13 +6,19 @@ import {
   isPickupOn,
 } from "@/pickup/database";
 
-export const config = { matcher: "/pickup/:path*" };
+export const config = { matcher: ["/pickup/:path*", "/privacy"] };
 
 /**
- * Answers wrong and closed pickup links with a 404. The pages can't do that
- * themselves, because Next.js has already sent a 200 status when they run.
+ * Answers wrong and closed pickup links with a 404, and the privacy policy too while
+ * pickup is off. The pages can't do that themselves, because Next.js has already sent
+ * a 200 status when they run.
  */
 export async function proxy(request: NextRequest) {
+  if (request.nextUrl.pathname === "/privacy") {
+    if (isPickupOn()) return NextResponse.next();
+    // There is no such page, so this looks like any other wrong address.
+    return NextResponse.rewrite(new URL("/not-found", request.url));
+  }
   // Forms are sent with POST, and explain a closed session themselves.
   const isPageView = request.method === "GET" || request.method === "HEAD";
   if (isPickupOn() && (!isPageView || (await isOpen(request.nextUrl.pathname)))) {

@@ -285,3 +285,45 @@ Covers the last part of PICK-6: everything in a session is deleted within a day 
 - `vercel.json` has four daily jobs that call it, six hours apart. On Vercel's free plan each job may run only once a day, at any time within its hour, and a run can be missed and isn't repeated. With four, a session is normally gone within 7 hours, and still within a day if two runs in a row are missed.
 - These requests should also keep a free Supabase project from being paused, which happens after a week with little activity. That has to be checked once pickup is live.
 - Vercel only runs the jobs for the live site, never for previews.
+
+If the Vercel jobs stop without anyone noticing, sessions stay longer than the privacy policy says. So a job on GitHub, `.github/workflows/delete-closed-sessions.yml`, also calls the address on the live site, https://volley-flex.vercel.app, once a day, at a quiet minute of the hour. The owner chose once a day, because the site is for fewer than 100 people who use it now and then:
+
+- It fails unless the answer is 204, after a few tries some time apart. GitHub then emails the owner. That covers a site or database that is down. It can't show that the Vercel jobs have stopped, because it deletes the sessions itself and succeeds. Sessions could then be deleted slightly later than a day after closing, if GitHub starts its job late.
+- It runs only while the repository variable `PICKUP_IS_LIVE` is `true`, so it stays quiet until then. It can also be started by hand.
+- It needs no secrets, no permissions and no copy of the code.
+- GitHub turns scheduled jobs off after 60 days without activity in a public repository. The Vercel jobs carry on then. The owner checks now and then that both still run.
+
+Switching pickup off also stops the deletion and hides the privacy policy. So before switching it off for good, delete the remaining sessions in Supabase, and set `PICKUP_IS_LIVE` to `false`.
+
+## Limits
+
+Without limits, one person could quickly fill the free database, or change an entry nonstop so that the host's teams are always outdated before they're saved.
+
+| Limit | Where | What happens beyond it |
+|---|---|---|
+| 200 new sessions an hour, for the whole site | `create_pickup_session` refuses with `too_many_sessions` | "Too many sessions are being started right now. Try again in an hour." |
+| 60 entries saved a minute in one session, by its players | `save_pickup_entry` refuses with `too_many_changes` | "Lots of changes are coming in right now. Wait a minute and try again." Everything typed stays |
+| 300 requests a minute from one internet address | A Vercel firewall rule, set up by the owner when pickup goes live | Vercel answers 429, and the page says that it got no answer |
+
+- The message about changes is in the form whose button was pressed, where other problems with saving are. The one about sessions is under the button on the home page.
+- 60 a minute is enough for 42 players who all join in the same minute, with room for corrections. Joining and changing both count, also when nothing is different. A refused entry doesn't count.
+- **The host is never limited**, so they can always add, change and remove players, close the session and assign positions. Removing your own entry is never refused either.
+- The database keeps a count for each session, with the time it started, and no information about who made the changes. The hour's sessions are counted from `closes_at`, which has an index, so it needs nothing new.
+- The limit on new sessions is in the table `pickup_settings`, in the column `max_new_sessions_per_hour`. The migration fills in its only row with 200, and the table can't hold a second one. If the row is missing, the limit is 200, so that deleting it by accident doesn't remove the limit. Row level security is on, and visitors have no access to it. `supabase/seed.sql` raises the limit, because the browser tests start hundreds of sessions. That file is only used for local databases, never for the hosted one. On the hosted one, the owner can change the limit in the Supabase dashboard if it ever gets in the way.
+- The limit on new sessions makes filling the database slow, not impossible: a script that never stops could still get close to the free 500 MB in about a week. So the owner keeps an eye on its size.
+- Someone can use up the 200 on purpose, and then nobody can start a session until the hour has passed. Sessions that exist keep working.
+- Someone with a join link can use up that session's 60 a minute, which keeps other players from joining or changing their entry. The host can still add players and assign positions.
+- Two sessions started at the same moment can both be let in, so the hour can end slightly above the limit. That's fine, because it only has to stop a flood.
+- People at a gym can share one internet address, so that limit is generous. It is in Vercel because the site would otherwise have to store addresses.
+
+## Privacy policy page
+
+`/privacy` shows the privacy policy, with the heading "Privacy policy". The page itself is the only copy of the text.
+
+- It's there only while pickup is on. Otherwise it's a 404, like a page that doesn't exist.
+- The join form links to it, beside the text about who can see what. The form where the host adds someone, and the home page, link to it too. From a form it opens in a new tab, so that nothing typed is lost.
+- Search engines may index it, it can be read without scripts, and it links back to the home page.
+
+## The links on a new host page
+
+The join and host links are in the page from the start, with the address the page was asked for, so that they can be read and copied by hand on a slow connection. Once the page's scripts run, the browser fills in the address it really uses. The "Copy" buttons work from then on, and look disabled before that.
