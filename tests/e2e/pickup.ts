@@ -11,8 +11,9 @@ import {
   type Locator,
   type Page,
 } from "@playwright/test";
+import { databaseUrl } from "./sites";
 
-export const databaseUrl = "http://127.0.0.1:54321";
+export { databaseUrl };
 export const databaseContainer = "supabase_db_volleyflex";
 
 /** The random ID that only the host is told, and never the table's own number. */

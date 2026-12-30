@@ -1,7 +1,19 @@
 import { defineConfig } from "@playwright/test";
+import {
+  accountsSettings,
+  accountsSite,
+  pickupSettings,
+  pickupSite,
+} from "./tests/e2e/sites";
 
 const isCI = Boolean(process.env.CI);
-const port = 3100;
+
+const start = (site: string, env: Record<string, string>) => ({
+  command: `npm run start -- --port ${new URL(site).port}`,
+  url: site,
+  env,
+  reuseExistingServer: false,
+});
 
 // Runs against the production build, so run `npm run build` first.
 export default defineConfig({
@@ -9,20 +21,19 @@ export default defineConfig({
   forbidOnly: isCI,
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    baseURL: `http://localhost:${port}`,
+    baseURL: pickupSite,
     // Local runs use the Edge that ships with Windows, so no browser download is needed.
     channel: isCI ? undefined : "msedge",
+    // Nothing but this computer can be reached, so that signing in stops before Google.
+    launchOptions: {
+      args: ["--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1"],
+    },
     trace: "retain-on-failure",
   },
   projects: [
     { name: "phone", use: { viewport: { width: 360, height: 740 } } },
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
   ],
-  webServer: {
-    command: `npm run start -- --port ${port}`,
-    url: `http://localhost:${port}`,
-    // The local test database, which must be running.
-    env: { SUPABASE_URL: "http://127.0.0.1:54321" },
-    reuseExistingServer: false,
-  },
+  // Both use the local test database, which must be running.
+  webServer: [start(pickupSite, pickupSettings), start(accountsSite, accountsSettings)],
 });

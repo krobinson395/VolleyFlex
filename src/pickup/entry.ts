@@ -77,7 +77,7 @@ const MAX_NAME_LENGTH = 40;
 const isChoice = (value: string): value is Choice =>
   (CHOICES as readonly string[]).includes(value);
 
-function nameError(name: string, isOwn: boolean): string | undefined {
+export function nameError(name: string, isOwn: boolean): string | undefined {
   if (name === "") return isOwn ? "Enter your name." : "Enter a name.";
   // Counts characters the way the database does, so an emoji is one, not two.
   if ([...name].length > MAX_NAME_LENGTH) {

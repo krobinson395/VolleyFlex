@@ -1,6 +1,11 @@
 import type { NextConfig } from "next";
 
 const noReferrer = { key: "Referrer-Policy", value: "no-referrer" };
+const secretPage = [
+  noReferrer,
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+];
 
 const nextConfig: NextConfig = {
   async headers() {
@@ -14,20 +19,15 @@ const nextConfig: NextConfig = {
       },
       // The browser can keep this page's policy when it moves on to a host page.
       { source: "/", headers: [noReferrer] },
-      {
-        // These addresses contain secrets.
-        source: "/pickup/:path*",
-        headers: [
-          noReferrer,
-          { key: "Cache-Control", value: "private, no-store" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow" },
-        ],
-      },
+      // These addresses contain secrets.
+      { source: "/pickup/:path*", headers: secretPage },
+      // These pages are about one person, and the callback's address contains a code.
+      { source: "/account/:path*", headers: secretPage },
     ];
   },
-  // `next dev` would otherwise print pickup links, and the names people enter.
+  // `next dev` would otherwise print pickup links, sign-in codes and the names people enter.
   logging: {
-    incomingRequests: { ignore: [/^\/pickup\//] },
+    incomingRequests: { ignore: [/^\/pickup\//, /^\/account\/callback/] },
     serverFunctions: false,
   },
   cacheComponents: true,

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { connection } from "next/server";
+import { isAccountsOn } from "@/accounts/supabase";
 import { PageTitle } from "@/app/page-title";
 import { isPickupOn } from "@/pickup/database";
 import { StartButton } from "@/pickup/screens/start-button";
@@ -23,10 +24,16 @@ export default async function Home() {
       {showPickup && (
         <>
           <StartButton />
-          <p>
+          <p className="flex flex-wrap gap-x-6 gap-y-2">
             <Link href="/privacy" className="underline">
               Privacy policy
             </Link>
+            {isAccountsOn() && (
+              // Not `Link`, so that the browser shows that the page is loading.
+              <a href="/account" className="underline">
+                Your account
+              </a>
+            )}
           </p>
         </>
       )}
