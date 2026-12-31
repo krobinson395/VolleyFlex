@@ -12,7 +12,7 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
-Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app.
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC).
 
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 
@@ -52,6 +52,10 @@ Then:
 - [x] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit new sessions and entry changes in the database
 - [x] **Before milestone 3 goes live:** add the Vercel firewall rule that limits requests from one internet address (see "Limits" in [design/pickup.md](design/pickup.md)). A test on the live site was stopped after about 300 requests
 - [x] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone. The owner did, and reported that every step worked
-- [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. The privacy policy stays as it is, and there are no terms of use, by the owner's choice
+- [x] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. The owner chose Google. The privacy policy stays as it is, and there are no terms of use, by the owner's choice
+- [x] **Before milestone 4 goes live:** load its migrations into the hosted database, run all database tests there, and check the settings in [design/accounts.md](design/accounts.md)
+- [x] **Before friends are invited to teams:** try the real Google button, an invite from a chat app, running a team, deleting an account and pickup on real phones. The owner did, and reported that every step worked
+- [ ] **Now that accounts are live:** sign out with a session that is over an hour old and reload, and do the same with deleting an account (see "Settings for going live" in [design/accounts.md](design/accounts.md))
+- [ ] **Before milestone 7:** choose an email provider and get a domain, for the emailed sign-in link and the other emails
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money

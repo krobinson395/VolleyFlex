@@ -2,7 +2,7 @@
 
 How step 2 of [accounts](accounts.md) is built: ACC-3, TEAM-1, TEAM-3, TEAM-4, TEAM-6 and TEAM-7 in [SPEC.md](../SPEC.md).
 
-After this step, someone can create a team, share an invite link, and see who has joined. Leaving, removing a player, handing over the captain role and deleting a team are step 3, in [running-a-team.md](running-a-team.md). Games come in milestone 5. Accounts stay off on the live site until all four steps are done, so nobody can get stuck in a team before then.
+After this step, someone can create a team, share an invite link, and see who has joined. Leaving, removing a player, handing over the captain role and deleting a team are step 3, in [running-a-team.md](running-a-team.md). Games come in milestone 5.
 
 ## Decided by the owner
 
@@ -98,4 +98,4 @@ Refusals: `not_signed_in`, `no_profile`, `invalid_name`, `invalid_time_zone`, `t
 
 - **Database:** every function as the captain, a player, someone outside the team, someone without a profile, and a visitor who isn't signed in. An old code after a reset, the 14th and 15th player at the same moment, and the limit on teams.
 - **Browser:** two people share a team, and a third can't see it. The whole way from an invite through signing in and choosing a name to the team. Every row of the invite table, phone width, light and dark.
-- **By hand, before accounts go live:** open an invite from a chat app on an iPhone and an Android phone, and join with the real Google button.
+- **By hand, on the live site:** open an invite from a chat app on an iPhone and an Android phone, and join with the real Google button.
