@@ -158,7 +158,7 @@ test("PICK-8 Keep my entry does nothing while the entry is being removed", async
   await button(page, "Remove my entry").click();
   const nextReply = await holdReplies(page, joinPath(session));
 
-  // It does nothing for the first second.
+  // It does nothing for the first half second.
   await expect(button(page, "Yes, remove me")).toBeEnabled();
   await press(page, "Yes, remove me");
   await expect(button(page, "Yes, remove me")).toHaveAttribute("aria-disabled", "true");
@@ -183,7 +183,7 @@ for (const [open, send, sending] of [
     await join(page, session, aster);
     await button(page, open).click();
     const nextReply = await holdReplies(page, joinPath(session));
-    // "Yes, remove me" does nothing for the first second.
+    // "Yes, remove me" does nothing for the first half second.
     await expect(button(page, send)).toBeEnabled();
     await press(page, send);
     await nextReply("is lost");

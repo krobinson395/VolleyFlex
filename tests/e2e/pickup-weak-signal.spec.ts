@@ -47,7 +47,7 @@ const upToDate = (page: Page) => page.getByText("Up to date", { exact: true });
 const namesIn = async (session: Session): Promise<string[]> =>
   (await getAsHost(session)).players.map(({ name }: { name: string }) => name).sort();
 
-/** The buttons that remove someone do nothing for their first second. */
+/** The buttons that remove someone do nothing for their first half second. */
 async function waitForSecondTap(page: Page, name: string) {
   await expect(button(page, name)).toHaveAttribute("aria-disabled", "true");
   await page.clock.runFor(1_000);
@@ -448,7 +448,7 @@ test.describe("requests", () => {
           await tab.clock.runFor(200);
           await expect(connectionProblem(tab)).toBeVisible();
           await expect(tab).toHaveURL(path);
-          // "Assign positions" pauses for a second.
+          // "Assign positions" pauses for half a second.
           await tab.clock.runFor(1000);
           await press(tab, send);
           const done = path === "/" ? "Your pickup session" : "Your lineup";

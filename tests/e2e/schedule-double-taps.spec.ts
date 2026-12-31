@@ -1,0 +1,247 @@
+// Buttons for games that a double tap must not press by accident, because they appear or
+// move when something else is pressed. The clock stands still, so the second tap is always
+// too soon. See docs/design/schedule.md.
+import { expect, type Locator, type Page } from "@playwright/test";
+import { newAccount, putSession } from "./accounts";
+import { keepPressing, openWithClock } from "./breaking";
+import {
+  dayIn,
+  expectNoButtons,
+  fillGame,
+  gameField,
+  gameForm,
+  gamePath,
+  newGame,
+  newGamePath,
+  openForm,
+  sendGame,
+  storedGames,
+  storedLocations,
+  switchTo,
+  toForm,
+  type Tab,
+} from "./games";
+import { button, field, heading, main, settle, test } from "./pickup";
+import { accountsSite } from "./sites";
+import { managePath, newTeam, sendTeam, teamForm, teamPath } from "./teams";
+
+test.describe.configure({ mode: "parallel" });
+test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
+test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
+
+/** Taps the middle of a button, and gives back a way to tap the same place again. */
+async function tap(page: Page, target: Locator) {
+  await target.scrollIntoViewIfNeeded();
+  const { x, y, width, height } = (await target.boundingBox())!;
+  const again = () => page.touchscreen.tap(x + width / 2, y + height / 2);
+  await again();
+  return again;
+}
+/** Presses buttons that aren't ready, as a second tap would. */
+async function pressTooSoon(page: Page, ...names: string[]) {
+  for (const name of names) await button(page, name).click({ force: true });
+  await settle(page);
+}
+
+test("SCH-1 QUAL-1 a double tap adds one game, and presses nothing on its page", async ({ newPerson }) => {
+  const page = await newPerson({ hasTouch: true, isMobile: true });
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  await putSession(page.context(), juniper.session);
+  await openWithClock(page, newGamePath(team), gameForm(page));
+  await fillGame(page, { day: dayIn(9), time: "19:00", location: "Main gym" });
+  await page.clock.runFor(1000);
+  const again = await tap(page, sendGame(page));
+  await again();
+  await expect(toForm(page, "Add another game")).toBeVisible();
+  const added = await storedGames(team);
+  await again();
+  await pressTooSoon(page, "Cancel game", "Change game");
+  await expect(button(page, "Yes, cancel it")).toHaveCount(0);
+  await expect(gameForm(page)).toHaveCount(0);
+  await keepPressing(page, () =>
+    toForm(page, "Add another game").click({ force: true, timeout: 2000 }),
+  );
+  await expect(page).toHaveURL(/\/games\/[\da-f-]{36}$/);
+  expect(await storedLocations(team)).toBe("Main gym");
+  expect(await storedGames(team)).toBe(added);
+  await page.clock.runFor(1000);
+  await toForm(page, "Add another game").tap();
+  await expect(page).toHaveURL(/\?after=/);
+});
+
+test("SCH-3 QUAL-1 closing the form for a game with a double tap or Enter twice doesn't open it again", async ({
+  newPerson,
+}) => {
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  await Promise.all(
+    (["Cancel", "Save", "Enter"] as const).map(async (way) => {
+      const game = await newGame(juniper, team, { location: `${way} gym` });
+      const page = await newPerson({ hasTouch: true, isMobile: true });
+      await putSession(page.context(), juniper.session);
+      await openWithClock(page, gamePath(team, game.id), button(page, "Change game"));
+      await openForm(page);
+      await page.clock.runFor(1000);
+      let again = () => page.keyboard.press("Enter");
+      if (way === "Enter") await gameField(page, "location").press("Enter");
+      else again = await tap(page, button(page, way));
+      await expect(gameForm(page)).toHaveCount(0);
+      await again();
+      await pressTooSoon(page, "Change game", "Cancel game");
+      await keepPressing(page, () => button(page, "Change game").click({ force: true }));
+      await expect(gameForm(page), `${way} again and again`).toHaveCount(0);
+      await expect(button(page, "Yes, cancel it"), `${way} again and again`).toHaveCount(0);
+      await page.clock.runFor(1000);
+      await openForm(page);
+    }),
+  );
+});
+
+test("SCH-4 QUAL-1 a double tap doesn't cancel a game", async ({ newPerson }) => {
+  const page = await newPerson({ hasTouch: true, isMobile: true });
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  const game = await newGame(juniper, team);
+  const before = await storedGames(team);
+  await putSession(page.context(), juniper.session);
+  await openWithClock(page, gamePath(team, game.id), button(page, "Cancel game"));
+  const yes = button(page, "Yes, cancel it");
+
+  let again = await tap(page, button(page, "Cancel game"));
+  await expect(yes).toBeVisible();
+  await again();
+  await pressTooSoon(page, "Yes, cancel it");
+  await expect(yes).toBeVisible();
+  await keepPressing(page, () => yes.click({ force: true }));
+  expect(await storedGames(team)).toBe(before);
+
+  again = await tap(page, button(page, "Keep the game"));
+  await expect(yes).toHaveCount(0);
+  await again();
+  await pressTooSoon(page, "Cancel game", "Change game");
+  await expect(yes, "Keep the game twice").toHaveCount(0);
+  await expect(gameForm(page)).toHaveCount(0);
+
+  await page.clock.runFor(1000);
+  await button(page, "Cancel game").tap();
+  await page.clock.runFor(1000);
+  again = await tap(page, yes);
+  await expect(main(page)).toContainText("Cancelled");
+  await again();
+  await settle(page);
+  await expect(page).toHaveURL(gamePath(team, game.id));
+  await expectNoButtons(page);
+});
+
+/** What tells someone that a button or link can't be pressed. */
+const look = (target: Locator) =>
+  target.evaluate((element) => {
+    const { opacity, color, backgroundColor, borderTopColor } = getComputedStyle(element);
+    return { opacity, color, backgroundColor, borderTopColor };
+  });
+
+for (const { name, open, pathTo } of [
+  { name: "Create a team", open: "Change name", pathTo: () => "/account" },
+  {
+    name: "Add another game",
+    open: "Change game",
+    pathTo: (team: string, game: string) => `${teamPath(team)}/games/${game}`,
+  },
+]) {
+  test(`QUAL-1 QUAL-2 "${name}" and the button near it look disabled for half a second after a form closes, and then work`, async ({
+    page,
+    context,
+  }) => {
+    const juniper = await newAccount("Juniper");
+    const team = await newTeam(juniper);
+    const game = await newGame(juniper, team);
+    const path = pathTo(team.id, game.id);
+    await putSession(context, juniper.session);
+    const beside = button(page, open);
+    await openWithClock(page, path, beside);
+    const link = main(page).getByRole("link", { name, exact: true });
+    const ready = await look(beside);
+    expect(await look(link), "the link and the button look the same").toEqual(ready);
+    /** The page can take a moment to show it. */
+    const expectLook = async (what: string, isReady: boolean) => {
+      await expect.poll(async () => (await look(beside)).opacity === ready.opacity, what).toBe(isReady);
+      await expect.poll(() => look(link), `the link, ${what}`).toEqual(await look(beside));
+    };
+
+    await beside.click();
+    await button(page, "Cancel").click();
+    await expect(button(page, "Cancel")).toHaveCount(0);
+    await expectLook("right after closing", false);
+    // Each press starts the half second again.
+    const presses = [
+      () => link.click({ force: true, timeout: 2000 }),
+      () => link.press("Enter"),
+      () => beside.click({ force: true }),
+    ];
+    for (const press of presses) {
+      await page.clock.runFor(450);
+      await press();
+    }
+    await settle(page);
+    await expect(page).toHaveURL(path);
+    await expect(button(page, "Cancel"), "the form").toHaveCount(0);
+    await page.clock.runFor(450);
+    await expectLook("shortly before half a second", false);
+    await page.clock.runFor(100);
+    await expectLook("shortly after half a second", true);
+    // Keyboard users didn't lose their place while it was disabled.
+    await link.press("Enter");
+    await expect(page).not.toHaveURL(path);
+    await expect(main(page).locator("form")).toBeVisible();
+  });
+}
+
+// No form closes on the team's page, but someone can keep tapping "Create team" until it opens.
+for (const [name, tab, leadsTo] of [
+  ["Manage team", "Roster", /\/manage$/],
+  ["Add a game", "Schedule", /\/games\/new$/],
+] as [string, Tab, RegExp][]) {
+  test(`QUAL-1 QUAL-2 "${name}" looks disabled for half a second after a team was created, and then works`, async ({
+    page,
+    context,
+  }) => {
+    const juniper = await newAccount("Juniper");
+    await putSession(context, juniper.session);
+    await openWithClock(page, "/account/teams/new", teamForm(page));
+    await field(page, "Team name").fill("Falcons");
+    await page.clock.runFor(1000);
+    await sendTeam(page).click();
+    await expect(heading(page, "Falcons")).toBeVisible();
+    // The tabs work right away, and switching doesn't start the pause again.
+    await switchTo(page, "Schedule");
+    await switchTo(page, tab);
+    const link = main(page).getByRole("link", { name, exact: true });
+    const disabled = await look(link);
+    expect(Number(disabled.opacity), "right after the page opened").toBeLessThan(1);
+    const address = page.url();
+    // Each press starts the half second again.
+    for (const press of [
+      () => link.click({ force: true, timeout: 2000 }),
+      () => link.press("Enter"),
+      () => link.click({ force: true, timeout: 2000 }),
+    ]) {
+      await page.clock.runFor(450);
+      await press();
+    }
+    await settle(page);
+    await expect(page).toHaveURL(address);
+    await page.clock.runFor(300);
+    for (const one of ["Roster", "Schedule", tab] as const) await switchTo(page, one);
+    await page.clock.runFor(150);
+    await settle(page);
+    expect(await look(link), "shortly before half a second").toEqual(disabled);
+    await page.clock.runFor(100);
+    await expect.poll(() => look(link), "shortly after half a second").not.toEqual(disabled);
+    const ready = await look(link);
+    await link.press("Enter");
+    await expect(page).toHaveURL(leadsTo);
+    await page.goto(managePath(address.split("/").at(-1)!.split("?")[0]));
+    expect(await look(button(page, "Change team")), "the link looks like the buttons").toEqual(ready);
+  });
+}

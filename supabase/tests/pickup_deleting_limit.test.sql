@@ -7,6 +7,9 @@ set local search_path = public, extensions;
 
 select plan(3);
 
+-- Other sessions that have closed would count towards the 5,000.
+delete from public.pickup_sessions where closes_at <= now();
+
 -- The newest first, so that the order they were added in is no help.
 insert into public.pickup_sessions (join_code, host_token_hash, created_at, closes_at)
 select 'many-' || number, sha256(convert_to('many-' || number, 'UTF8')),

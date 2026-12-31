@@ -38,11 +38,12 @@ export function RemoveQuestion({ children, remove, onRemoved, onKeep, labels }: 
 
   // The page moves when the question opens. Without this, the second tap of a
   // double tap could remove someone before anyone has read it.
-  const { isPaused } = usePause("opened");
+  const { isPaused, press } = usePause("opened");
   return (
     <form
       action={submit}
       onSubmit={(event) => {
+        if (isPaused) press();
         if (pending || isPaused) event.preventDefault();
       }}
       className="flex flex-col gap-5"

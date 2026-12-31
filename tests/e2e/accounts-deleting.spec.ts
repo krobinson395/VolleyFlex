@@ -41,10 +41,12 @@ import {
   deletedMessage,
   expectDeleted,
   expectPlayers,
+  expectRoster,
   handOver,
   joinQuestion,
   joinTeam,
   keepInvite,
+  managePath,
   newTeam,
   openAs,
   placesWith,
@@ -80,11 +82,13 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
   await deleteButton(page).click();
   await expect(main(page)).toContainText(stillCaptain("this team"));
   await expect(wordField(page)).toHaveCount(0);
-  // The first one is under "Your teams". Pressing the second is in the test with the taps.
-  await expect(teamLink(page, "Falcons").nth(1)).toHaveAttribute("href", teamPath(team.id));
-  await page.goto(teamPath(team.id));
+  // The first one is under "Your teams", and the second leads to where this can be done.
+  await expect(teamLink(page, "Falcons").first()).toHaveAttribute("href", teamPath(team.id));
+  await expect(teamLink(page, "Falcons").nth(1)).toBeEnabled();
+  await teamLink(page, "Falcons").nth(1).click();
+  await expect(page).toHaveURL(managePath(team.id));
   await (await askAbout(page, "Marlowe", "Make captain")).click();
-  await expectPlayers(page, [["Juniper", "You"], ["Marlowe", "Captain"]]);
+  await expectRoster(page, "Falcons", [["Juniper", "You"], ["Marlowe", "Captain"]]);
 
   await keepInvite(page.context(), code);
   await openAccount(page);
@@ -122,7 +126,7 @@ test("ACC-4 QUAL-2 a captain and a player get what fits them, with the keyboard 
   context,
 }) => {
   const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const [falcons, , herons] = await Promise.all([
+  const [falcons, owls, herons] = await Promise.all([
     newTeam(juniper),
     newTeam(juniper, "Night Owls"),
     newTeam(marlowe, "Herons"),
@@ -139,6 +143,9 @@ test("ACC-4 QUAL-2 a captain and a player get what fits them, with the keyboard 
   // Everyone's teams are listed at the top of the page. These are links to the ones they lead.
   await expect(teamLink(page, "Falcons")).toHaveCount(2);
   await expect(teamLink(page, "Night Owls")).toHaveCount(2);
+  for (const [name, { id }] of [["Falcons", falcons], ["Night Owls", owls]] as const) {
+    await expect(teamLink(page, name).last()).toHaveAttribute("href", managePath(id));
+  }
   await expect(teamLink(page, "Herons")).toHaveCount(1);
   await hasFocus();
   await page.clock.runFor(1000);
@@ -305,8 +312,8 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
   page.on("request", (request) => (sent += Number(request.method() === "POST")));
 
   /**
-   * Taps a button twice, and the same spot again after 700 ms. Also presses what appeared,
-   * every 700 ms, which is always too soon.
+   * Taps a button twice, and the same spot again after 400 ms. Also presses what appeared,
+   * every 400 ms, which is always too soon.
    */
   const keepTapping = async (target: Locator, appears: Locator, next = appears) => {
     await target.scrollIntoViewIfNeeded();
@@ -315,10 +322,10 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
     await tap();
     await tap();
     await expect(appears).toBeVisible();
-    await page.clock.runFor(700);
+    await page.clock.runFor(400);
     await tap();
     await next.click({ force: true, timeout: 2000 });
-    await page.clock.runFor(700);
+    await page.clock.runFor(400);
     await next.click({ force: true, timeout: 2000 });
     await settle(page);
   };
@@ -337,7 +344,7 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
   await deleteButton(page).tap();
   await page.clock.runFor(1000);
   await teamLink(page, "Falcons").last().tap();
-  await expect(page).toHaveURL(teamPath(team.id));
+  await expect(page).toHaveURL(managePath(team.id));
 
   await putSession(page.context(), marlowe.session);
   await openAccount(page);
@@ -352,7 +359,7 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
   await wordField(page).fill("delete");
   await send.click({ force: true });
   await settle(page);
-  expect(sent, "forms sent before the second is over").toBe(0);
+  expect(sent, "forms sent before the half second is over").toBe(0);
   await page.clock.runFor(1000);
   await keepTapping(send, deletedMessage(page), googleButton(page));
   await expectDeleted(page);

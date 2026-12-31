@@ -151,7 +151,7 @@ export async function saveName(page: Page, displayName: string) {
   await expectSignedIn(page, displayName);
 }
 
-/** Signs out. The button does nothing for a second after the name form closes. */
+/** Signs out. The button does nothing for half a second after the name form closes. */
 export async function signOut(page: Page, way: "click" | "tap" | "Enter" = "click") {
   const signOut = signOutButton(page);
   const soon = { timeout: 1000 };

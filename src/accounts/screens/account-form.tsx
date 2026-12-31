@@ -12,10 +12,14 @@ import {
 import { CONNECTION_PROBLEM, Problem as ProblemText } from "@/pickup/screens/problem";
 import { mainButtonStyle, otherButtonStyle } from "@/pickup/screens/styles";
 import type { Problem } from "../change";
-import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
+import { isTooSoon, useIsPaused, useMovesPage, useOpened } from "./moves";
 import { SessionProblem } from "./session-problem";
 
-type Result<Field extends string> = Problem & { errors?: Partial<Record<Field, string>> };
+type Result<Field extends string> = Problem & {
+  errors?: Partial<Record<Field, string>>;
+  /** What is wrong, if it isn't only text. */
+  details?: ReactNode;
+};
 
 /** Gives the attributes of a field, and what is wrong with it. */
 export type About<Field extends string> = (field: Field) => {
@@ -31,14 +35,14 @@ export type About<Field extends string> = (field: Field) => {
 
 interface Props<Field extends string> {
   /**
-   * Gives back an empty result when it worked. `isRetry` says whether an earlier answer got
-   * lost, so that it may have worked already.
+   * Gives back an empty result when it worked. `lost` is everything that was sent before
+   * and got no answer, so that it may have worked already.
    */
-  send: (data: FormData, isRetry: boolean) => Promise<Result<Field>>;
+  send: (data: FormData, lost: FormData[]) => Promise<Result<Field>>;
   onSaved?: () => void;
   /**
    * Adds a "Cancel" button. The form then takes the place of the button that opened it.
-   * After a lost answer, that button loads the page again instead.
+   * If the page may be out of date by then, that button loads it again instead.
    */
   onCancel?: () => void;
   cancelLabel?: string;
@@ -74,16 +78,19 @@ export function AccountForm<Field extends string>({
 }: Props<Field>) {
   const id = useId();
   const form = useRef<HTMLFormElement>(null);
-  const [wasLost, setWasLost] = useState(false);
+  const [lost, setLost] = useState<FormData[]>([]);
+  const [isOutdated, setIsOutdated] = useState(false);
   const [result, submit, pending] = useActionState(
     async (_previous: Result<Field>, data: FormData): Promise<Result<Field>> => {
+      const addToLost = () => startTransition(() => setLost([...lost, data]));
       try {
-        const answer = await send(data, wasLost);
-        if (answer.isLost) startTransition(() => setWasLost(true));
+        const answer = await send(data, lost);
+        if (answer.isLost) addToLost();
+        if (answer.isOutdated) startTransition(() => setIsOutdated(true));
         if (onSaved && Object.keys(answer).length === 0) startTransition(onSaved);
         return answer;
       } catch {
-        startTransition(() => setWasLost(true));
+        addToLost();
         return { message: CONNECTION_PROBLEM, isLost: true };
       }
     },
@@ -92,11 +99,7 @@ export function AccountForm<Field extends string>({
   useMovesPage();
   const isPaused = useIsPaused() && isRisky;
 
-  const wasOpened = onCancel !== undefined;
-  useEffect(() => {
-    // The button that opened the form is gone.
-    if (wasOpened) form.current?.querySelector("input")?.focus();
-  }, [wasOpened]);
+  useOpened(form, onCancel !== undefined);
 
   useEffect(() => {
     if (result.errors) {
@@ -139,7 +142,7 @@ export function AccountForm<Field extends string>({
       {children(about)}
       <div>
         <ProblemText message={isLost ? undefined : result.message} isWaiting={pending} />
-        <div role="alert">{isLost && !pending && whenLost}</div>
+        <div role="alert">{!pending && (isLost ? whenLost : result.details)}</div>
         <SessionProblem
           problem={result.problem}
           isWaiting={pending}
@@ -159,8 +162,7 @@ export function AccountForm<Field extends string>({
             aria-disabled={pending}
             onClick={() => {
               if (pending) return;
-              // The page may be out of date.
-              if (wasLost) window.location.reload();
+              if (lost.length > 0 || isOutdated) window.location.reload();
               else onCancel();
             }}
             className={otherButtonStyle}

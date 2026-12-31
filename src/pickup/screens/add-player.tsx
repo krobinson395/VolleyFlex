@@ -15,6 +15,7 @@ import { PrivacyLink } from "./privacy-link";
 import { CONNECTION_PROBLEM } from "./problem";
 import { otherButtonStyle } from "./styles";
 import { useKeptForm, useUpdates } from "./updates";
+import { usePause } from "./use-pause";
 
 interface OpenForm {
   /** The new player's ID. It stays the same until the list shows them, so that
@@ -89,12 +90,7 @@ export function AddPlayer({ hostToken, players, isFull, onStart }: Props) {
 
   // The box moves when the form empties. Without this, the second tap of a double
   // tap on "Add player" could tick it for the next person.
-  const previousId = form?.previousId ?? null;
-  const [settledId, setSettledId] = useState<string | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setSettledId(previousId), 1000);
-    return () => clearTimeout(timer);
-  }, [previousId]);
+  const tickPause = usePause(form?.previousId ?? null);
 
   const addButton = useRef<HTMLButtonElement>(null);
   const full = useRef<HTMLDivElement>(null);
@@ -136,7 +132,7 @@ export function AddPlayer({ hostToken, players, isFull, onStart }: Props) {
       kind="host"
       entry={null}
       purpose={form.round}
-      isTickOff={previousId !== null && previousId !== settledId}
+      tickPause={tickPause}
       news={isFull ? "This session is full. If someone leaves, you can still add them." : undefined}
       send={async (data): Promise<ActionResult> => {
         const { entry } = readEntry(data, false);

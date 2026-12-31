@@ -137,6 +137,16 @@ export async function loseNextAnswer(page: Page) {
   });
 }
 
+/** Loses the next form or button that a page sends, before the server gets it. */
+export async function loseNextForm(page: Page) {
+  let isLost = false;
+  await page.route("**", async (route) => {
+    if (isLost || !isAction(route)) return route.fallback();
+    isLost = true;
+    await route.abort("connectionreset");
+  });
+}
+
 // With the keyboard, because Playwright won't click a button that is waiting.
 export async function press(page: Page, name: string) {
   await button(page, name).focus();
@@ -216,10 +226,10 @@ export async function withCutAnswer(
   }
 }
 
-/** Presses every 700 ms. Each press is too soon, because it starts the second again. */
+/** Presses every 400 ms. Each press is too soon, because it starts the half second again. */
 export async function keepPressing(page: Page, press: () => Promise<unknown>) {
   for (let count = 0; count < 2; count += 1) {
-    await page.clock.runFor(700);
+    await page.clock.runFor(400);
     await press();
   }
   await settle(page);

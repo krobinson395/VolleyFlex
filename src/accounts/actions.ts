@@ -6,7 +6,7 @@ import { nameError } from "@/pickup/entry";
 import { changeAs, type Problem } from "./change";
 import { forgetInvite, keepInvite } from "./invite-cookie";
 import { ACCOUNTS_OFF, UNREACHABLE } from "./messages";
-import { changingVisitor, isCode, siteOf } from "./session";
+import { changingVisitor, getAccount, isCode, siteOf } from "./session";
 import {
   askSupabase,
   COOKIE_PATH,
@@ -110,6 +110,13 @@ export async function deleteAccount(
   if (!refused) await forgetSession();
   refresh();
   return refused ?? { isDeleted: true };
+}
+
+/** Shows how things are now on the page that asks for it, also for someone who is signed out. */
+export async function updatePage(): Promise<void> {
+  if (!isAccountsOn()) return;
+  // Without an answer, the new page would only say so, and take away what was typed.
+  if ((await getAccount(async () => null)) !== "unreachable") refresh();
 }
 
 /** Signs out on this device only, even when Supabase doesn't answer. */

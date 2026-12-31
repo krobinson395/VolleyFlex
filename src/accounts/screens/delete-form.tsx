@@ -8,7 +8,10 @@ import { AccountForm } from "./account-form";
 interface Props {
   /** The warning. */
   children: ReactNode;
-  /** Runs once the word is right. See `send` in `AccountForm`. */
+  /**
+   * Runs once the word is right. `isRetry` says whether an earlier answer got lost, so that
+   * it may have worked already.
+   */
   confirm: (isRetry: boolean) => Promise<Problem>;
   onClose: () => void;
   label: string;
@@ -23,9 +26,9 @@ interface Props {
 export function DeleteForm({ children, confirm, onClose, ...words }: Props) {
   return (
     <AccountForm<"word">
-      send={async (data, isRetry) =>
+      send={async (data, lost) =>
         String(data.get("word")).trim().toLowerCase() === "delete"
-          ? confirm(isRetry)
+          ? confirm(lost.length > 0)
           : { errors: { word: 'Type the word "delete".' } }
       }
       onSaved={onClose}

@@ -26,13 +26,19 @@ import {
   callAs,
   deleteTeam,
   expectAsked,
+  expectManagesAsPlayer,
   expectMaybeReset,
+  expectOthers,
   expectPlayers,
+  expectRoster,
   handOver,
   invitePath,
   joinTeam,
   leaveTeam,
+  linkToTeam,
   manageButton,
+  managePath,
+  manageTeam,
   newTeam,
   openAs,
   removePlayer,
@@ -62,18 +68,16 @@ test("TEAM-2 TEAM-5 a captain hands the team over and then leaves it", { tag: "@
   await joinTeam(marlowe, team.code);
   const other = await newPerson();
   await Promise.all([
-    openAs(page, juniper, teamPath(team.id)),
+    openAs(page, juniper, managePath(team.id)),
     openAs(other, marlowe, teamPath(team.id)),
   ]);
   await expect(main(page)).toContainText("To leave the team, make someone else the captain first.");
   await expect(manageButton(page, "Juniper")).toHaveCount(0);
   await expect(button(page, "Leave team")).toHaveCount(0);
   await (await askAbout(page, "Marlowe", "Make captain")).click();
-  await expectPlayers(page, [["Juniper", "You"], ["Marlowe", "Captain"]]);
-  for (const name of ["Manage", "Reset invite link", "Delete team"]) {
-    await expect(button(page, name)).toHaveCount(0);
-  }
-  await expect(field(page, "Invite link")).toHaveCount(0);
+  await expectManagesAsPlayer(page);
+  await expectRoster(page, "Falcons", [["Juniper", "You"], ["Marlowe", "Captain"]]);
+  await manageTeam(page).click();
 
   await (await askToLeave(page, "Falcons")).click();
   await expect(page).toHaveURL("/account");
@@ -81,6 +85,7 @@ test("TEAM-2 TEAM-5 a captain hands the team over and then leaves it", { tag: "@
 
   await other.getByRole("link", { name: "Refresh", exact: true }).click();
   await expectPlayers(other, [["Marlowe", "Captain", "You"]]);
+  await manageTeam(other).click();
   await expect(main(other)).toContainText(ALONE);
   await expect(button(other, "Manage")).toHaveCount(0);
   await expect(field(other, "Invite link")).toHaveValue(new RegExp(`/${team.code}$`));
@@ -102,7 +107,7 @@ test("TEAM-2 TEAM-5 TEAM-9 QUAL-2 removing, deleting, handing over and leaving a
   await expect(heading(removed, "Falcons")).toBeVisible();
 
   const hasFocus = () => expect(main(page).locator(":focus")).toHaveCount(1);
-  // Buttons that just appeared wait for a second.
+  // Buttons that just appeared wait for half a second.
   const pressNext = async (name: string) => {
     await page.clock.runFor(1000);
     await press(page, name);
@@ -114,7 +119,7 @@ test("TEAM-2 TEAM-5 TEAM-9 QUAL-2 removing, deleting, handing over and leaving a
     await hasFocus();
   };
   await putSession(context, juniper.session);
-  await openWithClock(page, teamPath(team.id), button(page, "Copy invite link"));
+  await openWithClock(page, managePath(team.id), button(page, "Copy invite link"));
 
   const before = await storedTeams(juniper);
   await manageMarlowe();
@@ -132,11 +137,13 @@ test("TEAM-2 TEAM-5 TEAM-9 QUAL-2 removing, deleting, handing over and leaving a
   await manageMarlowe();
   await pressNext("Remove from team");
   await pressNext("Yes, remove");
-  await expectPlayers(page, [["Juniper", "Captain", "You"], ["Aster"], ["Player 1"]]);
+  await expectOthers(page, ["Aster", "Player 1"]);
   await expectFocusKept(page);
   await expect(field(page, "Invite link")).not.toHaveValue(new RegExp(team.code));
 
   await removed.getByRole("link", { name: "Refresh", exact: true }).click();
+  await expect(main(removed)).toContainText(UNAVAILABLE);
+  await removed.goto(managePath(team.id));
   await expect(main(removed)).toContainText(UNAVAILABLE);
   await removed.goto(invitePath(team.code));
   await expect(main(removed)).toContainText(WRONG_LINK);
@@ -173,14 +180,22 @@ test("TEAM-2 TEAM-5 TEAM-9 QUAL-2 removing, deleting, handing over and leaving a
 
   await page.clock.runFor(1000);
   await page.getByRole("link", { name: "Night Owls", exact: true }).press("Enter");
-  await expect(button(page, "Copy invite link")).toBeVisible();
+  await expectPlayers(page, [["Juniper", "Captain", "You"], ["Marlowe"]]);
+  await manageTeam(page).press("Enter");
+  // It is disabled until the page's scripts have run. Keys do nothing before that.
+  await expect(button(page, "Copy invite link")).toBeEnabled();
   await manageMarlowe();
   await pressNext("Make captain");
   await expectAsked(page, "Marlowe", "Make captain");
   await hasFocus();
   await pressNext("Yes, hand over");
-  await expectPlayers(page, [["Juniper", "You"], ["Marlowe", "Captain"]]);
+  await expectManagesAsPlayer(page);
   await expectFocusKept(page);
+  await linkToTeam(page, "Night Owls").press("Enter");
+  await expectPlayers(page, [["Juniper", "You"], ["Marlowe", "Captain"]]);
+  await manageTeam(page).press("Enter");
+  await expect(button(page, "Leave team")).toBeVisible();
+  await page.waitForLoadState();
   await pressNext("Leave team");
   await hasFocus();
   await press(page, "Stay");
@@ -223,13 +238,7 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 an answer that comes too late changes nothing,
   await runAs(aster, "select public.create_team('Team ' || n, 'America/Denver') from generate_series(1, 10) n");
   await putSession(page.context(), juniper.session);
 
-  const marloweIsGone = (page: Page) =>
-    expectPlayers(page, [["Juniper", "Captain", "You"], ["Aster"]]);
-  const isPlayer = async (page: Page) => {
-    await expectPlayers(page, [["Juniper", "You"], ["Marlowe", "Captain"], ["Aster"]]);
-    await expect(button(page, "Leave team")).toBeVisible();
-    await expect(button(page, "Manage")).toHaveCount(0);
-  };
+  const marloweIsGone = (page: Page) => expectOthers(page, ["Aster"]);
   const isUnavailable = (page: Page) => expect(main(page)).toContainText(UNAVAILABLE);
   const remove = (page: Page) => askAbout(page, "Marlowe", "Remove from team");
   const makeCaptain = (page: Page) => askAbout(page, "Marlowe", "Make captain");
@@ -250,14 +259,18 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 an answer that comes too late changes nothing,
     ask: (page: Page) => ReturnType<typeof askAbout>,
     meanwhile: (team: Team) => Promise<unknown>,
     now: (page: Page) => Promise<void>,
+    roster?: Parameters<typeof expectPlayers>[1],
   ];
   const cases: Case[] = [
-    [juniper, remove, (team) => leaveTeam(marlowe, team), marloweIsGone],
-    [juniper, makeCaptain, (team) => leaveTeam(marlowe, team), marloweIsGone],
-    [juniper, remove, juniperHandsOver, isPlayer],
-    [juniper, erase, juniperHandsOver, isPlayer],
-    [juniper, resetLink, juniperHandsOver, isPlayer],
-    [juniper, changeTeam, juniperHandsOver, isPlayer],
+    [juniper, remove, (team) => leaveTeam(marlowe, team), marloweIsGone, [["Juniper", "Captain", "You"], ["Aster"]]],
+    [juniper, makeCaptain, (team) => leaveTeam(marlowe, team), marloweIsGone, [["Juniper", "Captain", "You"], ["Aster"]]],
+    ...[remove, erase, resetLink, changeTeam].map((ask): Case => [
+      juniper,
+      ask,
+      juniperHandsOver,
+      expectManagesAsPlayer,
+      [["Juniper", "You"], ["Marlowe", "Captain"], ["Aster"]],
+    ]),
     [juniper, erase, (team) => deleteTeam(juniper, team), isUnavailable],
     [marlowe, leave, (team) => removePlayer(marlowe, team, "Juniper"), isUnavailable],
     [
@@ -283,11 +296,11 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 an answer that comes too late changes nothing,
       },
     ],
   ];
-  await openEach(page, cases, async (one, [captain, ask, meanwhile, now]) => {
+  await openEach(page, cases, async (one, [captain, ask, meanwhile, now, roster]) => {
     const team = await newTeam(captain);
     await joinTeam(captain === juniper ? marlowe : juniper, team.code);
     await joinTeam(aster, team.code);
-    await one.goto(teamPath(team.id));
+    await one.goto(managePath(team.id));
     const yes = await ask(one);
     await meanwhile(team);
     const stored = () => runAsOwner(`select t.*, m.* from public.teams t
@@ -297,6 +310,7 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 an answer that comes too late changes nothing,
     await now(one);
     await expectFocusKept(one);
     expect(await stored()).toBe(before);
+    if (roster) await expectRoster(one, "Falcons", roster);
   });
 });
 
@@ -315,7 +329,7 @@ test("TEAM-2 TEAM-5 TEAM-9 when an answer gets lost, trying again is safe", asyn
 
   const open = async ({ id }: Team) => {
     const one = await page.context().newPage();
-    await one.goto(teamPath(id));
+    await one.goto(managePath(id));
     return one;
   };
   await Promise.all([
@@ -330,7 +344,8 @@ test("TEAM-2 TEAM-5 TEAM-9 when an answer gets lost, trying again is safe", asyn
       expect(inviteCode).not.toBe(removing.code);
       if (!(await yes.isVisible())) await askAbout(one, "Marlowe", "Remove from team");
       await yes.click();
-      await expectPlayers(one, [["Juniper", "Captain", "You"]]);
+      await expect(main(one)).toContainText(ALONE);
+      await expectOthers(one, []);
       // It wasn't reset again.
       await expect(field(one, "Invite link")).toHaveValue(new RegExp(`/${inviteCode}$`));
     }),
@@ -341,7 +356,8 @@ test("TEAM-2 TEAM-5 TEAM-9 when an answer gets lost, trying again is safe", asyn
       await yes.click();
       await expect(connectionProblem(one)).toBeVisible();
       await yes.click();
-      await expectPlayers(one, [["Juniper", "You"], ["Marlowe", "Captain"]]);
+      await expectManagesAsPlayer(one);
+      await expectRoster(one, "Falcons", [["Juniper", "You"], ["Marlowe", "Captain"]]);
     }),
     ...(
       [

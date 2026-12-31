@@ -18,6 +18,9 @@ async function expectOff(page: Page, site: string) {
     "/account/callback?code=wrong-code",
     "/account/teams/new",
     `/account/teams/${crypto.randomUUID()}`,
+    `/account/teams/${crypto.randomUUID()}/manage`,
+    `/account/teams/${crypto.randomUUID()}/games/new`,
+    `/account/teams/${crypto.randomUUID()}/games/${crypto.randomUUID()}`,
     "/account/join/no-such-code",
   ]) {
     const response = await page.goto(site + path);

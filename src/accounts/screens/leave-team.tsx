@@ -52,8 +52,12 @@ export function LeaveTeam({ userId, team }: Props) {
   );
 }
 
+interface DeleteProps extends Props {
+  hasGames: boolean;
+}
+
 /** For the captain, who can't leave. */
-export function DeleteTeam({ userId, team }: Props) {
+export function DeleteTeam({ userId, team, hasGames }: DeleteProps) {
   const isAlone = team.players.length === 1;
   return (
     <section className="flex flex-col gap-3">
@@ -64,14 +68,26 @@ export function DeleteTeam({ userId, team }: Props) {
       </p>
       <div>
         <Opening label="Delete team">
-          {(close) => <DeleteTeamForm userId={userId} team={team} onClose={close} />}
+          {(close) => (
+            <DeleteTeamForm
+              userId={userId}
+              team={team}
+              hasGames={hasGames}
+              onClose={close}
+            />
+          )}
         </Opening>
       </div>
     </section>
   );
 }
 
-function DeleteTeamForm({ userId, team, onClose }: Props & { onClose: () => void }) {
+function DeleteTeamForm({
+  userId,
+  team,
+  hasGames,
+  onClose,
+}: DeleteProps & { onClose: () => void }) {
   const follow = useLeaving();
   const count = team.players.length;
   const forWhom = count === 1 ? "" : ` for ${count === 2 ? "both" : `all ${count}`} players`;
@@ -84,11 +100,11 @@ function DeleteTeamForm({ userId, team, onClose }: Props & { onClose: () => void
       todo="delete the team"
       outcome="the team wasn't deleted"
     >
-      {/* Once there are games, this also says that they and their lineups go. */}
+      {/* Once there are lineups, this also says that they go. */}
       <PlayerName
         before="This permanently deletes "
         name={team.name}
-        after={`${forWhom}. It can't be undone.`}
+        after={`${forWhom}${hasGames ? ", with its games" : ""}. It can't be undone.`}
       />
     </DeleteForm>
   );

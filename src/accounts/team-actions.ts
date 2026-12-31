@@ -1,14 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { nameError } from "@/pickup/entry";
-import { changeAs, type Problem } from "./change";
+import { changeAs, type Check, type Problem } from "./change";
 import { forgetInvite, readKeptInvite } from "./invite-cookie";
-import { ACCOUNTS_OFF, TOO_MANY_TEAMS } from "./messages";
+import { ACCOUNTS_OFF, hasChangedMessage, TOO_MANY_TEAMS } from "./messages";
 import { isCode } from "./session";
 import { isAccountsOn } from "./supabase";
-import { isId } from "./teams";
-import { isPlace } from "./time-zones";
+import { isId, isKnown, readTeam, teamContent, type Team, type TeamErrors } from "./teams";
 
 // Anyone can call these directly with any arguments, so each argument is
 // `unknown` until it has been checked. `userId` says whose account the form or button
@@ -16,7 +14,7 @@ import { isPlace } from "./time-zones";
 
 /** Empty when it worked, apart from what the action gives back. */
 export interface TeamResult extends Problem {
-  errors?: { name?: string; timeZone?: string };
+  errors?: TeamErrors;
 }
 
 // Only if the checks in this file ever differ from the database's.
@@ -44,23 +42,6 @@ const CHANGE_REFUSALS = new Map<string, TeamResult | HandOverResult | Changed>([
   ...MISTAKES,
 ]);
 
-function readTeam(form: FormData) {
-  const text = (field: string) => {
-    const value = form.get(field);
-    return typeof value === "string" ? value : "";
-  };
-  const name = text("name").trim();
-  const timeZone = text("timeZone");
-  const errors = {
-    name: nameError(name, false),
-    timeZone: isPlace(timeZone) ? undefined : "Choose a time zone.",
-  };
-  return {
-    args: { p_name: name, p_time_zone: timeZone },
-    errors: errors.name || errors.timeZone ? errors : null,
-  };
-}
-
 /** Creates a team with this person as its captain, and gives back its ID. */
 export async function createTeam(
   userId: unknown,
@@ -73,16 +54,31 @@ export async function createTeam(
   return refused ?? { teamId: data as string };
 }
 
-/** Changes the name and time zone of a team. */
+/**
+ * Changes the name and time zone of a team, unless something else has changed them since
+ * the form was opened. `known` has its `teamContent` from then, and of each time that got no
+ * answer.
+ */
 export async function saveTeam(
   userId: unknown,
   teamId: unknown,
+  known: unknown,
   form: unknown,
 ): Promise<TeamResult> {
   if (!isAccountsOn() || !(form instanceof FormData)) return { message: ACCOUNTS_OFF };
-  const { args, errors } = readTeam(form);
+  const { args, content, errors } = readTeam(form);
   if (errors) return { errors };
-  return changeTeam(userId, teamId, "save_team", args);
+  return changeTeam(userId, teamId, "save_team", args, {
+    name: "get_team",
+    args: { p_team_id: teamId },
+    refuse(data) {
+      const now = data as Team | null;
+      // The database refuses this itself.
+      if (!now?.isCaptain) return;
+      if (isKnown(teamContent(now), known, content)) return;
+      return { message: hasChangedMessage("team"), isOutdated: true };
+    },
+  });
 }
 
 /** Replaces the invite link, so that the old one stops working. */
@@ -150,10 +146,11 @@ async function changeTeam(
   teamId: unknown,
   name: string,
   args: object,
+  check?: Check<TeamResult>,
 ): Promise<TeamResult & HandOverResult> {
   if (isId(teamId)) {
     const allArgs = { p_team_id: teamId, ...args };
-    const { refused } = await changeAs(userId, name, allArgs, CHANGE_REFUSALS);
+    const { refused } = await changeAs(userId, name, allArgs, CHANGE_REFUSALS, check);
     if (refused && !("hasChanged" in refused)) return refused;
   }
   // Only now, because a new page could replace the form and what was typed in it.

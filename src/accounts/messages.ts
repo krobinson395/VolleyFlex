@@ -8,3 +8,8 @@ export const TOO_MANY_TEAMS =
   "You already lead 10 teams, and that's the most one person can lead.";
 
 export const TEAM_UNAVAILABLE = "This team isn't available";
+
+export const GAME_UNAVAILABLE = "This game isn't available";
+
+export const hasChangedMessage = (what: "game" | "team") =>
+  `This ${what} has changed since you opened it, so nothing was saved. Press "Cancel" to see how it is now.`;
