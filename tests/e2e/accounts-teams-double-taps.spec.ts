@@ -1,7 +1,17 @@
 // Buttons that a double tap must not press by accident, because they appear or move when
 // something else is pressed. The clock stands still, so the second tap is always too soon.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { adultField, expectSignedIn, nameField, newAccount, putSession, saveButton, signOutButton } from "./accounts";
+import {
+  adultField,
+  expectSignedIn,
+  nameField,
+  newAccount,
+  openProfile,
+  PROFILE,
+  putSession,
+  saveButton,
+  signOutButton,
+} from "./accounts";
 import { keepPressing, openWithClock } from "./breaking";
 import { button, expectFocusKept, field, heading, main, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
@@ -63,7 +73,7 @@ test("TEAM-4 a double tap doesn't reset the invite link", async ({ page, context
   await expect(field(page, "Invite link")).not.toHaveValue(new RegExp(team.code));
 });
 
-test("ACC-1 TEAM-4 QUAL-2 a double tap doesn't join a team or sign out", async ({
+test("ACC-1 TEAM-4 QUAL-2 a double tap doesn't join a team or leave the dashboard", async ({
   page,
   context,
 }) => {
@@ -93,12 +103,15 @@ test("ACC-1 TEAM-4 QUAL-2 a double tap doesn't join a team or sign out", async (
   await page.clock.runFor(1000);
   await button(page, "Not now").click();
   await expect(main(page)).not.toContainText(FULL);
-  await pressTooSoon(page, "Sign out");
+  // This moved up.
+  await link(page, "Create a team").click({ force: true, timeout: 2000 });
+  await settle(page);
+  await expect(page).toHaveURL("/account");
   await expectSignedIn(page, "Marlowe");
   expect(await inviteCookies(context)).toEqual([]);
   await expect(heading(page, "Dashboard")).toBeVisible();
   await expect(main(page)).toContainText("You're not on a team yet.");
-  await page.clock.runFor(1000);
+  await openProfile(page);
   await signOutButton(page).click();
   await expect(signOutButton(page)).toHaveCount(0);
 });
@@ -117,7 +130,7 @@ test("ACC-2 TEAM-6 closing a form with a double tap or Enter twice doesn't open 
     ] as const).map(async ([opener, way]) => {
       const page = await newPerson({ hasTouch: true, isMobile: true });
       await putSession(page.context(), juniper.session);
-      const path = opener === "Change team" ? managePath(team.id) : "/account";
+      const path = opener === "Change team" ? managePath(team.id) : PROFILE;
       await openWithClock(page, path, button(page, opener));
       const input = opener === "Change team" ? field(page, "Team name") : nameField(page);
       await button(page, opener).tap();
@@ -223,7 +236,6 @@ test("TEAM-2 TEAM-5 QUAL-1 a double tap doesn't remove anyone, hand over the tea
   await button(page, "Leave team").tap();
   await page.clock.runFor(1000);
   await doubleTap(page, button(page, "Yes, leave"), isThere(heading(page, "Dashboard")));
-  await pressTooSoon(page, "Sign out");
   await expectSignedIn(page, "Juniper");
   await keepPressing(page, () => link(page, "Create a team").click({ force: true, timeout: 2000 }));
   await expect(page).toHaveURL("/account");
@@ -253,7 +265,6 @@ test("TEAM-9 QUAL-1 a double tap doesn't press anything in the form for deleting
   await wordField(page).fill("DELETE");
   await page.clock.runFor(1000);
   await doubleTap(page, sendDeletion(page), isThere(heading(page, "Dashboard")));
-  await pressTooSoon(page, "Sign out");
   await expectSignedIn(page, "Juniper");
   expect(await storedTeams(juniper)).not.toContain(team.id);
   await keepPressing(page, () => link(page, "Night Owls").click({ force: true, timeout: 2000 }));

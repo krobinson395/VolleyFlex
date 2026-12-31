@@ -112,6 +112,10 @@ export async function readSession(context: BrowserContext): Promise<AccountSessi
 /** What leads to /account, on the home page and on every other account page. */
 export const toDashboard = (page: Page) =>
   main(page).getByRole("link", { name: "Dashboard", exact: true }).or(button(page, "Dashboard"));
+/** The small link at the bottom of the dashboard. */
+export const toProfile = (page: Page) =>
+  main(page).getByRole("link", { name: "Your account", exact: true });
+export const PROFILE = "/account/profile";
 export const googleButton = (page: Page) => button(page, "Sign in with Google");
 export const signOutButton = (page: Page) => button(page, "Sign out");
 export const nameField = (page: Page) => page.getByRole("textbox");
@@ -127,16 +131,50 @@ export async function openAccount(page: Page, site = accountsSite) {
   return response!;
 }
 
+/** Opens "Your account", which has the name, "Sign out" and "Delete account". */
+export async function openProfile(page: Page, site = accountsSite) {
+  const response = await page.goto(site + PROFILE);
+  expect(response?.status(), PROFILE).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+}
+
+/** Follows the link on the dashboard. It may do nothing for half a second after a form closes. */
+export async function goToProfile(page: Page, way: "click" | "Enter" = "click") {
+  const soon = { timeout: 1000 };
+  await expect(async () => {
+    if (new URL(page.url()).pathname === "/account") {
+      await (way === "Enter" ? toProfile(page).press("Enter", soon) : toProfile(page).click(soon));
+    }
+    await expect(page).toHaveURL(/\/account\/profile$/, soon);
+  }).toPass();
+}
+
+/** Checks the dashboard, or "Your account", for someone who isn't signed in. */
 export async function expectSignedOut(page: Page) {
   await expect(googleButton(page)).toBeVisible();
   await expect(signOutButton(page)).toHaveCount(0);
+  await expect(toProfile(page)).toHaveCount(0);
   await expect(nameField(page)).toHaveCount(0);
 }
 
-export async function expectSignedIn(page: Page, displayName: string) {
+/** Checks "Your account" for someone who is signed in. */
+export async function expectProfile(page: Page, displayName: string) {
   await expect(signOutButton(page)).toBeVisible();
   await expect(page.locator("main:visible")).toContainText(displayName);
   await expect(googleButton(page)).toHaveCount(0);
+}
+
+/**
+ * Checks the dashboard for someone who is signed in. It doesn't say who they are, so this
+ * looks at "Your account" in another tab.
+ */
+export async function expectSignedIn(page: Page, displayName: string) {
+  await expect(toProfile(page)).toBeVisible();
+  await expect(googleButton(page)).toHaveCount(0);
+  const tab = await page.context().newPage();
+  await openProfile(tab, new URL(page.url()).origin);
+  await expectProfile(tab, displayName);
+  await tab.close();
 }
 
 /** Shows the form for changing the name. It may be there already, or behind a button. */
@@ -147,14 +185,16 @@ export async function startChangingName(page: Page) {
   await expect(nameField(page)).toBeVisible();
 }
 
+/** Finishes signing up on the dashboard, or changes the name on "Your account". */
 export async function saveName(page: Page, displayName: string) {
   await nameField(page).fill(displayName);
-  if (await adultField(page).isVisible()) await adultField(page).check();
+  const isNew = await adultField(page).isVisible();
+  if (isNew) await adultField(page).check();
   await saveButton(page).click();
-  await expectSignedIn(page, displayName);
+  await (isNew ? expectSignedIn : expectProfile)(page, displayName);
 }
 
-/** Signs out. The button does nothing for half a second after the name form closes. */
+/** Signs out on "Your account", or below the form for signing up. The button does nothing for half a second after the name form closes. */
 export async function signOut(page: Page, way: "click" | "tap" | "Enter" = "click") {
   const signOut = signOutButton(page);
   const soon = { timeout: 1000 };

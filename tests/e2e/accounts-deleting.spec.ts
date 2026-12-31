@@ -12,7 +12,9 @@ import {
   nameField,
   newAccount,
   openAccount,
+  openProfile,
   pressGoogle,
+  PROFILE,
   putSession,
   sessionCookies,
   signInAgain,
@@ -75,17 +77,16 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
   const team = await newTeam(juniper);
   const [{ code }] = await Promise.all([newTeam(marlowe, "Herons"), joinTeam(marlowe, team.code)]);
   const other = await newPerson();
-  await Promise.all([openAs(page, juniper, "/account"), openAs(other, marlowe, teamPath(team.id))]);
+  await Promise.all([openAs(page, juniper, PROFILE), openAs(other, marlowe, teamPath(team.id))]);
   await expectPlayers(other, [["Juniper", "Captain"], ["Marlowe", "You"]]);
 
   expect(await top(deleteButton(page))).toBeGreaterThan(await top(signOutButton(page)));
   await deleteButton(page).click();
   await expect(main(page)).toContainText(stillCaptain("this team"));
   await expect(wordField(page)).toHaveCount(0);
-  // The first one is under "Your teams", and the second leads to where this can be done.
-  await expect(teamLink(page, "Falcons").first()).toHaveAttribute("href", teamPath(team.id));
-  await expect(teamLink(page, "Falcons").nth(1)).toBeEnabled();
-  await teamLink(page, "Falcons").nth(1).click();
+  // It leads to where this can be done.
+  await expect(teamLink(page, "Falcons")).toBeEnabled();
+  await teamLink(page, "Falcons").click();
   await expect(page).toHaveURL(managePath(team.id));
   await (await askAbout(page, "Marlowe", "Make captain")).click();
   await expectRoster(page, "Falcons", [["Juniper", "You"], ["Marlowe", "Captain"]]);
@@ -93,6 +94,7 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
   await keepInvite(page.context(), code);
   await openAccount(page);
   await expect(joinQuestion(page, "Herons")).toBeVisible();
+  await openProfile(page);
   const send = await askToDeleteAccount(page);
   await expect(main(page)).toContainText("and takes you off your team. It can't be undone.");
   await send.click();
@@ -105,7 +107,7 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
   await teamLink(other, "Refresh").click();
   await expectPlayers(other, [["Marlowe", "Captain", "You"]]);
 
-  await openAccount(page);
+  await openProfile(page);
   await expectSignedOut(page);
   await expect(deletedMessage(page)).toHaveCount(0);
   const { email, password } = juniper;
@@ -135,18 +137,17 @@ test("ACC-4 QUAL-2 a captain and a player get what fits them, with the keyboard 
   const hasFocus = () => expect(main(page).locator(":focus")).toHaveCount(1);
 
   await putSession(context, juniper.session);
-  await openWithClock(page, "/account", deleteButton(page));
+  await openWithClock(page, PROFILE, deleteButton(page));
   await tabTo(page, deleteButton(page));
   await page.keyboard.press("Enter");
   await expect(main(page)).toContainText(stillCaptain("these teams"));
   await expect(wordField(page)).toHaveCount(0);
-  // Everyone's teams are listed at the top of the page. These are links to the ones they lead.
-  await expect(teamLink(page, "Falcons")).toHaveCount(2);
-  await expect(teamLink(page, "Night Owls")).toHaveCount(2);
+  // Only the teams they lead.
   for (const [name, { id }] of [["Falcons", falcons], ["Night Owls", owls]] as const) {
-    await expect(teamLink(page, name).last()).toHaveAttribute("href", managePath(id));
+    await expect(teamLink(page, name)).toHaveCount(1);
+    await expect(teamLink(page, name)).toHaveAttribute("href", managePath(id));
   }
-  await expect(teamLink(page, "Herons")).toHaveCount(1);
+  await expect(teamLink(page, "Herons")).toHaveCount(0);
   await hasFocus();
   await page.clock.runFor(1000);
   await tabTo(page, button(page, "Close"));
@@ -157,7 +158,7 @@ test("ACC-4 QUAL-2 a captain and a player get what fits them, with the keyboard 
   // Marlowe is on two teams, and doesn't lead any.
   await handOver(marlowe, herons, "Juniper");
   await putSession(context, marlowe.session);
-  await openAccount(page);
+  await openProfile(page);
   await tabTo(page, deleteButton(page));
   await page.keyboard.press("Enter");
   await expect(main(page)).toContainText(
@@ -195,7 +196,7 @@ test("ACC-4 TEAM-2 QUAL-3 a form that is out of date deletes nothing, and says w
   const [juniper, marlowe, bramble] = await Promise.all(["Juniper", "Marlowe", "Bramble"].map(newAccount));
   const team = await newTeam(juniper);
   await joinTeam(marlowe, team.code);
-  await openAs(page, marlowe, "/account");
+  await openAs(page, marlowe, PROFILE);
   const send = await askToDeleteAccount(page);
 
   for (const { someoneElse, message } of [
@@ -217,11 +218,12 @@ test("ACC-4 TEAM-2 QUAL-3 a form that is out of date deletes nothing, and says w
   await handOver(juniper, team, "Marlowe");
   await send.click();
   await expect(wordField(page)).toHaveCount(0);
-  await expect(main(page).getByText("Captain", { exact: true })).toBeVisible();
   const reason = main(page).locator("div").filter({ hasText: stillCaptain("this team") }).last();
   await expect(reason).toBeVisible();
   const hasFocus = () => reason.evaluate((box) => box.contains(document.activeElement));
   await expect.poll(hasFocus, "the focus is in what took the form's place").toBe(true);
+  await openAccount(page);
+  await expect(main(page).getByText("Captain", { exact: true })).toBeVisible();
   expect(await storedName(marlowe)).toBe("Marlowe");
   expect(await storedName(bramble)).toBe("Bramble");
 });
@@ -248,9 +250,12 @@ test("ACC-4 QUAL-3 another device can't see or change anything after the account
   await teamLink(page, "Refresh").click();
   await expect(main(page)).toContainText(UNAVAILABLE);
   // The old session would still count for up to an hour.
-  await openAccount(page);
-  await expectSignedOut(page);
-  await expect(main(page)).not.toContainText(/Marlowe|Falcons/);
+  for (const open of [openAccount, openProfile]) {
+    await putSession(context, session);
+    await open(page);
+    await expectSignedOut(page);
+    await expect(main(page)).not.toContainText(/Marlowe|Falcons/);
+  }
   await putSession(context, expired(session));
   await openAccount(page);
   await expectSignedOut(page);
@@ -265,7 +270,7 @@ test("ACC-4 when the answer gets lost, trying again is safe, and so is giving up
     ].map(({ next, keepsCookies }) =>
       test.step(`${next}, ${keepsCookies ? "with" : "without"} the old cookies`, async () => {
         const [page, fern] = await Promise.all([newPerson(), newAccount("Fern")]);
-        await openAs(page, fern, "/account");
+        await openAs(page, fern, PROFILE);
         const send = await askToDeleteAccount(page);
         // Fern isn't on a team.
         await expect(main(page)).toContainText(
@@ -333,9 +338,9 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
   const send = sendDeletion(page, "Delete account");
 
   await putSession(page.context(), juniper.session);
-  await openWithClock(page, "/account", deleteButton(page));
-  await keepTapping(deleteButton(page), close, teamLink(page, "Falcons").last());
-  await expect(page).toHaveURL("/account");
+  await openWithClock(page, PROFILE, deleteButton(page));
+  await keepTapping(deleteButton(page), close, teamLink(page, "Falcons"));
+  await expect(page).toHaveURL(PROFILE);
   await expect(close).toBeVisible();
   await page.clock.runFor(1000);
   await keepTapping(close, deleteButton(page));
@@ -343,11 +348,11 @@ test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what
   await page.clock.runFor(1000);
   await deleteButton(page).tap();
   await page.clock.runFor(1000);
-  await teamLink(page, "Falcons").last().tap();
+  await teamLink(page, "Falcons").tap();
   await expect(page).toHaveURL(managePath(team.id));
 
   await putSession(page.context(), marlowe.session);
-  await openAccount(page);
+  await openProfile(page);
   await keepTapping(deleteButton(page), wordField(page), send);
   // Sending it without the word would show a mistake.
   await expect(wordField(page)).not.toHaveAttribute("aria-invalid", "true");

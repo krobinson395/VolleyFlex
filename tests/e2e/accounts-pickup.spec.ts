@@ -6,6 +6,7 @@ import {
   expired,
   newAccount,
   openAccount,
+  openProfile,
   putSession,
   type Account,
 } from "./accounts";
@@ -127,7 +128,7 @@ for (const state of ["signed out", "signed in"]) {
 
     if (state === "signed in") {
       player.removeAllListeners("response");
-      await openAccount(player);
+      await openProfile(player);
       await (await askToDeleteAccount(player)).click();
       await expectDeleted(player);
       await player.goto(joinPath(session));

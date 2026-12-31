@@ -19,7 +19,7 @@ Every address starts with `/account`, because that is the only place the sign-in
 
 ### The dashboard: `/account`
 
-Once the name is saved, it first lists "Your teams", above the name and "Sign out", each with its number of players and "Captain" where that fits, and has the button "Create a team". Without a team it says: "You're not on a team yet. Create one, or open the invite link from your captain."
+Once the name is saved, it lists "Your teams", each with its number of players and "Captain" where that fits, and has the button "Create a team". Without a team it says: "You're not on a team yet. Create one, or open the invite link from your captain."
 
 ### Create a team: `/account/teams/new`
 

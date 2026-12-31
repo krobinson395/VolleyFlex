@@ -2,7 +2,7 @@
 // move when something else is pressed. The clock stands still, so the second tap is always
 // too soon. See docs/design/schedule.md.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { newAccount, putSession } from "./accounts";
+import { newAccount, PROFILE, putSession } from "./accounts";
 import { keepPressing, openWithClock } from "./breaking";
 import {
   answerForm,
@@ -32,7 +32,16 @@ import {
 } from "./games";
 import { button, field, heading, main, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { managePath, newTeam, sendTeam, teamForm, teamPath } from "./teams";
+import {
+  joinQuestion,
+  keepInvite,
+  managePath,
+  newTeam,
+  sendTeam,
+  stillCaptain,
+  teamForm,
+  teamPath,
+} from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -263,12 +272,21 @@ const look = (target: Locator) =>
     return { opacity, color, backgroundColor, borderTopColor };
   });
 
-for (const { name, open, pathTo } of [
-  { name: "Create a team", open: "Change name", pathTo: () => "/account" },
+for (const { name, open, pathTo, expectWorks } of [
+  {
+    name: "Delete account",
+    open: "Change name",
+    pathTo: () => PROFILE,
+    expectWorks: (page: Page) => expect(main(page)).toContainText(stillCaptain("this team")),
+  },
   {
     name: "Add another game",
     open: "Change game",
     pathTo: (team: string, game: string) => `${teamPath(team)}/games/${game}`,
+    expectWorks: async (page: Page) => {
+      await expect(page).toHaveURL(/\/games\/new\b/);
+      await expect(main(page).locator("form")).toBeVisible();
+    },
   },
 ]) {
   test(`QUAL-1 QUAL-2 "${name}" and the button near it look disabled for half a second after a form closes, and then work`, async ({
@@ -282,7 +300,8 @@ for (const { name, open, pathTo } of [
     await putSession(context, juniper.session);
     const beside = button(page, open);
     await openWithClock(page, path, beside);
-    const link = main(page).getByRole("link", { name, exact: true });
+    // The first one is a button, and the other a link.
+    const link = main(page).getByRole("link", { name, exact: true }).or(button(page, name));
     const ready = await look(beside);
     expect(await look(link), "the link and the button look the same").toEqual(ready);
     /** The page can take a moment to show it. */
@@ -307,6 +326,7 @@ for (const { name, open, pathTo } of [
     }
     await settle(page);
     await expect(page).toHaveURL(path);
+    await expect(link, "nothing opened in its place").toBeVisible();
     await expect(button(page, "Cancel"), "the form").toHaveCount(0);
     await page.clock.runFor(450);
     await expectLook("shortly before half a second", false);
@@ -314,10 +334,52 @@ for (const { name, open, pathTo } of [
     await expectLook("shortly after half a second", true);
     // Keyboard users didn't lose their place while it was disabled.
     await link.press("Enter");
-    await expect(page).not.toHaveURL(path);
-    await expect(main(page).locator("form")).toBeVisible();
+    await expectWorks(page);
   });
 }
+
+test('TEAM-4 QUAL-1 QUAL-2 "Create a team" looks disabled for half a second after "Not now", and then works', async ({
+  page,
+  context,
+}) => {
+  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
+  // With a team, the link is outlined.
+  const [, herons] = await Promise.all([newTeam(juniper), newTeam(marlowe, "Herons")]);
+  await putSession(context, juniper.session);
+  await openWithClock(page, PROFILE, button(page, "Change name"));
+  const ready = await look(button(page, "Change name"));
+  await keepInvite(context, herons.code);
+  await page.goto("/account");
+  await expect(joinQuestion(page, "Herons")).toBeVisible();
+  const link = main(page).getByRole("link", { name: "Create a team", exact: true });
+  // "Not now" waits at first, once the page's scripts have run.
+  await expect(async () => {
+    await page.clock.runFor(1000);
+    expect(await look(link), "the link looks like the buttons").toEqual(ready);
+  }).toPass();
+
+  await button(page, "Not now").click();
+  await expect(joinQuestion(page, "Herons")).toHaveCount(0);
+  const opacity = async () => (await look(link)).opacity;
+  await expect.poll(opacity, "right after").not.toBe(ready.opacity);
+  // Each press starts the half second again.
+  for (const press of [
+    () => link.click({ force: true, timeout: 2000 }),
+    () => link.press("Enter"),
+  ]) {
+    await page.clock.runFor(450);
+    await press();
+  }
+  await settle(page);
+  await expect(page).toHaveURL("/account");
+  await page.clock.runFor(450);
+  expect(await opacity(), "shortly before half a second").not.toBe(ready.opacity);
+  await page.clock.runFor(100);
+  await expect.poll(() => look(link), "shortly after half a second").toEqual(ready);
+  await link.press("Enter");
+  await expect(page).toHaveURL("/account/teams/new");
+  await expect(teamForm(page)).toBeVisible();
+});
 
 // No form closes on the team's page, but someone can keep tapping "Create team" until it opens.
 for (const [name, tab, leadsTo] of [
