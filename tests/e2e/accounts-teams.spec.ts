@@ -28,6 +28,9 @@ import {
 import { accountsSettings, accountsSite } from "./sites";
 import {
   addTeammates,
+  askAbout,
+  askToDelete,
+  askToLeave,
   askToReset,
   createTeamButton,
   expectMaybeCreated,
@@ -40,12 +43,14 @@ import {
   joinTeam,
   newTeam,
   openAs,
+  runAs,
   sendTeam,
   storedTeams,
   teamForm,
   teamPath,
   UNAVAILABLE,
   watchCopying,
+  wordField,
   WRONG_LINK,
 } from "./teams";
 
@@ -53,14 +58,6 @@ test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 // GitHub's computers are set to UTC, which no team can have.
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
-
-/** Runs statements as someone who is signed in, all in one transaction. */
-const runAs = ({ id }: Account, statements: string) =>
-  runAsOwner(`begin;
-    select set_config('request.jwt.claims', '{"role": "authenticated", "sub": "${id}"}', true);
-    set local role authenticated;
-    ${statements};
-    commit`);
 
 test("ACC-3 TEAM-1 TEAM-3 TEAM-4 TEAM-7 a captain creates a team, and a friend signs up and joins with the copied link", { tag: "@quick" }, async ({
   newPerson,
@@ -123,7 +120,7 @@ test("ACC-3 TEAM-1 TEAM-3 TEAM-4 TEAM-7 a captain creates a team, and a friend s
   await expect(heading(captain, "Falcons")).toBeVisible();
 });
 
-test("ACC-5 TEAM-4 TEAM-7 QUAL-3 only the team sees it, and only the captain gets the invite code", async ({
+test("ACC-5 TEAM-4 TEAM-5 TEAM-7 QUAL-3 only the team sees it, and only the captain gets the invite code", async ({
   page,
   context,
   newPerson,
@@ -154,10 +151,16 @@ test("ACC-5 TEAM-4 TEAM-7 QUAL-3 only the team sees it, and only the captain get
 
   // An account ID could be used to follow someone from team to team.
   const secrets = [juniper, marlowe].flatMap(({ id, email }) => [id, email]);
+  const [captainsPlace, playersPlace] = (
+    await runAsOwner(`
+      select m.player_id from public.team_members m join public.teams t on t.id = m.team_id
+      where t.id = '${team.id}' order by m.user_id = t.captain_id desc`)
+  ).split("\n");
   const player = await newPerson();
   await openAs(player, marlowe, teamPath(team.id));
   await expectPlayers(player, [["Juniper", "Captain"], ["Marlowe", "You"]]);
-  for (const name of ["Copy invite link", "Reset invite link", "Change team"]) {
+  await expect(button(player, "Leave team")).toBeVisible();
+  for (const name of ["Copy invite link", "Reset invite link", "Change team", "Manage", "Delete team"]) {
     await expect(button(player, name)).toHaveCount(0);
   }
   const asPlayer = await pageSource(player.context(), teamPath(team.id));
@@ -165,13 +168,14 @@ test("ACC-5 TEAM-4 TEAM-7 QUAL-3 only the team sees it, and only the captain get
   await putSession(context, juniper.session);
   const asCaptain = await pageSource(context, teamPath(team.id));
   expect(asCaptain).toContain(team.code);
+  expect(asCaptain, "what the captain's buttons send").toContain(playersPlace);
   await putSession(context, aster.session);
   const invited = await pageSource(context, invitePath(team.code));
   expect(invited).toContain("Juniper");
   for (const [what, source, hidden] of [
-    ["a player", asPlayer, [team.code, ...secrets.slice(0, 2)]],
-    ["the captain", asCaptain, secrets.slice(2)],
-    ["someone with the link", invited, [team.id, "Marlowe", ...secrets]],
+    ["a player", asPlayer, [team.code, captainsPlace, playersPlace, ...secrets.slice(0, 2)]],
+    ["the captain", asCaptain, [captainsPlace, ...secrets.slice(2)]],
+    ["someone with the link", invited, [team.id, "Marlowe", captainsPlace, playersPlace, ...secrets]],
   ] as const) {
     for (const secret of [...hidden, accountsSettings.SUPABASE_PUBLISHABLE_KEY]) {
       expect(source.includes(secret), `${what} gets ${secret}`).toBe(false);
@@ -300,22 +304,35 @@ test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, wit
   expect(await reload()).not.toBe(newLink);
 });
 
-test("TEAM-1 TEAM-4 TEAM-6 QUAL-3 a form or button does nothing for someone who signed in after it was opened", async ({
+test("TEAM-1 TEAM-2 TEAM-4 TEAM-5 TEAM-6 TEAM-9 QUAL-3 a form or button does nothing for someone who signed in after it was opened", async ({
   context,
 }) => {
   const [juniper, bramble, dahlia] = await Promise.all(["Juniper", "Bramble", "Dahlia"].map(newAccount));
-  const [team, others] = await Promise.all([newTeam(juniper), newTeam(dahlia, "Night Owls")]);
-  await joinTeam(bramble, team.code);
+  const [team, others, shared] = await Promise.all([
+    newTeam(juniper),
+    newTeam(dahlia, "Night Owls"),
+    newTeam(dahlia, "Herons"),
+  ]);
+  await Promise.all([
+    joinTeam(bramble, team.code),
+    // Bramble could leave this one too.
+    ...[juniper, bramble].map((one) => joinTeam(one, shared.code)),
+  ]);
   await putSession(context, juniper.session);
-  const [creating, joining, changing, resetting] = await Promise.all(
-    ["/account/teams/new", invitePath(others.code), teamPath(team.id), teamPath(team.id)].map(
-      async (path) => {
+  const ofTeam = teamPath(team.id);
+  const [creating, joining, changing, resetting, handingOver, removing, deleting, leaving] =
+    await Promise.all(
+      [
+        "/account/teams/new",
+        invitePath(others.code),
+        ...Array.from({ length: 5 }, () => ofTeam),
+        teamPath(shared.id),
+      ].map(async (path) => {
         const page = await context.newPage();
         await page.goto(path);
         return page;
-      },
-    ),
-  );
+      }),
+    );
   await field(creating, "Team name").fill("Herons");
   await field(creating, "Time zone").selectOption("America/Phoenix");
   await button(changing, "Change team").click();
@@ -327,6 +344,12 @@ test("TEAM-1 TEAM-4 TEAM-6 QUAL-3 a form or button does nothing for someone who 
     sendTeam(changing),
     button(joining, "Join team"),
     button(resetting, "Yes, reset it"),
+    ...(await Promise.all([
+      askAbout(handingOver, "Bramble", "Make captain"),
+      askAbout(removing, "Bramble", "Remove from team"),
+      askToDelete(deleting, "Falcons", "delete"),
+      askToLeave(leaving, "Herons"),
+    ])),
   ];
   const before = await storedTeams(juniper, bramble, dahlia);
 
@@ -346,16 +369,18 @@ test("TEAM-1 TEAM-4 TEAM-6 QUAL-3 a form or button does nothing for someone who 
       await expect(field(page, "Team name")).toHaveValue("Herons");
     }
     await expect(field(creating, "Time zone")).toHaveValue("America/Phoenix");
+    await expect(wordField(deleting)).toHaveValue("delete");
     expect(await storedTeams(juniper, bramble, dahlia)).toBe(before);
   }
 });
 
-test("TEAM-4 TEAM-7 when Supabase doesn't answer, a team's page and its buttons soon say so", async ({
+test("TEAM-4 TEAM-5 TEAM-7 when Supabase doesn't answer, a team's page and its buttons soon say so", async ({
   page,
   newPerson,
 }, testInfo) => {
   const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
   const team = await newTeam(juniper);
+  await addTeammates(team, 1);
   const joining = await newPerson();
   const log = await withBreakableDatabase(
     page,
@@ -364,8 +389,8 @@ test("TEAM-4 TEAM-7 when Supabase doesn't answer, a team's page and its buttons 
       await openAs(joining, marlowe, site + invitePath(team.code));
       await expect(joinQuestion(joining, "Falcons")).toBeVisible();
       await putSession(page.context(), juniper.session);
-      const [creating, resetting] = await Promise.all(
-        ["/account/teams/new", teamPath(team.id)].map(async (path) => {
+      const [creating, resetting, removing] = await Promise.all(
+        ["/account/teams/new", teamPath(team.id), teamPath(team.id)].map(async (path) => {
           const one = await page.context().newPage();
           await one.goto(site + path);
           return one;
@@ -374,6 +399,8 @@ test("TEAM-4 TEAM-7 when Supabase doesn't answer, a team's page and its buttons 
       await field(creating, "Team name").fill("Herons");
       await askToReset(resetting);
       await expect(button(resetting, "Yes, reset it")).toBeEnabled();
+      const remove = await askAbout(removing, "Player 1", "Remove from team");
+      await expect(remove).toBeEnabled();
       await expect(button(joining, "Join team")).toBeEnabled();
 
       setLink("never answers");
@@ -381,6 +408,8 @@ test("TEAM-4 TEAM-7 when Supabase doesn't answer, a team's page and its buttons 
         button(resetting, "Yes, reset it")
           .click()
           .then(() => expectMaybeReset(resetting, juniper, SOON)),
+        // This resets the link too.
+        remove.click().then(() => expectMaybeReset(removing, juniper, SOON)),
         sendTeam(creating)
           .click()
           .then(() => expectMaybeCreated(creating, "Herons", SOON)),
@@ -397,7 +426,7 @@ test("TEAM-4 TEAM-7 when Supabase doesn't answer, a team's page and its buttons 
       setLink("up");
       await reload();
       await button(joining, "Join team").click();
-      await expectPlayers(joining, [["Juniper", "Captain"], ["Marlowe", "You"]]);
+      await expectPlayers(joining, [["Juniper", "Captain"], ["Player 1"], ["Marlowe", "You"]]);
       await page.reload();
       await expect(heading(page, "Falcons")).toBeVisible();
       await openAccount(page, site);

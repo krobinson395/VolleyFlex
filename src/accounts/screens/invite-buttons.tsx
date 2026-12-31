@@ -4,11 +4,10 @@ import { useRouter } from "next/navigation";
 import { startTransition, useActionState, useState } from "react";
 import { CONNECTION_PROBLEM, Problem as ProblemText } from "@/pickup/screens/problem";
 import { mainButtonStyle, otherButtonStyle } from "@/pickup/screens/styles";
-import { usePause } from "@/pickup/screens/use-pause";
 import type { Problem } from "../change";
 import { dismissInvite, joinTeam } from "../team-actions";
 import { teamPath } from "../teams";
-import { justMoved, useMovesPage } from "./just-moved";
+import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
 import { SessionProblem } from "./session-problem";
 
 interface Props {
@@ -41,17 +40,17 @@ export function InviteButtons({ userId, code, canJoin, isKept }: Props) {
     {},
   );
   const [pressed, setPressed] = useState<"join" | "dismiss">();
-  useMovesPage();
   // These can appear where "Save" was in the form for the name, and "Not now" where "Join
   // team" was. Without this, a double tap there could join a team before anyone has read
   // which one, or put the invite away.
-  const { isPaused } = usePause(canJoin ? "opened" : "can't join");
+  useMovesPage(canJoin);
+  const isPaused = useIsPaused();
   const isWaiting = pending || isPaused;
   return (
     <form
       action={() => run("join")}
       onSubmit={(event) => {
-        if (isWaiting || justMoved()) event.preventDefault();
+        if (pending || isTooSoon()) event.preventDefault();
         else setPressed("join");
       }}
       className="flex flex-col gap-3"
@@ -77,7 +76,7 @@ export function InviteButtons({ userId, code, canJoin, isKept }: Props) {
             type="button"
             aria-disabled={isWaiting}
             onClick={() => {
-              if (isWaiting || justMoved()) return;
+              if (pending || isTooSoon()) return;
               setPressed("dismiss");
               startTransition(() => run("dismiss"));
             }}

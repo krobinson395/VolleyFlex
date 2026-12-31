@@ -1,4 +1,5 @@
-// Shared steps for the browser tests of teams and invites. See docs/design/teams.md.
+// Shared steps for the browser tests of teams and invites. See teams.md and
+// running-a-team.md in docs/design.
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { callSupabase, putSession, type Account } from "./accounts";
 import { button, field, heading, main, runAsOwner, told } from "./pickup";
@@ -27,8 +28,34 @@ export async function newTeam(captain: Account, name = "Falcons"): Promise<Team>
 export const joinTeam = (account: Account, code: string) =>
   callAs(account, "join_team", { p_code: code });
 
-/** Adds this many made-up players to a team, who never sign in. */
-export const addTeammates = ({ id }: Team, count: number) =>
+/** Runs statements as someone who is signed in, all in one transaction. */
+export const runAs = ({ id }: Account, statements: string) =>
+  runAsOwner(`begin;
+    select set_config('request.jwt.claims', '{"role": "authenticated", "sub": "${id}"}', true);
+    set local role authenticated;
+    ${statements};
+    commit`);
+
+/** What runs one of the captain's functions for the player with this name. */
+async function forPlayer(captain: Account, team: Team, name: string) {
+  const { players } = await callAs(captain, "get_team", { p_team_id: team.id });
+  const { id } = players.find((player: { name: string }) => player.name === name);
+  expect(id, `the ID that the captain gets for ${name}`).toMatch(/^[\da-f-]{36}$/);
+  return { p_team_id: team.id, p_player_id: id as string };
+}
+
+/** Like the website's buttons, but without the website. */
+export const leaveTeam = (player: Account, { id }: Team) =>
+  callAs(player, "leave_team", { p_team_id: id });
+export const removePlayer = async (captain: Account, team: Team, name: string) =>
+  callAs(captain, "remove_player", await forPlayer(captain, team, name));
+export const handOver = async (captain: Account, team: Team, name: string) =>
+  callAs(captain, "hand_over_team", await forPlayer(captain, team, name));
+export const deleteTeam = (captain: Account, { id }: Team) =>
+  callAs(captain, "delete_team", { p_team_id: id });
+
+/** Adds this many made-up players to a team, who never sign in. Long names are cut off. */
+export const addTeammates = ({ id }: Team, count: number, name = "Player") =>
   runAsOwner(`
     with people as (
       insert into auth.users (id, email)
@@ -36,7 +63,7 @@ export const addTeammates = ({ id }: Team, count: number) =>
       returning id
     ), profiles as (
       insert into public.profiles (user_id, display_name, confirmed_adult_at)
-      select id, 'Player ' || row_number() over (), now() from people returning user_id
+      select id, left('${name}', 37) || ' ' || row_number() over (), now() from people returning user_id
     )
     insert into public.team_members (team_id, user_id, joined_at) select '${id}', user_id, now() from profiles`);
 
@@ -126,4 +153,75 @@ export async function expectMaybeReset(page: Page, captain: Account, options?: {
     expect(await storedTeams(captain)).toContain(link.split("/").at(-1)!);
     return link;
   };
+}
+
+/** Checks what the page says, also when it is split over several paragraphs. */
+const expectSays = (page: Page, text: string) =>
+  expect(main(page)).toContainText(text, { useInnerText: true });
+
+const QUESTIONS = {
+  "Make captain": {
+    asks: (name: string) =>
+      `Make ${name} the captain? You stay on the team as a player, and only the new captain can change this back.`,
+    yes: "Yes, hand over",
+  },
+  "Remove from team": {
+    asks: (name: string) =>
+      `Remove ${name}? They won't see the team anymore. The invite link is reset too, so they can't come back with the old one.`,
+    yes: "Yes, remove",
+  },
+};
+
+export const manageButton = (page: Page, player: string) =>
+  main(page)
+    .getByRole("listitem")
+    .filter({ hasText: player })
+    .getByRole("button", { name: "Manage", exact: true });
+
+/** Opens the captain's two choices for a player, unless they are open already. */
+export async function manage(page: Page, player: string) {
+  await expect(manageButton(page, player).or(button(page, "Make captain")).first()).toBeVisible();
+  if (!(await button(page, "Make captain").isVisible())) await manageButton(page, player).click();
+  await expect(button(page, "Make captain")).toBeVisible();
+  await expect(button(page, "Remove from team")).toBeVisible();
+}
+
+export async function expectAsked(page: Page, player: string, choice: keyof typeof QUESTIONS) {
+  const { asks, yes } = QUESTIONS[choice];
+  await expectSays(page, asks(player));
+  await expect(button(page, "Cancel")).toBeVisible();
+  return button(page, yes);
+}
+
+/** Opens a question about a player. Gives back the button that says yes. */
+export async function askAbout(page: Page, player: string, choice: keyof typeof QUESTIONS) {
+  await manage(page, player);
+  await button(page, choice).click();
+  return expectAsked(page, player, choice);
+}
+
+/** Opens the question about leaving. Gives back the button that says yes. */
+export async function askToLeave(page: Page, team: string) {
+  await button(page, "Leave team").click();
+  await expectSays(
+    page,
+    `Leave ${team}? You won't see the team anymore. To come back, you need an invite link.`,
+  );
+  await expect(button(page, "Stay")).toBeVisible();
+  return button(page, "Yes, leave");
+}
+
+export const wordField = (page: Page) =>
+  page.getByRole("textbox", { name: /^Type .delete. to confirm$/ });
+/** The button in the form, which says the same as the one that opens it. */
+export const sendDeletion = (page: Page) =>
+  page.locator("form").filter({ has: wordField(page) }).getByRole("button", { name: "Delete team", exact: true });
+
+/** Opens the form for deleting a team, and types something in it. */
+export async function askToDelete(page: Page, team: string, word: string) {
+  await button(page, "Delete team").click();
+  await expect(main(page)).toContainText(new RegExp(`This permanently deletes ${team}\\b.* It can't be undone\\.`));
+  await expect(button(page, "Keep the team")).toBeVisible();
+  await wordField(page).fill(word);
+  return sendDeletion(page);
 }

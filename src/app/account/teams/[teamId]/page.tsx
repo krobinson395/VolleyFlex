@@ -3,19 +3,14 @@ import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { TEAM_UNAVAILABLE, UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
-import { CaptainTools } from "@/accounts/screens/captain-tools";
+import { AccountHeading } from "@/accounts/screens/account-heading";
+import { TeamParts } from "@/accounts/screens/team-parts";
 import { getAccount, siteOf } from "@/accounts/session";
 import { isAccountsOn } from "@/accounts/supabase";
-import { isTeamId, teamPath, type Team } from "@/accounts/teams";
+import { isId, type Team } from "@/accounts/teams";
 import { timeZoneLabel } from "@/accounts/time-zones";
 import { MAX_PLAYERS, MIN_PLAYERS } from "@/matching/rules";
-import { PlayerName } from "@/pickup/screens/player-name";
-import {
-  headingStyle,
-  nameBoxStyle,
-  subheadingStyle,
-  warningStyle,
-} from "@/pickup/screens/styles";
+import { warningStyle } from "@/pickup/screens/styles";
 
 // Every part of this page depends on who is signed in.
 export const instant = false;
@@ -26,13 +21,13 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
   if (!isAccountsOn()) notFound();
   const { teamId } = await params;
   const account = await getAccount(async (read) =>
-    isTeamId(teamId) ? read<Team>("get_team", { p_team_id: teamId }) : null,
+    isId(teamId) ? read<Team>("get_team", { p_team_id: teamId }) : null,
   );
 
   if (account === "unreachable") {
     return (
       <AccountFrame title="Your team">
-        <h1 className={headingStyle}>Your team</h1>
+        <AccountHeading state="unreachable">Your team</AccountHeading>
         <p>{UNREACHABLE}</p>
       </AccountFrame>
     );
@@ -42,7 +37,7 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
   if (!team) {
     return (
       <AccountFrame title={TEAM_UNAVAILABLE}>
-        <h1 className={headingStyle}>{TEAM_UNAVAILABLE}</h1>
+        <AccountHeading state="unavailable">{TEAM_UNAVAILABLE}</AccountHeading>
         {!account && (
           <p>
             If you&apos;re on this team,{" "}
@@ -56,13 +51,13 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
     );
   }
 
-  const { name, timeZone, inviteCode, players } = team;
+  const { name, timeZone, players } = team;
   const missing = MIN_PLAYERS - players.length;
   return (
     <AccountFrame title={name}>
-      <h1 className={`${headingStyle} ${nameBoxStyle}`}>
+      <AccountHeading state="team">
         <bdi>{name}</bdi>
-      </h1>
+      </AccountHeading>
       {missing > 0 && (
         <p className={warningStyle}>
           This team is incomplete. It needs {missing} more{" "}
@@ -71,35 +66,13 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
       )}
       {players.length >= MAX_PLAYERS && <p className="font-medium">This team is full.</p>}
       <p>Time zone: {timeZoneLabel(timeZone)}</p>
-      <section className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-          <h2 className={subheadingStyle}>Players ({players.length})</h2>
-          {/* The page doesn't update by itself. */}
-          <a href={teamPath(team.id)} className="underline">
-            Refresh
-          </a>
-        </div>
-        <ul className="flex flex-col gap-1">
-          {players.map((player, index) => (
-            <li key={index} className="flex flex-wrap items-baseline gap-x-4">
-              <div className="min-w-0">
-                <PlayerName name={player.name} isBold />
-              </div>
-              {player.isCaptain && <span className="text-muted">Captain</span>}
-              {player.isYou && <span className="text-muted">You</span>}
-            </li>
-          ))}
-        </ul>
-      </section>
-      {inviteCode && (
-        <CaptainTools
-          // Gives another account a page of its own, instead of this one's open form.
-          key={account.userId}
-          userId={account.userId}
-          team={{ ...team, inviteCode }}
-          site={siteOf(await headers())}
-        />
-      )}
+      <TeamParts
+        // Gives another account a page of its own, instead of this one's open form.
+        key={account.userId}
+        userId={account.userId}
+        team={team}
+        site={siteOf(await headers())}
+      />
     </AccountFrame>
   );
 }

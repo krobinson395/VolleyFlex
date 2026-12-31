@@ -4,10 +4,10 @@ import { refresh } from "next/cache";
 import { nameError } from "@/pickup/entry";
 import { changeAs, type Problem } from "./change";
 import { forgetInvite, readKeptInvite } from "./invite-cookie";
-import { ACCOUNTS_OFF, TEAM_UNAVAILABLE, TOO_MANY_TEAMS } from "./messages";
+import { ACCOUNTS_OFF, TOO_MANY_TEAMS } from "./messages";
 import { isCode } from "./session";
 import { isAccountsOn } from "./supabase";
-import { isTeamId } from "./teams";
+import { isId } from "./teams";
 import { isPlace } from "./time-zones";
 
 // Anyone can call these directly with any arguments, so each argument is
@@ -19,13 +19,29 @@ export interface TeamResult extends Problem {
   errors?: { name?: string; timeZone?: string };
 }
 
-/** What the database answers. */
-const REFUSALS = new Map<string, TeamResult>([
-  ["too_many_teams", { message: TOO_MANY_TEAMS }],
-  ["team_unavailable", { message: `${TEAM_UNAVAILABLE}.` }],
-  // Only if the checks in this file ever differ from the database's.
+// Only if the checks in this file ever differ from the database's.
+const MISTAKES: [string, TeamResult][] = [
   ["invalid_name", { errors: { name: "Choose a different name." } }],
   ["invalid_time_zone", { errors: { timeZone: "Choose a different time zone." } }],
+];
+const CREATE_REFUSALS = new Map<string, TeamResult>([
+  ["too_many_teams", { message: TOO_MANY_TEAMS }],
+  ...MISTAKES,
+]);
+
+/** Things have changed since the page was opened. */
+interface Changed {
+  hasChanged: true;
+  /** Whether that is because this person isn't on the team, or doesn't lead it. */
+  isUnavailable?: true;
+}
+const HAS_CHANGED: Changed = { hasChanged: true };
+const CHANGE_REFUSALS = new Map<string, TeamResult | HandOverResult | Changed>([
+  ["team_unavailable", { hasChanged: true, isUnavailable: true }],
+  ["player_unavailable", HAS_CHANGED],
+  ["is_captain", HAS_CHANGED],
+  ["too_many_teams", { leadsTooMany: true }],
+  ...MISTAKES,
 ]);
 
 function readTeam(form: FormData) {
@@ -53,7 +69,7 @@ export async function createTeam(
   if (!isAccountsOn() || !(form instanceof FormData)) return { message: ACCOUNTS_OFF };
   const { args, errors } = readTeam(form);
   if (errors) return { errors };
-  const { data, refused } = await changeAs(userId, "create_team", args, REFUSALS);
+  const { data, refused } = await changeAs(userId, "create_team", args, CREATE_REFUSALS);
   return refused ?? { teamId: data as string };
 }
 
@@ -66,33 +82,118 @@ export async function saveTeam(
   if (!isAccountsOn() || !(form instanceof FormData)) return { message: ACCOUNTS_OFF };
   const { args, errors } = readTeam(form);
   if (errors) return { errors };
-  return changeAsCaptain(userId, teamId, "save_team", args);
+  return changeTeam(userId, teamId, "save_team", args);
 }
 
 /** Replaces the invite link, so that the old one stops working. */
-export async function resetInvite(userId: unknown, teamId: unknown): Promise<TeamResult> {
+export async function resetInvite(userId: unknown, teamId: unknown): Promise<Problem> {
   if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
-  return changeAsCaptain(userId, teamId, "reset_invite", {});
+  return changeTeam(userId, teamId, "reset_invite", {});
 }
 
-async function changeAsCaptain(
+/** Takes a player off the team, and replaces the invite link. */
+export async function removePlayer(
+  userId: unknown,
+  teamId: unknown,
+  playerId: unknown,
+): Promise<Problem> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  return changePlayer(userId, teamId, playerId, "remove_player");
+}
+
+export interface HandOverResult extends Problem {
+  /** Whether the other person can't lead another team. */
+  leadsTooMany?: boolean;
+}
+
+/** Makes another player the captain. */
+export async function handOverTeam(
+  userId: unknown,
+  teamId: unknown,
+  playerId: unknown,
+): Promise<HandOverResult> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  return changePlayer(userId, teamId, playerId, "hand_over_team");
+}
+
+export interface LeavingResult extends Problem {
+  /** Whether they aren't on the team anymore, so that the page has to go. */
+  hasLeft?: boolean;
+}
+
+/** Takes this person off the team. `isRetry` says whether an earlier answer got lost. */
+export async function leaveTeam(
+  userId: unknown,
+  teamId: unknown,
+  isRetry: unknown,
+): Promise<LeavingResult> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  return leave(userId, teamId, "leave_team", isRetry);
+}
+
+/** Deletes the team for good. `isRetry` says whether an earlier answer got lost. */
+export async function deleteTeam(
+  userId: unknown,
+  teamId: unknown,
+  isRetry: unknown,
+): Promise<LeavingResult> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  return leave(userId, teamId, "delete_team", isRetry);
+}
+
+/**
+ * Runs one of the functions for a team. Then, or if things have changed since the page
+ * was opened, the page changes to show how they are now, and the result is empty.
+ */
+async function changeTeam(
   userId: unknown,
   teamId: unknown,
   name: string,
   args: object,
-): Promise<TeamResult> {
-  if (!isTeamId(teamId)) return { message: `${TEAM_UNAVAILABLE}.` };
-  const { refused } = await changeAs(userId, name, { p_team_id: teamId, ...args }, REFUSALS);
-  if (refused) return refused;
+): Promise<TeamResult & HandOverResult> {
+  if (isId(teamId)) {
+    const allArgs = { p_team_id: teamId, ...args };
+    const { refused } = await changeAs(userId, name, allArgs, CHANGE_REFUSALS);
+    if (refused && !("hasChanged" in refused)) return refused;
+  }
   // Only now, because a new page could replace the form and what was typed in it.
   refresh();
   return {};
 }
 
-const INVITE_HAS_CHANGED = { hasChanged: true };
+async function changePlayer(
+  userId: unknown,
+  teamId: unknown,
+  playerId: unknown,
+  name: string,
+): Promise<HandOverResult> {
+  // A made-up ID means nobody on the team, which the page then shows.
+  return changeTeam(userId, isId(playerId) ? teamId : null, name, {
+    p_player_id: playerId,
+  });
+}
+
+async function leave(
+  userId: unknown,
+  teamId: unknown,
+  name: string,
+  isRetry: unknown,
+): Promise<LeavingResult> {
+  if (isId(teamId)) {
+    const args = { p_team_id: teamId };
+    const { refused } = await changeAs(userId, name, args, CHANGE_REFUSALS);
+    if (!refused) return { hasLeft: true };
+    if (!("hasChanged" in refused)) return refused;
+    // It worked the first time.
+    if (isRetry === true && refused.isUnavailable) return { hasLeft: true };
+  }
+  refresh();
+  return {};
+}
+
 const INVITE_REFUSALS = new Map([
-  ["invite_unavailable", INVITE_HAS_CHANGED],
-  ["team_full", INVITE_HAS_CHANGED],
+  ["invite_unavailable", HAS_CHANGED],
+  ["team_full", HAS_CHANGED],
 ]);
 
 /**

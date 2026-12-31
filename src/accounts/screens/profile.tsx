@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { PlayerName } from "@/pickup/screens/player-name";
 import { otherButtonStyle } from "@/pickup/screens/styles";
-import { usePause } from "@/pickup/screens/use-pause";
+import { isTooSoon, useIsPaused } from "./moves";
 import { ProfileForm } from "./profile-form";
 import { SignOutButton } from "./sign-out-button";
 
@@ -22,8 +22,7 @@ export function Profile({ userId, displayName }: Props) {
   const [isChanging, setIsChanging] = useState(false);
   /** The form that closed last. Always a new object, so that each time counts. */
   const [closed, setClosed] = useState<{ wasNew: boolean } | null>(null);
-  // The button appears then, so a double tap or a second Enter could open the form again.
-  const { isPaused } = usePause(closed);
+  const isPaused = useIsPaused();
   const close = () => {
     setIsChanging(false);
     setClosed({ wasNew: isNew });
@@ -56,7 +55,7 @@ export function Profile({ userId, displayName }: Props) {
             // Not `disabled`, which would make keyboard users lose their place.
             aria-disabled={isPaused}
             onClick={() => {
-              if (!isPaused) setIsChanging(true);
+              if (!isTooSoon()) setIsChanging(true);
             }}
             className={otherButtonStyle}
           >

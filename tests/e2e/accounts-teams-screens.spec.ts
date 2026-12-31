@@ -14,17 +14,22 @@ import {
 import { accountsSite } from "./sites";
 import {
   addTeammates,
+  askAbout,
+  askToDelete,
+  askToLeave,
   askToReset,
   FULL,
   INVITED,
   invitePath,
   joinQuestion,
   joinTeam,
+  manage,
   newTeam,
   openAs,
   sendTeam,
   teamPath,
   UNAVAILABLE,
+  wordField,
   WRONG_LINK,
 } from "./teams";
 
@@ -100,10 +105,13 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "An invite to someone on the team");
   });
 
-  test(`TEAM-1 TEAM-3 TEAM-7 QUAL-1 QUAL-2 a team's pages fit and are readable in ${colorScheme} mode`, async ({
+  test(`TEAM-1 TEAM-2 TEAM-3 TEAM-5 TEAM-7 TEAM-9 QUAL-1 QUAL-2 a team's pages fit and are readable in ${colorScheme} mode`, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
+    // Buttons that just appeared wait for a second. This is quicker.
+    await page.clock.install();
+    const skipPause = () => page.clock.runFor(1000);
     const [captain, player, outsider] = await Promise.all(
       [longName, "Marlowe", "Aster"].map(newAccount),
     );
@@ -114,6 +122,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "The form for a new team with a mistake");
 
     const team = await newTeam(captain, longTeam);
+    await page.goto(teamPath(team.id));
+    await expect(main(page)).toContainText("You're the only player. To leave, delete the team.");
+    await expect(button(page, "Manage")).toHaveCount(0);
+    await skipPause();
+    const send = await askToDelete(page, longTeam, "remove");
+    await skipPause();
+    await send.click();
+    await expectFieldError(wordField(page));
+    await expect(main(page)).not.toContainText("all 1 player");
+    await check(page, "The page of a captain alone, with a mistake in the form for deleting the team");
+
     await Promise.all([joinTeam(player, team.code), addTeammates(team, 2)]);
     await openAccount(page);
     await expect(main(page)).toContainText(longTeam);
@@ -129,6 +148,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await askToReset(page);
     await check(page, "The team's page for the captain, before resetting the link");
     await button(page, "Keep it").click();
+    await skipPause();
     await button(page, "Change team").click();
     await expect(field(page, "Team name")).toHaveValue(longTeam);
     await check(page, "The form for changing a team");
@@ -137,10 +157,35 @@ for (const colorScheme of ["light", "dark"] as const) {
     await openAs(page, player, teamPath(team.id));
     await expect(heading(page, longTeam)).toBeVisible();
     await expect(main(page)).not.toContainText(/incomplete|is full/);
-    await addTeammates(team, 9);
+    await addTeammates(team, 9, longName);
     await page.reload();
     await expect(main(page)).toContainText("This team is full.");
-    await check(page, "The page of a full team for a player");
+    await skipPause();
+    await askToLeave(page, longTeam);
+    await check(page, "The page of a full team for a player, before leaving it");
+
+    await openAs(page, captain, teamPath(team.id));
+    const last = `${longName.slice(0, 37)} 9`;
+    await expect(button(page, "Manage")).toHaveCount(13);
+    // At twice the text size too.
+    const distances = await main(page).evaluate((page) => {
+      const root = document.documentElement;
+      const all = [...page.querySelectorAll("button")].filter((one) => one.textContent === "Manage");
+      return ["", "200%"].map((size) => {
+        root.style.fontSize = size;
+        const list = all[0].closest("ul")!.getBoundingClientRect().right;
+        const found = all.map((one) => Math.round(list - one.getBoundingClientRect().right));
+        root.style.fontSize = "";
+        return [...new Set(found)];
+      });
+    });
+    expect.soft(distances, "how far each Manage is from the right edge").toEqual([[0], [0]]);
+    await skipPause();
+    await manage(page, last);
+    await check(page, "The page of a full team for the captain, with the choices for a player");
+    await skipPause();
+    await askAbout(page, last, "Remove from team");
+    await check(page, "The page of a full team for the captain, before removing a player");
 
     await openAs(page, outsider, teamPath(team.id));
     await expect(main(page)).toContainText(UNAVAILABLE);
