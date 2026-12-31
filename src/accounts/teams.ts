@@ -1,3 +1,6 @@
+import { nameError } from "@/pickup/entry";
+import { isPlace } from "./time-zones";
+
 /** What the database gives back about teams. See "Functions" in docs/design/teams.md. */
 
 export interface TeamSummary {
@@ -41,10 +44,50 @@ export function inviteState(invite: Invite | null) {
   return invite.isFull ? "full" : "open";
 }
 
+/** What the captain can change about a team, as text, to compare it with how it was. */
+export const teamContent = ({ name, timeZone }: Pick<Team, "name" | "timeZone">) =>
+  JSON.stringify([name, timeZone]);
+
+/**
+ * Whether a form may replace what a game or team says now: the form asks for the same, or
+ * knows about it. `known` comes from the browser.
+ */
+export const isKnown = (now: string, known: unknown, asked: string) =>
+  now === asked || (Array.isArray(known) && known.includes(now));
+
+export interface TeamErrors {
+  name?: string;
+  timeZone?: string;
+}
+
+/** Reads the form for a team. Anyone can send anything here. The database checks it again. */
+export function readTeam(form: FormData) {
+  const text = (field: string) => {
+    const value = form.get(field);
+    return typeof value === "string" ? value : "";
+  };
+  const name = text("name").trim();
+  const timeZone = text("timeZone");
+  const errors: TeamErrors = {
+    name: nameError(name, false),
+    timeZone: isPlace(timeZone) ? undefined : "Choose a time zone.",
+  };
+  return {
+    args: { p_name: name, p_time_zone: timeZone },
+    content: teamContent({ name, timeZone }),
+    errors: errors.name || errors.timeZone ? errors : null,
+  };
+}
+
 /** The database's own limit is in its functions. */
 export const MAX_TEAMS_LED = 10;
 
 export const teamPath = (id: string) => `/account/teams/${id}`;
+/** The page behind "Manage team". */
+export const managePath = (id: string) => `${teamPath(id)}/manage`;
+/** The two halves of a team's page. */
+export type TeamTab = "schedule" | "roster";
+export const tabPath = (id: string, tab: TeamTab) => `${teamPath(id)}?tab=${tab}`;
 export const invitePath = (code: string) => `/account/join/${code}`;
 
 /** Whether this looks like the ID of a team or a player. */

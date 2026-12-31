@@ -22,6 +22,7 @@ import {
 import { CONNECTION_PROBLEM, Problem } from "./problem";
 import { inputStyle, mainButtonStyle, otherButtonStyle } from "./styles";
 import { useCancel, useSending, useUpdates } from "./updates";
+import type { usePause } from "./use-pause";
 
 const LABELS = {
   own: {
@@ -49,8 +50,8 @@ interface Props {
    * go, because they were about something else.
    */
   purpose: string | number;
-  /** Whether the question about age can't be ticked just now. */
-  isTickOff?: boolean;
+  /** While the question about age can't be ticked. */
+  tickPause?: ReturnType<typeof usePause>;
   /** What to know about the session, whether or not the form is sent. */
   news?: string;
   /** Gives back an empty result when it worked. */
@@ -81,7 +82,7 @@ export function EntryForm({
   kind,
   entry,
   purpose,
-  isTickOff = false,
+  tickPause,
   news,
   send,
   label,
@@ -291,9 +292,11 @@ export function EntryForm({
               type="checkbox"
               required
               // Not `disabled`, which would make keyboard users lose their place.
-              aria-disabled={isTickOff}
+              aria-disabled={tickPause?.isPaused ?? false}
               onChange={(event) => {
-                if (isTickOff) event.target.checked = false;
+                if (!tickPause?.isPaused) return;
+                event.target.checked = false;
+                tickPause.press();
               }}
               className="size-6 shrink-0 aria-disabled:opacity-60"
             />

@@ -1,8 +1,8 @@
 // The finer points of "Host tools" in docs/design/pickup.md: when the form for
 // adding is done with someone, what a full or closed session does to open forms,
 // and how a player hears that they were removed.
-import { expect, type Page } from "@playwright/test";
-import { connectionProblem, holdReplies, press, withBreakableDatabase } from "./breaking";
+import { expect, type Locator, type Page } from "@playwright/test";
+import { connectionProblem, holdReplies, openWithClock, press, withBreakableDatabase } from "./breaking";
 import {
   addByHost,
   addPlayers,
@@ -307,24 +307,41 @@ test("PICK-8 a player who removed their own entry isn't told so, even if the rep
 const failNextForm = (page: Page, path: string) =>
   page.route("**" + path, (route) => route.abort("connectionreset"), { times: 1 });
 
+/** Presses at 0, 400 and 800 ms. Each one is too soon, because it starts the half second again. */
+async function pressTooSoon(page: Page, press: () => Promise<unknown>) {
+  await press();
+  for (let presses = 1; presses < 3; presses += 1) {
+    await page.clock.runFor(400);
+    await press();
+  }
+  await settle(page);
+}
+/** Half a second after the last press, and not later or earlier. */
+async function expectReadyAgain(page: Page, target: Locator) {
+  await page.clock.runFor(450);
+  await settle(page);
+  await expect.soft(target, "shortly before half a second").toHaveAttribute("aria-disabled", "true");
+  await page.clock.runFor(100);
+  await expect(target, "shortly after half a second").not.toHaveAttribute("aria-disabled", "true");
+}
+
 test("PICK-3 a double tap can't remove a player before the host has seen the question", async ({
   page,
 }) => {
   const session = await createSession();
   await addByHost(session, "Marlowe", "setter", "outside", true);
-  await page.goto(hostPath(session));
+  await openWithClock(page, hostPath(session), button(page, "Change"));
   await startChanging(page, 1);
   await button(page, "Remove player").click();
   const yes = button(page, "Yes, remove");
   // Playwright normally waits until a button can be used.
-  await yes.click({ force: true });
-  await expect(yes).toHaveAttribute("aria-disabled", "true");
-  await settle(page);
+  await pressTooSoon(page, () => yes.click({ force: true, timeout: 2000 }));
   expect(await namesIn(session)).toEqual(["Marlowe"]);
   const question = page.locator("form").filter({ has: yes });
   await expect(question).toContainText("Remove Marlowe?");
   await expect(question).toContainText("Setter, then Outside");
 
+  await expectReadyAgain(page, yes);
   await yes.click();
   await expect(page.getByText("Marlowe removed.")).toBeVisible();
   expect(await namesIn(session)).toEqual([]);
@@ -336,12 +353,12 @@ test("PICK-3 a double tap can't remove a player before the host has seen the que
 test("PICK-8 a double tap can't remove a player's own entry", async ({ page }) => {
   const session = await createSession();
   await join(page, session, marlowe);
+  await openWithClock(page, joinPath(session), button(page, "Remove my entry"));
   await button(page, "Remove my entry").click();
   const yes = button(page, "Yes, remove me");
-  await yes.click({ force: true });
-  await expect(yes).toHaveAttribute("aria-disabled", "true");
-  await settle(page);
+  await pressTooSoon(page, () => yes.click({ force: true, timeout: 2000 }));
   expect(await namesIn(session)).toEqual(["Marlowe"]);
+  await expectReadyAgain(page, yes);
   await yes.click();
   await expect(heading(page, "Join this pickup session")).toBeVisible();
 });
@@ -593,24 +610,38 @@ test("PICK-9 a different name needs a new tick when the player just added is alr
 for (const way of ["a tap", "the keyboard"]) {
   test(`PICK-9 the tick can't be set with ${way} just after someone was added`, async ({ page }) => {
     const session = await createSession();
-    await page.goto(hostPath(session));
+    await openWithClock(page, hostPath(session), button(page, "Add a player"));
     await startAdding(page, { name: "Marlowe", first: FILL });
     await button(page, "Add player").click();
     await expect(added(page)).toHaveText("Marlowe added.");
     const tick = field(page, "They're 18 or older");
-    if (way === "a tap") {
-      // Playwright normally waits until something can be used.
-      await page.getByText("They're 18 or older", { exact: true }).click({ force: true });
-    } else {
+    const set = async () => {
+      if (way === "a tap") {
+        // Playwright normally waits until something can be used.
+        return page.getByText("They're 18 or older", { exact: true }).click({ force: true });
+      }
       await tick.focus();
       await page.keyboard.press("Space");
-    }
-    await expect(tick).toHaveAttribute("aria-disabled", "true");
-    await expect(tick).not.toBeChecked();
+    };
+    await pressTooSoon(page, async () => {
+      await set();
+      await expect(tick).not.toBeChecked();
+    });
+    await expectReadyAgain(page, tick);
     // Not later either.
-    await expect(tick).not.toHaveAttribute("aria-disabled", "true");
     await expect(tick).not.toBeChecked();
     if (way === "the keyboard") await expect(tick).toBeFocused();
+    await set();
+    await expect(tick).toBeChecked();
+
+    // Without a press, it can be set again right after half a second.
+    await fillHostForm(hostForm(page, "add"), { name: "Nettle", first: FILL });
+    await button(page, "Add player").click();
+    await expect(added(page)).toHaveText("Nettle added.");
+    await page.clock.runFor(450);
+    await expect(tick).toHaveAttribute("aria-disabled", "true");
+    await page.clock.runFor(100);
+    await expect(tick).not.toHaveAttribute("aria-disabled", "true");
     await tick.focus();
     await page.keyboard.press("Space");
     await expect(tick).toBeChecked();

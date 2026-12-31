@@ -26,6 +26,8 @@ import {
   joinQuestion,
   joinTeam,
   manage,
+  managePath,
+  manageTeam,
   newTeam,
   openAs,
   sendTeam,
@@ -44,7 +46,10 @@ const longTeam = "Wimberlodaquintafrosselmarupindevotalkee";
 const longName = "Quillonamberstavidorwexlimaturnepodrisha";
 
 for (const colorScheme of ["light", "dark"] as const) {
+  // Pages need a clock that can be moved for this.
   const check = async (page: Page, screen: string) => {
+    // Contrast doesn't count for what looks disabled, so this waits until nothing does.
+    await page.clock.runFor(1000);
     await expect(page).toHaveTitle(/\S \| VolleyFlex$/);
     await expect(page.locator("title")).toHaveCount(1);
     await expectScreenPasses(page, colorScheme, screen);
@@ -63,6 +68,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await Promise.all([joinTeam(player, team.code), addTeammates(full, 13)]);
     const path = invitePath(team.code);
 
+    // For every page in the same browser.
+    await first.clock.install();
     await first.goto(path);
     await expect(heading(first, INVITED)).toBeVisible();
     await expect(main(first)).toContainText("open this link in Safari or Chrome");
@@ -111,7 +118,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
-    // Buttons that just appeared wait for a second. This is quicker.
+    // Buttons that just appeared wait for half a second. This is quicker.
     await page.clock.install();
     const skipPause = () => page.clock.runFor(1000);
     const [captain, player, outsider] = await Promise.all(
@@ -124,7 +131,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "The form for a new team with a mistake");
 
     const team = await newTeam(captain, longTeam);
-    await page.goto(teamPath(team.id));
+    await page.goto(managePath(team.id));
     await expect(main(page)).toContainText("You're the only player. To leave, delete the team.");
     await expect(button(page, "Manage")).toHaveCount(0);
     await skipPause();
@@ -144,14 +151,16 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(main(page)).toContainText("and then you can delete your account.");
     await check(page, "The account page of a captain who wants to delete their account");
 
-    await page.goto(teamPath(team.id));
     // One player, not "1 more players".
-    await expect(main(page)).toContainText(/It needs 1 more player\./);
+    for (const path of [teamPath, managePath]) {
+      await page.goto(path(team.id));
+      await expect(main(page)).toContainText(/It needs 1 more player\./);
+    }
     await expect(main(page)).toContainText(
       "Anyone with this link can see your name and join, until the team has 14 players or you reset the link.",
     );
     await askToReset(page);
-    await check(page, "The team's page for the captain, before resetting the link");
+    await check(page, "The page for managing a team, before resetting the link");
     await button(page, "Keep it").click();
     await skipPause();
     await button(page, "Change team").click();
@@ -165,11 +174,15 @@ for (const colorScheme of ["light", "dark"] as const) {
     await addTeammates(team, 9, longName);
     await page.reload();
     await expect(main(page)).toContainText("This team is full.");
+    await check(page, "The page of a full team");
+    await manageTeam(page).click();
+    await expect(heading(page, "Manage team")).toBeVisible();
+    await expect(main(page)).toContainText("This team is full.");
     await skipPause();
     await askToLeave(page, longTeam);
-    await check(page, "The page of a full team for a player, before leaving it");
+    await check(page, "The page for managing a full team for a player, before leaving it");
 
-    await openAs(page, captain, teamPath(team.id));
+    await openAs(page, captain, managePath(team.id));
     const last = `${longName.slice(0, 37)} 9`;
     await expect(button(page, "Manage")).toHaveCount(13);
     // At twice the text size too.
@@ -187,14 +200,17 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect.soft(distances, "how far each Manage is from the right edge").toEqual([[0], [0]]);
     await skipPause();
     await manage(page, last);
-    await check(page, "The page of a full team for the captain, with the choices for a player");
+    await check(page, "The page for managing a full team, with the choices for a player");
     await skipPause();
     await askAbout(page, last, "Remove from team");
-    await check(page, "The page of a full team for the captain, before removing a player");
+    await check(page, "The page for managing a full team, before removing a player");
 
     await openAs(page, outsider, teamPath(team.id));
     await expect(main(page)).toContainText(UNAVAILABLE);
     await check(page, "The page of a team for someone else");
+    await page.goto(managePath(team.id));
+    await expect(main(page)).toContainText(UNAVAILABLE);
+    await check(page, "The page for managing a team for someone else");
 
     await openAs(page, player, "/account");
     const erase = await askToDeleteAccount(page, "remove");

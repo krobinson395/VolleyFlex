@@ -25,8 +25,11 @@ for (const colorScheme of ["light", "dark"] as const) {
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
+    await page.clock.install();
     const [starting, finished] = await Promise.all([newAccount(), newAccount(longName)]);
     const check = async (screen: string) => {
+      // Contrast doesn't count for what looks disabled, so this waits until nothing does.
+      await page.clock.runFor(1000);
       await expect(page).toHaveTitle(/\S \| VolleyFlex$/);
       await expect(page.locator("title")).toHaveCount(1);
       await expectScreenPasses(page, colorScheme, screen);

@@ -5,7 +5,7 @@ import { startTransition, useMemo, useState } from "react";
 import { inputStyle } from "@/pickup/screens/styles";
 import { useBrowserValue } from "@/pickup/screens/use-browser-value";
 import { createTeam, saveTeam } from "../team-actions";
-import { teamPath, type Team } from "../teams";
+import { readTeam, teamContent, teamPath, type Team } from "../teams";
 import { listTimeZones, timeZoneLabel } from "../time-zones";
 import { AccountForm, type About } from "./account-form";
 
@@ -46,15 +46,27 @@ export function CreateTeamForm({ userId }: { userId: string }) {
 interface ChangeProps {
   userId: string;
   team: Team;
+  hasGames: boolean;
   onSaved: () => void;
   onCancel: () => void;
 }
 
 /** Changes the name and time zone of a team. */
-export function ChangeTeamForm({ userId, team, onSaved, onCancel }: ChangeProps) {
+export function ChangeTeamForm({
+  userId,
+  team,
+  hasGames,
+  onSaved,
+  onCancel,
+}: ChangeProps) {
+  // Something else on the page can load a newer one while the form is open.
+  const [start] = useState(team);
   return (
     <AccountForm<Field>
-      send={(data) => saveTeam(userId, team.id, data)}
+      send={(data, lost) => {
+        const known = [teamContent(start), ...lost.map((one) => readTeam(one).content)];
+        return saveTeam(userId, start.id, known, data);
+      }}
       onSaved={onSaved}
       onCancel={onCancel}
       label="Save"
@@ -62,7 +74,7 @@ export function ChangeTeamForm({ userId, team, onSaved, onCancel }: ChangeProps)
       todo="save"
       outcome="nothing was saved"
     >
-      {(about) => <TeamFields about={about} team={team} />}
+      {(about) => <TeamFields about={about} team={start} hasGames={hasGames} />}
     </AccountForm>
   );
 }
@@ -71,9 +83,10 @@ interface FieldsProps {
   about: About<Field>;
   /** The team to change, if it isn't a new one. */
   team?: Team;
+  hasGames?: boolean;
 }
 
-function TeamFields({ about, team }: FieldsProps) {
+function TeamFields({ about, team, hasGames }: FieldsProps) {
   const name = about("name");
   const timeZone = about("timeZone");
   // Browsers don't all know the same zones by the same names, so the list and the first
@@ -116,7 +129,10 @@ function TeamFields({ about, team }: FieldsProps) {
           <TimeZoneOptions label="Main US time zones" zones={main} />
           <TimeZoneOptions label="All others" zones={others} />
         </select>
-        <p className="text-sm text-muted">All game times will use this.</p>
+        <p className="text-sm text-muted">
+          All game times will use this.
+          {hasGames && " Games that haven't started keep their clock time."}
+        </p>
         {timeZone.error}
       </div>
     </>

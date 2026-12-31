@@ -5,7 +5,7 @@ import { MAX_PLAYERS } from "@/matching/rules";
 import { LinkField } from "@/pickup/screens/link-field";
 import { subheadingStyle } from "@/pickup/screens/styles";
 import { resetInvite } from "../team-actions";
-import { invitePath, teamPath } from "../teams";
+import { invitePath, managePath } from "../teams";
 import { Opening } from "./opening";
 import { Question } from "./question";
 
@@ -78,7 +78,7 @@ function MaybeReset({ teamId }: { teamId: string }) {
   return (
     <p className="font-medium text-danger">
       The link may have been reset.{" "}
-      <a ref={link} href={teamPath(teamId)} className="underline">
+      <a ref={link} href={managePath(teamId)} className="underline">
         Reload this page
       </a>{" "}
       to see the one that works.

@@ -22,7 +22,7 @@ import {
 import { withBreakableDatabase } from "./breaking";
 import { pageSource, test } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
-import { invitePath, newTeam, teamPath } from "./teams";
+import { invitePath, managePath, newTeam, teamPath } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -113,8 +113,8 @@ test("ACC-1 TEAM-4 QUAL-3 account pages are never cached or shown inside other s
     await check("/account", 2);
   }
   const { id, code } = await newTeam(finished);
-  for (const path of ["/account/teams/new", teamPath(id), invitePath(code)]) await check(path, 2);
-  for (const path of [teamPath("%E0%A4%A"), invitePath("%E0%A4%A")]) {
+  for (const path of ["/account/teams/new", teamPath(id), managePath(id), invitePath(code)]) await check(path, 2);
+  for (const path of [teamPath("%E0%A4%A"), managePath("%E0%A4%A"), invitePath("%E0%A4%A")]) {
     expect.soft((await context.request.get(path)).status(), path).toBe(404);
   }
   await openAccount(page);

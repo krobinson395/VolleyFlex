@@ -1,6 +1,6 @@
 # Accounts
 
-How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page covers signing in and what every account page shares. Teams are in [teams.md](teams.md), and deleting an account is in [deleting-an-account.md](deleting-an-account.md).
+How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page covers signing in and what every account page shares. Teams are in [teams.md](teams.md), their games are in [schedule.md](schedule.md), and deleting an account is in [deleting-an-account.md](deleting-an-account.md).
 
 | Step | Requirements |
 |---|---|
@@ -47,7 +47,7 @@ Google sign-in uses Supabase's standard way, with `@supabase/ssr` and `@supabase
 - It lasts until the person signs out, which is Supabase's rule on the free plan. "Sign out" ends it on this device only.
 
 - The page and the callback also check for themselves that accounts are on, in case `src/proxy.ts` ever misses them.
-- For a second after the name form closes, "Sign out" doesn't react, because it moves to where "Save" was and a double tap would hit it.
+- For half a second after the name form closes, "Sign out" doesn't react, because it moves to where "Save" was and a double tap would hit it.
 - Without scripts, the page says "Turn on JavaScript to use this page."
 - "Your account" on the home page opens like a normal link, so that the browser shows that it's loading.
 

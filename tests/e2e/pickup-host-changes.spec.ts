@@ -369,7 +369,7 @@ const SENDING: {
     open: async (page) => {
       await startChanging(page, 1);
       await button(page, "Remove player").click();
-      // It does nothing for the first second.
+      // It does nothing for the first half second.
       await expect(button(page, "Yes, remove")).toBeEnabled();
     },
     done: (page) => expect(heading(page, "Players (1)")).toBeVisible(),
@@ -405,7 +405,7 @@ for (const { send, waiting, open, done } of SENDING) {
     const nextReply = await holdReplies(page, hostPath(session));
     const sent = countSent(page);
 
-    // Closing just before pauses the button for a second.
+    // Closing just before pauses the button for half a second.
     await expect(button(page, send)).toBeEnabled();
     await press(page, send);
     await expect(button(page, waiting)).toBeFocused();

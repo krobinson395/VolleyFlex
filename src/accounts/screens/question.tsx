@@ -3,7 +3,6 @@
 import {
   startTransition,
   useActionState,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
@@ -11,7 +10,7 @@ import {
 import { CONNECTION_PROBLEM, Problem as ProblemText } from "@/pickup/screens/problem";
 import { mainButtonStyle, otherButtonStyle } from "@/pickup/screens/styles";
 import type { Problem } from "../change";
-import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
+import { isTooSoon, useIsPaused, useMovesPage, useOpened } from "./moves";
 import { SessionProblem } from "./session-problem";
 
 interface Answer extends Problem {
@@ -64,7 +63,7 @@ export function Question(props: Props) {
   useMovesPage();
   const isPaused = useIsPaused();
   const question = useRef<HTMLFormElement>(null);
-  useEffect(() => question.current?.focus(), []);
+  useOpened(question);
   return (
     <form
       ref={question}

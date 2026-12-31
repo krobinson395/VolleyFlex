@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { PlayerName } from "@/pickup/screens/player-name";
 import { otherButtonStyle } from "@/pickup/screens/styles";
 import { handOverTeam, removePlayer } from "../team-actions";
-import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
+import { isTooSoon, useIsPaused, useMovesPage, useOpened } from "./moves";
 import { Question } from "./question";
 
 type Choice = "hand over" | "remove";
@@ -24,7 +24,7 @@ export function ManagePlayer({ userId, teamId, player, onClose, onLinkLost }: Pr
   const isPaused = useIsPaused();
   const [choice, setChoice] = useState<Choice>();
   const choices = useRef<HTMLDivElement>(null);
-  useEffect(() => choices.current?.focus(), []);
+  useOpened(choices);
 
   if (choice === "hand over") {
     return (

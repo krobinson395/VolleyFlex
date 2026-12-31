@@ -13,6 +13,8 @@ export const FULL = "This team is full. It already has 14 players.";
 export type Team = { id: string; name: string; code: string };
 
 export const teamPath = (id: string) => `/account/teams/${id}`;
+/** The page behind "Manage team", for the captain and for players. */
+export const managePath = (id: string) => `${teamPath(id)}/manage`;
 export const invitePath = (code: string) => `/account/join/${code}`;
 
 /** Runs one of the database's functions as someone who is signed in. */
@@ -140,6 +142,41 @@ export async function expectPlayers(page: Page, players: [name: string, ...marks
       await expect(list.nth(index).getByText(mark, { exact: true })).toHaveCount(marks.includes(mark) ? 1 : 0);
     }
   }
+}
+
+/** Leads from the team's page to the one for managing it. */
+export const manageTeam = (page: Page) =>
+  main(page).getByRole("link", { name: "Manage team", exact: true });
+
+/** The way back to the players. It has the name of the team, as it is now. */
+export const linkToTeam = (page: Page, name: string) =>
+  main(page).getByRole("link", { name, exact: true });
+
+/** Follows the link back, and checks the players there. */
+export async function expectRoster(page: Page, team: string, players: Parameters<typeof expectPlayers>[1]) {
+  await linkToTeam(page, team).click();
+  await expect(heading(page, team)).toBeVisible();
+  await expectPlayers(page, players);
+}
+
+/** Checks the players on the captain's page for managing the team, where the captain isn't one of them. */
+export async function expectOthers(page: Page, names: string[]) {
+  await expect(main(page).getByRole("listitem")).toHaveCount(names.length);
+  for (const [index, name] of names.entries()) {
+    const player = main(page).getByRole("listitem").nth(index);
+    await expect(player).toContainText(name);
+    await expect(player.getByRole("button", { name: "Manage", exact: true })).toBeVisible();
+  }
+}
+
+const CAPTAINS = ["Manage", "Copy invite link", "Reset invite link", "Change team", "Delete team"];
+/** Checks that the page for managing the team has what a player gets there, and nothing else. */
+export async function expectManagesAsPlayer(page: Page) {
+  await expect(heading(page, "Manage team")).toBeVisible();
+  await expect(button(page, "Leave team")).toBeVisible();
+  for (const name of CAPTAINS) await expect(button(page, name), name).toHaveCount(0);
+  await expect(field(page, "Invite link")).toHaveCount(0);
+  await expect(main(page).getByRole("listitem")).toHaveCount(0);
 }
 
 /** The cookies that keep an invite while someone signs in, whatever they are called. */

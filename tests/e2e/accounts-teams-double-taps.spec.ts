@@ -9,7 +9,7 @@ import {
   addTeammates,
   askToReset,
   expectAsked,
-  expectPlayers,
+  expectOthers,
   FULL,
   inviteCookies,
   joinQuestion,
@@ -17,6 +17,7 @@ import {
   keepInvite,
   manage,
   manageButton,
+  managePath,
   newTeam,
   sendDeletion,
   storedTeams,
@@ -40,7 +41,7 @@ test("TEAM-4 a double tap doesn't reset the invite link", async ({ page, context
   const juniper = await newAccount("Juniper");
   const team = await newTeam(juniper);
   await putSession(context, juniper.session);
-  await openWithClock(page, teamPath(team.id), button(page, "Copy invite link"));
+  await openWithClock(page, managePath(team.id), button(page, "Copy invite link"));
   const before = await storedTeams(juniper);
 
   await askToReset(page);
@@ -116,7 +117,7 @@ test("ACC-2 TEAM-6 closing a form with a double tap or Enter twice doesn't open 
     ] as const).map(async ([opener, way]) => {
       const page = await newPerson({ hasTouch: true, isMobile: true });
       await putSession(page.context(), juniper.session);
-      const path = opener === "Change team" ? teamPath(team.id) : "/account";
+      const path = opener === "Change team" ? managePath(team.id) : "/account";
       await openWithClock(page, path, button(page, opener));
       const input = opener === "Change team" ? field(page, "Team name") : nameField(page);
       await button(page, opener).tap();
@@ -162,7 +163,7 @@ test("TEAM-2 TEAM-5 QUAL-1 a double tap doesn't remove anyone, hand over the tea
   await joinTeam(marlowe, team.code);
   await joinTeam(aster, team.code);
   await putSession(page.context(), juniper.session);
-  await openWithClock(page, teamPath(team.id), button(page, "Copy invite link"));
+  await openWithClock(page, managePath(team.id), button(page, "Copy invite link"));
   const before = await storedTeams(...people);
   const isAsked = page.getByRole("button", { name: /^Yes, / });
 
@@ -197,7 +198,7 @@ test("TEAM-2 TEAM-5 QUAL-1 a double tap doesn't remove anyone, hand over the tea
   await button(page, "Remove from team").tap();
   await page.clock.runFor(1000);
   await doubleTap(page, button(page, "Yes, remove"), () =>
-    expectPlayers(page, [["Juniper", "Captain", "You"], ["Aster"]]),
+    expectOthers(page, ["Aster"]),
   );
   // This one moved up.
   await manageButton(page, "Aster").click({ force: true });
@@ -238,7 +239,7 @@ test("TEAM-9 QUAL-1 a double tap doesn't press anything in the form for deleting
   const juniper = await newAccount("Juniper");
   const [team, other] = await Promise.all([newTeam(juniper), newTeam(juniper, "Night Owls")]);
   await putSession(page.context(), juniper.session);
-  await openWithClock(page, teamPath(team.id), button(page, "Copy invite link"));
+  await openWithClock(page, managePath(team.id), button(page, "Copy invite link"));
 
   await doubleTap(page, button(page, "Delete team"), isThere(wordField(page)));
   // Pressing it without the word would show a mistake.

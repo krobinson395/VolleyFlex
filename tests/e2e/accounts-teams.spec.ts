@@ -1,6 +1,6 @@
 // Creating a team, its page, and who can see and change it. What the database refuses
 // is in supabase/tests/accounts_teams.test.sql.
-import { expect } from "@playwright/test";
+import { expect, type BrowserContext } from "@playwright/test";
 import {
   expectSignedIn,
   newAccount,
@@ -34,13 +34,19 @@ import {
   askToReset,
   createTeamButton,
   expectMaybeCreated,
+  expectManagesAsPlayer,
   expectMaybeReset,
+  expectOthers,
   expectPlayers,
+  expectRoster,
   INVITED,
   inviteCookies,
   invitePath,
   joinQuestion,
   joinTeam,
+  linkToTeam,
+  managePath,
+  manageTeam,
   newTeam,
   openAs,
   runAs,
@@ -79,6 +85,13 @@ test("ACC-3 TEAM-1 TEAM-3 TEAM-4 TEAM-7 a captain creates a team, and a friend s
   await expect(heading(captain, "Falcons")).toBeVisible();
   await expect(main(captain)).toContainText("This team is incomplete. It needs 4 more players.");
   await expectPlayers(captain, [["Juniper", "Captain", "You"]]);
+  await expect(captain).toHaveURL(/\/account\/teams\/[\da-f-]{36}$/);
+  const address = captain.url();
+  // It just appeared, so it doesn't work right away.
+  await expect(async () => {
+    if (captain.url() === address) await manageTeam(captain).click({ timeout: 1000 });
+    await expect(captain).toHaveURL(`${address}/manage`, { timeout: 1000 });
+  }).toPass();
   await button(captain, "Copy invite link").click();
   await expect.poll(copied).toMatch(/^http:\/\/localhost:\d+\/account\/join\/[\w-]{20,}$/);
   const link = (await copied())!;
@@ -102,10 +115,11 @@ test("ACC-3 TEAM-1 TEAM-3 TEAM-4 TEAM-7 a captain creates a team, and a friend s
   await expect(main(back)).toContainText("Your teammates will see your name, Marlowe.");
   await button(back, "Join team").click();
   await expect(heading(back, "Falcons")).toBeVisible();
-  await expect(back).toHaveURL(captain.url());
+  await expect(back).toHaveURL(address);
   await expectPlayers(back, [["Juniper", "Captain"], ["Marlowe", "You"]]);
   expect(await inviteCookies(back.context())).toEqual([]);
 
+  await expectRoster(captain, "Falcons", [["Juniper", "Captain", "You"], ["Marlowe"]]);
   await captain.getByRole("link", { name: "Refresh", exact: true }).click();
   await expect(main(captain)).toContainText("It needs 3 more players.");
   await expectPlayers(captain, [["Juniper", "Captain", "You"], ["Marlowe"]]);
@@ -133,17 +147,19 @@ test("ACC-5 TEAM-4 TEAM-5 TEAM-7 QUAL-3 only the team sees it, and only the capt
     await test.step(account ? "someone else" : "someone who isn't signed in", async () => {
       await context.clearCookies();
       if (account) await putSession(context, account.session);
-      const seen = [];
-      for (const id of [team.id, crypto.randomUUID(), "not-an-id"]) {
-        const response = await page.goto(teamPath(id));
-        await expect(main(page)).toContainText(UNAVAILABLE);
-        seen.push([response!.status(), await page.title(), await main(page).innerText()]);
-        const source = await pageSource(context, teamPath(id));
-        expect(source.includes(team.code), "the invite code").toBe(false);
-        expect(source).not.toMatch(/Falcons|Juniper|Marlowe|America\/Denver/);
+      for (const pathTo of [teamPath, managePath]) {
+        const seen = [];
+        for (const id of [team.id, crypto.randomUUID(), "not-an-id"]) {
+          const response = await page.goto(pathTo(id));
+          await expect(main(page)).toContainText(UNAVAILABLE);
+          seen.push([response!.status(), await page.title(), await main(page).innerText()]);
+          const source = await pageSource(context, pathTo(id));
+          expect(source.includes(team.code), "the invite code").toBe(false);
+          expect(source).not.toMatch(/Falcons|Juniper|Marlowe|America\/Denver/);
+        }
+        expect(seen[0], "a real team and a made-up ID look the same").toEqual(seen[1]);
+        expect(seen[2]).toEqual(seen[1]);
       }
-      expect(seen[0], "a real team and a made-up ID look the same").toEqual(seen[1]);
-      expect(seen[2]).toEqual(seen[1]);
       await page.goto("/account/teams/new");
       if (!account) await expect(button(page, "Create team")).toHaveCount(0);
     });
@@ -159,14 +175,15 @@ test("ACC-5 TEAM-4 TEAM-5 TEAM-7 QUAL-3 only the team sees it, and only the capt
   const player = await newPerson();
   await openAs(player, marlowe, teamPath(team.id));
   await expectPlayers(player, [["Juniper", "Captain"], ["Marlowe", "You"]]);
-  await expect(button(player, "Leave team")).toBeVisible();
-  for (const name of ["Copy invite link", "Reset invite link", "Change team", "Manage", "Delete team"]) {
-    await expect(button(player, name)).toHaveCount(0);
-  }
-  const asPlayer = await pageSource(player.context(), teamPath(team.id));
+  await player.goto(managePath(team.id));
+  await expectManagesAsPlayer(player);
+  /** Both of the team's pages. */
+  const sources = async (one: BrowserContext) =>
+    (await pageSource(one, teamPath(team.id))) + (await pageSource(one, managePath(team.id)));
+  const asPlayer = await sources(player.context());
   expect(asPlayer).toContain("Falcons");
   await putSession(context, juniper.session);
-  const asCaptain = await pageSource(context, teamPath(team.id));
+  const asCaptain = await sources(context);
   expect(asCaptain).toContain(team.code);
   expect(asCaptain, "what the captain's buttons send").toContain(playersPlace);
   await putSession(context, aster.session);
@@ -257,6 +274,9 @@ test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, wit
   await joinTeam(marlowe, team.code);
   await openAs(page, juniper, teamPath(team.id));
   await expect(main(page)).toContainText(/Denver/);
+  await manageTeam(page).press("Enter");
+  await expect(page).toHaveURL(managePath(team.id));
+  await expect(button(page, "Copy invite link")).toBeEnabled();
 
   await press(page, "Change team");
   await expect(field(page, "Team name")).toHaveValue("Falcons");
@@ -268,9 +288,8 @@ test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, wit
   await field(page, "Team name").fill("<i>Night Owls</i>");
   await field(page, "Time zone").selectOption("America/New_York");
   await sendTeam(page).press("Enter");
-  await expect(heading(page, "<i>Night Owls</i>")).toBeVisible();
+  await expect(linkToTeam(page, "<i>Night Owls</i>")).toBeVisible();
   await expect(teamForm(page)).toHaveCount(0);
-  await expect(main(page)).toContainText(/New.York/);
   await expectFocusKept(page);
 
   const link = field(page, "Invite link");
@@ -287,7 +306,7 @@ test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, wit
   await expect(link).not.toHaveValue(oldLink);
   await expect(button(page, "Yes, reset it")).toHaveCount(0);
   await expectFocusKept(page);
-  await expectPlayers(page, [["Juniper", "Captain", "You"], ["Marlowe"]]);
+  await expectOthers(page, ["Marlowe"]);
 
   const other = await newPerson();
   await openAs(other, aster, oldLink);
@@ -302,6 +321,8 @@ test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, wit
   await button(page, "Yes, reset it").click();
   const reload = await expectMaybeReset(page, juniper);
   expect(await reload()).not.toBe(newLink);
+  await expectRoster(page, "<i>Night Owls</i>", [["Juniper", "Captain", "You"], ["Marlowe"]]);
+  await expect(main(page)).toContainText(/New.York/);
 });
 
 test("TEAM-1 TEAM-2 TEAM-4 TEAM-5 TEAM-6 TEAM-9 QUAL-3 a form or button does nothing for someone who signed in after it was opened", async ({
@@ -319,14 +340,14 @@ test("TEAM-1 TEAM-2 TEAM-4 TEAM-5 TEAM-6 TEAM-9 QUAL-3 a form or button does not
     ...[juniper, bramble].map((one) => joinTeam(one, shared.code)),
   ]);
   await putSession(context, juniper.session);
-  const ofTeam = teamPath(team.id);
+  const ofTeam = managePath(team.id);
   const [creating, joining, changing, resetting, handingOver, removing, deleting, leaving] =
     await Promise.all(
       [
         "/account/teams/new",
         invitePath(others.code),
         ...Array.from({ length: 5 }, () => ofTeam),
-        teamPath(shared.id),
+        managePath(shared.id),
       ].map(async (path) => {
         const page = await context.newPage();
         await page.goto(path);
@@ -390,12 +411,13 @@ test("TEAM-4 TEAM-5 TEAM-7 when Supabase doesn't answer, a team's page and its b
       await expect(joinQuestion(joining, "Falcons")).toBeVisible();
       await putSession(page.context(), juniper.session);
       const [creating, resetting, removing] = await Promise.all(
-        ["/account/teams/new", teamPath(team.id), teamPath(team.id)].map(async (path) => {
+        ["/account/teams/new", managePath(team.id), managePath(team.id)].map(async (path) => {
           const one = await page.context().newPage();
           await one.goto(site + path);
           return one;
         }),
       );
+      const managing = await page.context().newPage();
       await field(creating, "Team name").fill("Herons");
       await askToReset(resetting);
       await expect(button(resetting, "Yes, reset it")).toBeEnabled();
@@ -413,9 +435,10 @@ test("TEAM-4 TEAM-5 TEAM-7 when Supabase doesn't answer, a team's page and its b
         sendTeam(creating)
           .click()
           .then(() => expectMaybeCreated(creating, "Herons", SOON)),
-        page.goto(site + teamPath(team.id), SOON).then(async () => {
-          await expect(main(page)).toContainText("We can't reach our database");
-          await expect(main(page)).not.toContainText(UNAVAILABLE);
+        ...[page, managing].map(async (one) => {
+          await one.goto(site + (one === page ? teamPath : managePath)(team.id), SOON);
+          await expect(main(one)).toContainText("We can't reach our database");
+          await expect(main(one)).not.toContainText(UNAVAILABLE);
         }),
         button(joining, "Join team")
           .click()

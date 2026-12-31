@@ -1,16 +1,18 @@
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import type { GameSummary } from "@/accounts/games";
 import { TEAM_UNAVAILABLE, UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
-import { TeamParts } from "@/accounts/screens/team-parts";
-import { getAccount, siteOf } from "@/accounts/session";
+import { GameList } from "@/accounts/screens/game-list";
+import { Roster } from "@/accounts/screens/roster";
+import { SignInHint } from "@/accounts/screens/sign-in-hint";
+import { TeamSize } from "@/accounts/screens/team-size";
+import { TeamTabs } from "@/accounts/screens/team-tabs";
+import { getAccount } from "@/accounts/session";
 import { isAccountsOn } from "@/accounts/supabase";
 import { isId, type Team } from "@/accounts/teams";
 import { timeZoneLabel } from "@/accounts/time-zones";
-import { MAX_PLAYERS, MIN_PLAYERS } from "@/matching/rules";
-import { warningStyle } from "@/pickup/screens/styles";
 
 // Every part of this page depends on who is signed in.
 export const instant = false;
@@ -21,7 +23,12 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
   if (!isAccountsOn()) notFound();
   const { teamId } = await params;
   const account = await getAccount(async (read) =>
-    isId(teamId) ? read<Team>("get_team", { p_team_id: teamId }) : null,
+    isId(teamId)
+      ? Promise.all([
+          read<Team>("get_team", { p_team_id: teamId }),
+          read<GameSummary[]>("get_games", { p_team_id: teamId }),
+        ])
+      : null,
   );
 
   if (account === "unreachable") {
@@ -32,46 +39,30 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
       </AccountFrame>
     );
   }
-  const team = account?.more;
+  const [team, games] = account?.more ?? [];
   // The same whether the team exists or not, so that nobody can find out.
-  if (!team) {
+  if (!account || !team) {
     return (
       <AccountFrame title={TEAM_UNAVAILABLE}>
         <AccountHeading state="unavailable">{TEAM_UNAVAILABLE}</AccountHeading>
-        {!account && (
-          <p>
-            If you&apos;re on this team,{" "}
-            <a href="/account" className="underline">
-              sign in
-            </a>
-            .
-          </p>
-        )}
+        {!account && <SignInHint />}
       </AccountFrame>
     );
   }
 
-  const { name, timeZone, players } = team;
-  const missing = MIN_PLAYERS - players.length;
   return (
-    <AccountFrame title={name}>
+    <AccountFrame title={team.name}>
       <AccountHeading state="team">
-        <bdi>{name}</bdi>
+        <bdi>{team.name}</bdi>
       </AccountHeading>
-      {missing > 0 && (
-        <p className={warningStyle}>
-          This team is incomplete. It needs {missing} more{" "}
-          {missing === 1 ? "player" : "players"}.
-        </p>
-      )}
-      {players.length >= MAX_PLAYERS && <p className="font-medium">This team is full.</p>}
-      <p>Time zone: {timeZoneLabel(timeZone)}</p>
-      <TeamParts
-        // Gives another account a page of its own, instead of this one's open form.
-        key={account.userId}
-        userId={account.userId}
-        team={team}
-        site={siteOf(await headers())}
+      <TeamSize playerCount={team.players.length} />
+      <p>Time zone: {timeZoneLabel(team.timeZone)}</p>
+      <TeamTabs
+        teamId={team.id}
+        // A new team first needs its players.
+        firstTab={games?.length ? "schedule" : "roster"}
+        schedule={<GameList team={team} games={games ?? []} />}
+        roster={<Roster team={team} />}
       />
     </AccountFrame>
   );

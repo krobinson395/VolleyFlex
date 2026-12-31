@@ -163,7 +163,7 @@ test("QUAL-2 the host can add players and close to new ones using only the keybo
     await tabTo(page, field(page, "Willing to be a sub"));
     await page.keyboard.press("Space");
     await tabTo(page, field(page, "They're 18 or older"));
-    // It can't be set for the first second after someone has been added.
+    // It can't be set for the first half second after someone has been added.
     await expect(field(page, "They're 18 or older")).toBeEnabled();
     await page.keyboard.press("Space");
     await tabTo(page, button(page, "Add player"));
@@ -227,7 +227,7 @@ test("QUAL-2 the host can change and remove players using only the keyboard", as
   await tabTo(page, button(page, "Remove player"));
   await page.keyboard.press("Enter");
   await tabTo(page, button(page, "Yes, remove"));
-  // It does nothing for the first second.
+  // It does nothing for the first half second.
   await expect(button(page, "Yes, remove")).toBeEnabled();
   await page.keyboard.press("Enter");
   await expect(heading(page, "Players (1)")).toBeVisible();

@@ -18,6 +18,7 @@ import {
   startChangingName,
   storedName,
 } from "./accounts";
+import { openWithClock } from "./breaking";
 import {
   button,
   expectFieldError,
@@ -176,7 +177,7 @@ test("ACC-2 a double tap on Save or Cancel does only that, and doesn't sign out"
       const page = await newPerson({ hasTouch: true, isMobile: true });
       const account = await newAccount("Marlowe");
       await putSession(page.context(), account.session);
-      await openAccount(page);
+      await openWithClock(page, "/account", signOutButton(page));
       const signOutBox = (await signOutButton(page).boundingBox())!;
       await startChangingName(page);
       await nameField(page).fill("Juniper");
@@ -191,8 +192,10 @@ test("ACC-2 a double tap on Save or Cancel does only that, and doesn't sign out"
       let sent = 0;
       page.on("request", (request) => (sent += Number(request.method() === "POST")));
       await page.touchscreen.tap(x, y);
-      // How fast someone taps, and not a wait for the page.
+      // How fast someone taps, and not a wait for the page. The page's clock moves just as
+      // far, so that a slow computer can't make the second tap late.
       await page.waitForTimeout(gap);
+      await page.clock.runFor(gap);
       await page.touchscreen.tap(x, y);
 
       await expect(nameField(page)).toHaveCount(0);
@@ -201,6 +204,7 @@ test("ACC-2 a double tap on Save or Cancel does only that, and doesn't sign out"
       const displayName = name === "Save" ? "Juniper" : "Marlowe";
       await expectSignedIn(page, displayName);
       expect(await storedName(account)).toBe(displayName);
+      await page.clock.runFor(1000);
       await signOut(page, "tap");
     }),
   );

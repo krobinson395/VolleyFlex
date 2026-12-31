@@ -334,7 +334,7 @@ for (const [send, next, waiting] of [
     await expect(button(page, next)).toHaveAttribute("aria-disabled", "true");
     const before = await getAsHost(session);
     for (let taps = 0; taps < 4; taps += 1) {
-      await page.clock.runFor(900);
+      await page.clock.runFor(450);
       await page.keyboard.press("Enter");
     }
     await expect(button(page, next)).toBeFocused();
@@ -342,9 +342,10 @@ for (const [send, next, waiting] of [
     expect(sent.count).toBe(1);
     expect(await getAsHost(session)).toEqual(before);
 
-    await page.clock.runFor(900);
+    // Half a second after the last tap, and not later.
+    await page.clock.runFor(450);
     await expect(button(page, next)).toHaveAttribute("aria-disabled", "true");
-    await page.clock.runFor(200);
+    await page.clock.runFor(100);
     await expect(button(page, next)).toHaveAttribute("aria-disabled", "false");
     await expect(button(page, next)).toBeFocused();
     await page.keyboard.press("Enter");
@@ -365,11 +366,11 @@ test("PICK-4 tapping on after the site gave up on assigning doesn't send it agai
   for (let taps = 0; taps < 3; taps += 1) {
     await expect(button(page, "Assign positions")).toHaveAttribute("aria-disabled", "true");
     await page.keyboard.press("Enter");
-    await page.clock.runFor(900);
+    await page.clock.runFor(450);
   }
   await settle(page);
   expect(sent.count).toBe(1);
-  await page.clock.runFor(200);
+  await page.clock.runFor(100);
   await expect(button(page, "Assign positions")).toHaveAttribute("aria-disabled", "false");
   await expect(button(page, "Assign positions")).toBeFocused();
 });

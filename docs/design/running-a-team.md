@@ -13,7 +13,7 @@ On 2026-12-30:
 
 ## What people see
 
-Everything is on the team's page, `/account/teams/[teamId]`.
+Everything is on the page behind "Manage team", `/account/teams/[teamId]/manage` (see [schedule.md](schedule.md)). It was on the team's page until there were games.
 
 ### Every player except the captain
 
@@ -44,7 +44,7 @@ At the bottom is "Delete team", under a line about leaving:
 - **Deleting** removes the team and who was on it for good. Accounts and names stay. The invite link stops working.
 - **If things have changed** since the page was opened, for example because the player has left or someone else is the captain now, nothing happens except that the page shows how things are now.
 - **If the answer gets lost,** trying again is always safe. If leaving or deleting had worked the first time, trying again opens `/account` as well. After a lost answer to "Yes, remove", the page hides the invite link, as after a reset, because it may have changed. "Cancel", "Stay", "Keep it" and "Keep the team" then load the page again, because it may be out of date.
-- Questions, forms and buttons follow the rules in teams.md: they only act for the account they were opened for, and tapping the same spot again and again never answers a question or presses the next button. A press that comes too soon starts the second of waiting again, as in pickup. On `/account`, that goes for "Create a team" and the links to teams too.
+- Questions, forms and buttons follow the rules in teams.md: they only act for the account they were opened for, and tapping the same spot again and again never answers a question or presses the next button. A press that comes too soon starts the half second of waiting again, as in pickup. What opens never scrolls the page at once, because that could put "Yes" where someone just tapped. If a part of it is off the screen, the page scrolls to it when the half second is over, and the buttons then wait for another half second. On `/account`, that goes for "Create a team" and the links to teams too.
 - **Nobody is told.** The spec has no email for any of this. A player who was removed no longer sees the team, and the captain is marked in the list of players.
 - Lineups with an open place (LOCK-11) come in milestone 6.
 

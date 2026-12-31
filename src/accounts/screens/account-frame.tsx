@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageTitle } from "@/app/page-title";
 import { pageStyle } from "@/pickup/screens/styles";
+import { UpdateOnReturn } from "./update-on-return";
 
 interface Props {
   title: string;
@@ -15,6 +16,7 @@ export function AccountFrame({ title, isAccountPage, children }: Props) {
   return (
     <main className={`${pageStyle} gap-8 py-12`}>
       <PageTitle title={title} />
+      <UpdateOnReturn />
       <p className="flex flex-wrap gap-x-6 gap-y-2">
         <Link href="/" className="underline">
           VolleyFlex

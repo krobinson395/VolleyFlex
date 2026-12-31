@@ -31,6 +31,8 @@ If the answer gets lost, the team may have been created. So the message is then:
 
 ### The team: `/account/teams/[teamId]`
 
+Since there are games, this page has the tabs "Schedule" and "Roster", and the invite link and "Change team" are on a page of their own, behind "Manage team". See [schedule.md](schedule.md).
+
 - **Everyone on the team sees** the name, the time zone, and the players in the order they joined, with "Captain" beside the captain and "You" beside the reader's own name. Below 5 players it says "This team is incomplete. It needs 2 more players." (or "1 more player") At 14 it says "This team is full." Beside the number of players is the link "Refresh", which loads the page again, because the page doesn't update by itself.
 - **The captain also sees** the invite link with "Copy invite link", and the note "Anyone with this link can see your name and join, until the team has 14 players or you reset the link."
 - **"Reset invite link"** asks first: "The old link will stop working. Everyone who has joined stays on the team." Then "Yes, reset it" or "Keep it". If the answer gets lost, the page can't know which link works. It then hides the link and says "The link may have been reset. Reload this page to see the one that works.", where "Reload this page" is a link.
@@ -59,7 +61,7 @@ If the answer gets lost, the team may have been created. So the message is then:
 - **Invite link:** it can't be guessed, and works until it is reset. Only the captain can see it. It is stored readable, so that the captain can copy it again. All it allows is joining.
 - **Time zone:** only real place names such as `America/Denver`, never a fixed offset, so that daylight saving is right.
 - **Forms:** as with the name, they only save for the account they were opened for, say so if the session has ended, and keep what was typed. Buttons such as "Join team" follow the same rule, in words that fit them.
-- **Double taps:** a button that appears where another was just pressed ignores presses for a second. That goes for "Change team" and "Change name" after their form closes, by tap or with Enter, and for "Not now" when "Join team" goes away.
+- **Double taps:** a button that appears where another was just pressed ignores presses for half a second, and looks disabled for that time. So do links that look like buttons, such as "Create a team" and "Add another game". That goes for "Change team" and "Change name" after their form closes, by tap or with Enter, and for "Not now" when "Join team" goes away.
 - **Pickup** doesn't change, and has no link to teams.
 
 ## Storage

@@ -4,16 +4,15 @@ import {
   createContext,
   startTransition,
   useContext,
-  useEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
 import { otherButtonStyle } from "@/pickup/screens/styles";
 import { deleteAccount } from "../actions";
-import type { TeamSummary } from "../teams";
+import { managePath, type TeamSummary } from "../teams";
 import { DeleteForm } from "./delete-form";
-import { isTooSoon, useIsPaused, useMovesPage } from "./moves";
+import { isTooSoon, useIsPaused, useMovesPage, useOpened } from "./moves";
 import { Opening } from "./opening";
 import { TeamLink } from "./team-link";
 
@@ -72,7 +71,7 @@ function StillCaptain({ teams, onClose }: StillCaptainProps) {
   useMovesPage();
   const isPaused = useIsPaused();
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.focus(), []);
+  useOpened(box);
   return (
     <div ref={box} tabIndex={-1} className="flex flex-col items-start gap-3">
       <p>
@@ -82,7 +81,7 @@ function StillCaptain({ teams, onClose }: StillCaptainProps) {
       <ul className="flex w-full flex-col gap-3">
         {teams.map((team) => (
           <li key={team.id}>
-            <TeamLink team={team} />
+            <TeamLink team={team} href={managePath(team.id)} />
           </li>
         ))}
       </ul>
