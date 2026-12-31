@@ -20,7 +20,7 @@ import {
   SOON,
 } from "./accounts";
 import { withBreakableDatabase } from "./breaking";
-import { pageSource, test } from "./pickup";
+import { heading, pageSource, test } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
 import { invitePath, managePath, newTeam, teamPath } from "./teams";
 
@@ -171,6 +171,8 @@ test("ACC-1 when Supabase is down, the page soon says so and the person stays si
     const cookies = await sessionCookies(one.context());
     await one.goto(`${site}/account`, SOON);
     await expect(one.getByText("We can't reach our database")).toBeVisible();
+    await expect(heading(one, "Dashboard")).toBeVisible();
+    await expect(one).toHaveTitle("Dashboard | VolleyFlex");
     await expect(googleButton(one)).toHaveCount(0);
     expect(await sessionCookies(one.context())).toEqual(cookies);
   };

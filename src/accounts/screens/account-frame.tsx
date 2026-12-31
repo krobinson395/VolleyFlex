@@ -6,13 +6,13 @@ import { UpdateOnReturn } from "./update-on-return";
 
 interface Props {
   title: string;
-  /** Whether this is the account page itself, which the others link to. */
-  isAccountPage?: boolean;
+  /** Whether this is the dashboard itself, which the others link to. */
+  isDashboard?: boolean;
   children: ReactNode;
 }
 
 /** What every account page has around it. */
-export function AccountFrame({ title, isAccountPage, children }: Props) {
+export function AccountFrame({ title, isDashboard, children }: Props) {
   return (
     <main className={`${pageStyle} gap-8 py-12`}>
       <PageTitle title={title} />
@@ -21,11 +21,11 @@ export function AccountFrame({ title, isAccountPage, children }: Props) {
         <Link href="/" className="underline">
           VolleyFlex
         </Link>
-        {!isAccountPage && (
+        {!isDashboard && (
           // Not `Link`, here and in other links between account pages, so that the page
           // is never an old copy that Next.js kept.
           <a href="/account" className="underline">
-            Your account
+            Dashboard
           </a>
         )}
       </p>

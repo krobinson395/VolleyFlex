@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { weekAfter, type Game } from "@/accounts/games";
+import { placesOf, weekAfter, type Game, type ListedGame } from "@/accounts/games";
 import { TEAM_UNAVAILABLE, UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
@@ -31,6 +31,7 @@ export default async function NewGamePage({
       ? Promise.all([
           read<Team>("get_team", { p_team_id: teamId }),
           isId(after) ? read<Game>("get_game", { p_game_id: after }) : null,
+          read<ListedGame[]>("get_games", { p_team_id: teamId }),
         ])
       : null,
   );
@@ -43,7 +44,7 @@ export default async function NewGamePage({
       </AccountFrame>
     );
   }
-  const [team, lastGame] = account?.more ?? [];
+  const [team, lastGame, games] = account?.more ?? [];
   // The same as on the team's page.
   if (!account || !team) {
     return (
@@ -85,6 +86,7 @@ export default async function NewGamePage({
         userId={account.userId}
         teamId={team.id}
         start={start}
+        places={placesOf(games ?? [])}
       />
     </AccountFrame>
   );

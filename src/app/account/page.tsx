@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import { Fragment } from "react";
 import { readKeptInvite } from "@/accounts/invite-cookie";
 import { UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
@@ -26,7 +25,8 @@ const PROBLEMS = new Map<unknown, string>([
   ["unreachable", UNREACHABLE],
 ]);
 
-export default async function AccountPage({ searchParams }: PageProps<"/account">) {
+/** The dashboard: everything about someone's teams, and at the bottom their account. */
+export default async function DashboardPage({ searchParams }: PageProps<"/account">) {
   await connection();
   // proxy.ts already answers with a 404 then. This is in case it ever misses this page.
   if (!isAccountsOn()) notFound();
@@ -91,17 +91,18 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         {displayName !== null && <TeamList teams={teams ?? []} />}
         {/* The key gives another account a page of its own, instead of this one's open
             form. */}
-        <Fragment key={userId}>
+        <section key={userId} className="flex flex-col gap-6">
+          {displayName !== null && <h2 className={subheadingStyle}>Your account</h2>}
           <Profile userId={userId} displayName={displayName} />
           {displayName !== null && <DeleteAccount userId={userId} teams={teams ?? []} />}
-        </Fragment>
+        </section>
       </>
     );
   }
 
   return (
-    <AccountFrame title="Your account" isAccountPage>
-      <AccountHeading state={state}>Your account</AccountHeading>
+    <AccountFrame title="Dashboard" isDashboard>
+      <AccountHeading state={state}>Dashboard</AccountHeading>
       <DeletedArea isSignedOut={account === null}>{content}</DeletedArea>
     </AccountFrame>
   );

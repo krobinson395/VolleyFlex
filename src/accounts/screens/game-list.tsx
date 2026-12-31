@@ -1,13 +1,14 @@
 import { PlayerName } from "@/pickup/screens/player-name";
 import { otherButtonStyle } from "@/pickup/screens/styles";
-import { describeStart, gamePath, newGamePath, type GameSummary } from "../games";
+import { describeAnswer } from "../answers";
+import { describeStart, gamePath, newGamePath, type ListedGame } from "../games";
 import type { Team } from "../teams";
 import { CarefulLink } from "./careful-link";
 
 interface Props {
   team: Team;
   /** By their start. */
-  games: GameSummary[];
+  games: ListedGame[];
 }
 
 /** What the tab "Schedule" shows. */
@@ -54,6 +55,12 @@ function Games({ team, games }: Props) {
             <PlayerName name={game.location} />
             {game.opponent && <PlayerName before="vs. " name={game.opponent} />}
           </div>
+          {!game.isCancelled && !game.hasStarted && (
+            <p className="flex flex-wrap gap-x-4">
+              <span className="font-medium">{describeAnswer(game.isComing)}</span>
+              <span className="text-muted">{game.comingCount} coming</span>
+            </p>
+          )}
         </li>
       ))}
     </ul>

@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useSyncExternalStore, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+  type RefObject,
+} from "react";
 import { PAUSE } from "@/pickup/screens/use-pause";
 
 // Buttons move or change when a form or question opens or closes, so the next tap of
@@ -28,12 +34,14 @@ function subscribe(listener: () => void) {
 
 /**
  * For anything that moves the page by opening and closing. Also starts a pause when
- * `state` changes.
+ * `state` changes. With `isThere`, what the page starts with doesn't start one.
  */
-export function useMovesPage(state?: unknown) {
+export function useMovesPage(state?: unknown, isThere = false) {
+  const skips = useRef(isThere);
   // Before the browser shows the change.
   useLayoutEffect(() => {
-    pause();
+    if (!skips.current) pause();
+    skips.current = false;
     return pause;
   }, [state]);
 }

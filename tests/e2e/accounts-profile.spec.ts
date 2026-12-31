@@ -163,7 +163,7 @@ test("ACC-2 QUAL-3 a form only saves for the account it was opened for", async (
           ),
         ).toBeVisible();
         await expect(
-          main(page).getByRole("link", { name: "Open your account", exact: true }),
+          main(page).getByRole("link", { name: "Open your dashboard", exact: true }),
         ).toHaveAttribute("href", "/account");
         expect(await stored()).toBe(before);
       });

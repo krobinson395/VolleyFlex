@@ -4,7 +4,7 @@ import { isAccountsOn } from "@/accounts/supabase";
 import { PageTitle } from "@/app/page-title";
 import { isPickupOn } from "@/pickup/database";
 import { StartButton } from "@/pickup/screens/start-button";
-import { pageStyle, titleStyle } from "@/pickup/screens/styles";
+import { otherButtonStyle, pageStyle, titleStyle } from "@/pickup/screens/styles";
 
 // Whether pickup is on is a setting of the running site, not of the build.
 export const instant = false;
@@ -24,16 +24,16 @@ export default async function Home() {
       {showPickup && (
         <>
           <StartButton />
-          <p className="flex flex-wrap gap-x-6 gap-y-2">
+          {isAccountsOn() && (
+            // Not `Link`, so that the browser shows that the page is loading.
+            <a href="/account" className={`${otherButtonStyle} self-start`}>
+              Dashboard
+            </a>
+          )}
+          <p>
             <Link href="/privacy" className="underline">
               Privacy policy
             </Link>
-            {isAccountsOn() && (
-              // Not `Link`, so that the browser shows that the page is loading.
-              <a href="/account" className="underline">
-                Your account
-              </a>
-            )}
           </p>
         </>
       )}

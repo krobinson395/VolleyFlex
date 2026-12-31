@@ -12,7 +12,7 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
-Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC).
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and the schedule, part 1 of milestone 5, later that day.
 
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 

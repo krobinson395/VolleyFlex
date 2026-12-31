@@ -49,78 +49,106 @@ const TOO_MANY =
   "This team already has 50 games coming up, counting cancelled ones, and that's the most it can have.";
 const FULL = "This team has 500 games, which is the most it can have.";
 
-test("SCH-1 SCH-3 TEAM-6 the form says what is wrong, by the clock where the team is, and keeps what was typed", async ({
-  newPerson,
-}) => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  await moveTeam(juniper, team, PHOENIX);
-  const steps = async (page: Page, path: string, gym: string) => {
-    await openAs(page, juniper, path);
-    if (path !== newGamePath(team)) await openForm(page);
-    const before = await storedGames(team);
-    const send = async (details: Parameters<typeof fillGame>[1]) => {
-      await fillGame(page, details);
-      await sendGame(page).click();
-    };
-    const notes = `One\n\n${"q".repeat(494)}🏐`;
-    const good = { day: dayIn(9, PHOENIX), time: "19:00", location: gym, opponent: "", notes };
+const longestNotes = `One\n\n${"q".repeat(494)}🏐`;
 
+// It is 3 hours earlier than in Phoenix in one place, and 16 hours later in the other.
+// Phones there would be wrong about what has passed.
+for (const { form, timezoneId, gym } of [
+  { form: "adding", timezoneId: "Pacific/Honolulu", gym: "West gym" },
+  { form: "changing", timezoneId: "Asia/Tokyo", gym: "East gym" },
+]) {
+  const good = () => ({
+    day: dayIn(9, PHOENIX),
+    time: "19:00",
+    location: gym,
+    opponent: "",
+    notes: longestNotes,
+  });
+  /** Opens the form for a team in Phoenix. */
+  const start = async (page: Page) => {
+    const juniper = await newAccount("Juniper");
+    const team = await newTeam(juniper);
+    await moveTeam(juniper, team, PHOENIX);
+    if (form === "adding") {
+      await openAs(page, juniper, newGamePath(team));
+    } else {
+      const game = await newGame(juniper, team, { location: gym });
+      await openAs(page, juniper, gamePath(team, game.id));
+      await openForm(page);
+    }
+    const before = await storedGames(team);
+    return {
+      juniper,
+      team,
+      send: async (details: Parameters<typeof fillGame>[1]) => {
+        await fillGame(page, details);
+        await sendGame(page).click();
+      },
+      expectNothingSaved: async () =>
+        expect(await storedGames(team), "nothing was saved").toBe(before),
+    };
+  };
+
+  test(`SCH-1 SCH-3 the form for ${form} a game says what is missing or too long, and keeps what was typed`, async ({
+    newPerson,
+  }) => {
+    const page = await newPerson({ timezoneId });
+    const { send, expectNothingSaved } = await start(page);
     await send({ day: "", time: "", location: "" });
     await expectMistake(page, "day", "Choose a date.");
     await expectMistake(page, "time", "Choose a start time.");
     await expectMistake(page, "location", "Enter a location.");
     await expectFocusKept(page);
-    const long = { location: "q".repeat(101), opponent: "q".repeat(41), notes: `${notes}q` };
-    await send({ ...good, ...long });
+    const long = { location: "q".repeat(101), opponent: "q".repeat(41), notes: `${longestNotes}q` };
+    await send({ ...good(), ...long });
     await expectMistake(page, "location", "Use at most 100 characters.");
     await expectMistake(page, "opponent", "Use at most 40 characters.");
     await expectMistake(page, "notes", "Use at most 500 characters.");
     for (const name of ["day", "time"] as const) {
       await expect(gameField(page, name)).not.toHaveAttribute("aria-invalid", "true");
     }
-    await expectFilled(page, { ...good, ...long });
-    await send({ ...good, location: " ... ", opponent: "?!" });
+    await expectFilled(page, { ...good(), ...long });
+    await send({ ...good(), location: " ... ", opponent: "?!" });
     await expectMistake(page, "location", "Enter a location.");
     await expectFieldError(gameField(page, "opponent"));
+    await expectNothingSaved();
+  });
 
+  test(`SCH-1 SCH-3 TEAM-6 the form for ${form} a game goes by the clock where the team is, and keeps what was typed`, async ({
+    newPerson,
+  }) => {
+    const page = await newPerson({ timezoneId });
+    const { juniper, team, send, expectNothingSaved } = await start(page);
     const past = clockIn(PHOENIX, -5);
-    await send({ ...good, ...past });
+    await send({ ...good(), ...past });
     await expectMistake(page, "day", "This has already passed. Choose a time in the future.");
-    await expectFilled(page, { ...good, ...past });
-    await send({ ...good, day: addDays(dayIn(0, PHOENIX), 2 * 366 + 1) });
+    await expectFilled(page, { ...good(), ...past });
+    await send({ ...good(), day: addDays(dayIn(0, PHOENIX), 2 * 366 + 1) });
     await expectMistake(page, "day", "Choose a date within the next 2 years.");
     // Something other than a browser's own field for dates could send this.
     await gameField(page, "day").evaluate((input: HTMLInputElement) => (input.type = "text"));
     await send({ day: `${dayIn(0, PHOENIX).slice(0, 4)}-02-30` });
     await expectMistake(page, "day", "Choose a date.");
-    expect(await storedGames(team), "nothing was saved").toBe(before);
-  };
+    await expectNothingSaved();
 
-  // It is 3 hours earlier than in Phoenix in one place, and 16 hours later in the other.
-  // Phones there would be wrong about what has passed.
-  const west = await newPerson({ timezoneId: "Pacific/Honolulu" });
-  await steps(west, newGamePath(team), "West gym");
-  await west.reload();
-  const soon = { ...clockIn(PHOENIX, 90), location: "West gym" };
-  await fillGame(west, soon);
-  await sendGame(west).click();
-  await expectGame(west, soon, PHOENIX);
-
-  const east = await newPerson({ timezoneId: "Asia/Tokyo" });
-  const game = await newGame(juniper, team, { location: "East gym" });
-  await steps(east, gamePath(team, game.id), "East gym");
-  await east.reload();
-  await openForm(east);
-  const notes = `One\n\n${"q".repeat(494)}🏐`;
-  await fillGame(east, { ...clockIn(PHOENIX, 80), location: "First gym", notes });
-  await sendGame(east).click();
-  await expect(gameForm(east)).toHaveCount(0);
-  expect(await storedLocations(team)).toBe("First gym, West gym");
-  await expect(button(east, "Change game")).toBeEnabled();
-  await openForm(east);
-  await expectFilled(east, { notes });
-});
+    if (form === "adding") {
+      await page.reload();
+      const soon = { ...clockIn(PHOENIX, 90), location: gym };
+      await send(soon);
+      await expectGame(page, soon, PHOENIX);
+      return;
+    }
+    await newGame(juniper, team, { ...clockIn(PHOENIX, 90), location: "West gym" });
+    await page.reload();
+    await openForm(page);
+    await send({ ...clockIn(PHOENIX, 80), location: "First gym", notes: longestNotes });
+    await expect(gameForm(page)).toHaveCount(0);
+    expect(await storedLocations(team)).toBe("First gym, West gym");
+    await expect(button(page, "Change game")).toBeEnabled();
+    await openForm(page);
+    await expectFilled(page, { notes: longestNotes });
+  });
+}
 
 test("SCH-1 'Add another game' starts a week later, or without a date if that has passed too", async ({
   page,

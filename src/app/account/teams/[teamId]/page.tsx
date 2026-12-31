@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
-import type { GameSummary } from "@/accounts/games";
+import type { ListedGame } from "@/accounts/games";
 import { TEAM_UNAVAILABLE, UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
@@ -11,7 +11,7 @@ import { TeamSize } from "@/accounts/screens/team-size";
 import { TeamTabs } from "@/accounts/screens/team-tabs";
 import { getAccount } from "@/accounts/session";
 import { isAccountsOn } from "@/accounts/supabase";
-import { isId, type Team } from "@/accounts/teams";
+import { isId, managePath, type Team } from "@/accounts/teams";
 import { timeZoneLabel } from "@/accounts/time-zones";
 
 // Every part of this page depends on who is signed in.
@@ -26,7 +26,7 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
     isId(teamId)
       ? Promise.all([
           read<Team>("get_team", { p_team_id: teamId }),
-          read<GameSummary[]>("get_games", { p_team_id: teamId }),
+          read<ListedGame[]>("get_games", { p_team_id: teamId }),
         ])
       : null,
   );
@@ -55,7 +55,10 @@ export default async function TeamPage({ params }: PageProps<"/account/teams/[te
       <AccountHeading state="team">
         <bdi>{team.name}</bdi>
       </AccountHeading>
-      <TeamSize playerCount={team.players.length} />
+      <TeamSize
+        playerCount={team.players.length}
+        invitesAt={team.isCaptain ? managePath(team.id) : undefined}
+      />
       <p>Time zone: {timeZoneLabel(team.timeZone)}</p>
       <TeamTabs
         teamId={team.id}

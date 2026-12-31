@@ -114,16 +114,14 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "An invite to someone on the team");
   });
 
-  test(`ACC-4 TEAM-1 TEAM-2 TEAM-3 TEAM-5 TEAM-7 TEAM-9 QUAL-1 QUAL-2 a team's pages fit and are readable in ${colorScheme} mode`, async ({
+  test(`ACC-4 TEAM-1 TEAM-3 TEAM-4 TEAM-9 QUAL-1 QUAL-2 a small team's pages fit and are readable in ${colorScheme} mode`, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
     // Buttons that just appeared wait for half a second. This is quicker.
     await page.clock.install();
     const skipPause = () => page.clock.runFor(1000);
-    const [captain, player, outsider] = await Promise.all(
-      [longName, "Marlowe", "Aster"].map(newAccount),
-    );
+    const [captain, player] = await Promise.all([longName, "Marlowe"].map(newAccount));
     await openAs(page, captain, "/account/teams/new");
     await expect(field(page, "Team name")).toBeVisible();
     await sendTeam(page).click();
@@ -166,8 +164,19 @@ for (const colorScheme of ["light", "dark"] as const) {
     await button(page, "Change team").click();
     await expect(field(page, "Team name")).toHaveValue(longTeam);
     await check(page, "The form for changing a team");
+  });
 
-    await addTeammates(team, 1);
+  test(`ACC-4 TEAM-2 TEAM-3 TEAM-5 TEAM-7 QUAL-1 QUAL-2 a full team's pages, and those after deleting an account, fit and are readable in ${colorScheme} mode`, async ({
+    newPerson,
+  }) => {
+    const page = await newPerson({ colorScheme });
+    await page.clock.install();
+    const skipPause = () => page.clock.runFor(1000);
+    const [captain, player, outsider] = await Promise.all(
+      [longName, "Marlowe", "Aster"].map(newAccount),
+    );
+    const team = await newTeam(captain, longTeam);
+    await Promise.all([joinTeam(player, team.code), addTeammates(team, 3)]);
     await openAs(page, player, teamPath(team.id));
     await expect(heading(page, longTeam)).toBeVisible();
     await expect(main(page)).not.toContainText(/incomplete|is full/);

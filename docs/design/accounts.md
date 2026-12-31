@@ -13,9 +13,20 @@ The emailed sign-in link in ACC-1 comes later, together with the emails in miles
 
 ## Settings
 
-Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has a link "Your account" beside the one to the privacy policy.
+Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has the button "Dashboard" under "Start a pickup session".
 
 They have been on for the live site since 2026-12-31 (UTC). On 2026-12-30 the owner decided that the privacy policy stays as it is, and that no terms of use, or links to them, are added, because the site is mostly for friends and family. If accounts are ever switched off again, sign-ups and Google also have to go off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
+
+## The dashboard: `/account`
+
+The owner asked for this on 2026-12-31. The page was called "Your account" before, which didn't make clear that it leads to the teams. It is the landing page for everything about teams, and later parts can add to it.
+
+- **On the home page,** the button "Dashboard" is under "Start a pickup session", which stays the main button. It replaces the link "Your account".
+- **Someone who isn't signed in** signs in on this page first. Google leads them back to it. New people then give their name here, as before.
+- **The page has this order:** the heading "Dashboard", an invite that is waiting, "Your teams" with "Create a team", and at the bottom "Your account" with the name, "Change name", "Sign out" and "Delete account".
+- **Each team shows its next game,** under its name, number of players and "Captain": "Next game", the start as a link to the game's page, the location, "vs. Night Owls" if there's an opponent, and the reader's own answer, "You're coming", "You're not coming" or "You haven't answered". It is the first game that hasn't started and isn't cancelled, in the time zone of that team. If the person's teams don't all have the same time zone, each next game also says which one it is, as on the page of a game: "Time zone: …". Without one it says "No games coming up". The owner approved a mockup of this.
+- **Without a team,** it says "You're not on a team yet. Create one, or open the invite link from your captain." and "Create a team" is the page's main button, filled like "Start a pickup session". With teams, it is outlined, right under the list.
+- **Every other account page** has the link "Dashboard" at the top, where "Your account" was. Links that said "Open your account" now say "Open your dashboard".
 
 ## Pickup stays separate
 
@@ -33,7 +44,7 @@ Google sign-in uses Supabase's standard way, with `@supabase/ssr` and `@supabase
 1. `/account` says "An account is for teams that play a season together. You don't need one for pickup." Below that is "Sign in with Google", in the look that Google requires. Under it: "Google will show an address that ends in supabase.co. That's the service we use for signing in."
 2. The button asks Supabase for Google's address and sends the browser there. We ask Google only for the name, email address and profile that sign-in needs, and to always let people choose an account, because phones and computers are shared.
 3. Google sends the person back through Supabase to `/account/callback`, which exchanges the one-time code for a session and opens `/account`.
-4. If they cancel, or the code is wrong, old or from another browser, they are back on `/account` with "You're not signed in. Please try again." Someone who is already signed in, for example after pressing Back, just sees their account.
+4. If they cancel, or the code is wrong, old or from another browser, they are back on `/account` with "You're not signed in. Please try again." Someone who is already signed in, for example after pressing Back, just sees their dashboard.
 
 `/account/callback` always goes to `/account`, and never to an address from the link, so that nobody can use it to send people to another site.
 
@@ -49,11 +60,11 @@ Google sign-in uses Supabase's standard way, with `@supabase/ssr` and `@supabase
 - The page and the callback also check for themselves that accounts are on, in case `src/proxy.ts` ever misses them.
 - For half a second after the name form closes, "Sign out" doesn't react, because it moves to where "Save" was and a double tap would hit it.
 - Without scripts, the page says "Turn on JavaScript to use this page."
-- "Your account" on the home page opens like a normal link, so that the browser shows that it's loading.
+- "Dashboard" on the home page opens like a normal link, so that the browser shows that it's loading.
 
 ## The profile
 
-After the first sign-in, `/account` asks for a display name and the tick "I'm 18 or older". Nothing else works until both are saved, apart from "Sign out", which is always there. The name starts empty: we don't fill in the name from Google, because teammates will see it. Later, `/account` shows the name, lets the person change it without ticking again, and has "Sign out". If the session has ended before a form is sent, the form says "You're not signed in anymore. Sign in again, then save." with a link, and keeps what was typed. A form only saves for the account it was opened for. If someone else has signed in since, nothing is saved, and it says "Someone else has signed in since you opened this page, so nothing was saved." with a link "Open your account".
+After the first sign-in, `/account` asks for a display name and the tick "I'm 18 or older". Nothing else works until both are saved, apart from "Sign out", which is always there. The name starts empty: we don't fill in the name from Google, because teammates will see it. Later, `/account` shows the name, lets the person change it without ticking again, and has "Sign out". If the session has ended before a form is sent, the form says "You're not signed in anymore. Sign in again, then save." with a link, and keeps what was typed. A form only saves for the account it was opened for. If someone else has signed in since, nothing is saved, and it says "Someone else has signed in since you opened this page, so nothing was saved." with a link "Open your dashboard".
 
 The rules for a name are the same as in pickup: 1 to 40 characters after trimming, no control characters, and at least one letter or number.
 

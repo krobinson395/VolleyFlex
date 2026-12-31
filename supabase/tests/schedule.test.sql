@@ -1,7 +1,7 @@
 -- The schedule, in docs/design/schedule.md: who can see, add, change and cancel games
 -- (SCH-1, SCH-2, SCH-4, TEAM-7, TEAM-9, ACC-4, QUAL-3). When answers close is in
--- schedule_times.test.sql. Two people at the same moment need two connections, so that is
--- in schedule-same-moment.spec.ts.
+-- schedule_times.test.sql, and players' answers are in answers.test.sql. Two people at the
+-- same moment need two connections, so that is in schedule-same-moment.spec.ts.
 begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
@@ -150,25 +150,27 @@ select is(
 );
 select is(
   pg_temp.keys(pg_temp.game(account, :'first')),
-  'answersCloseAt, areAnswersClosed, day, hasStarted, id, isCancelled, isCaptain, location, notes, opponent, '
-    'startTime, startsAt, teamId, teamName, timeZone',
+  'answersCloseAt, areAnswersClosed, coming, day, hasStarted, id, isCancelled, isCaptain, lastChoices, location, '
+    'myAnswer, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, teamName, timeZone',
   format('SCH-2 ACC-5: a game has exactly these parts for %s', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
+-- Who has answered is in answers.test.sql.
 select is(
-  pg_temp.game(account, :'first') - 'startsAt' - 'answersCloseAt',
+  pg_temp.game(account, :'first') - 'startsAt' - 'answersCloseAt' - 'noAnswer',
   jsonb_build_object(
     'id', :'first'::uuid, 'teamId', :'falcons', 'teamName', 'Falcons', 'timeZone', 'America/Denver',
     'isCaptain', account = :'aster', 'day', to_char(current_date + 30, 'YYYY-MM-DD'), 'startTime', '19:05',
     'areAnswersClosed', false, 'location', 'Main gym', 'opponent', 'Night Owls',
-    'notes', E'Bring both shirts.\n\nThe side door is open.', 'isCancelled', false, 'hasStarted', false
+    'notes', E'Bring both shirts.\n\nThe side door is open.', 'isCancelled', false, 'hasStarted', false,
+    'playerCount', 3, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb
   ),
   format('SCH-1 SCH-2: %s sees everything about the game, without the spaces around it', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
 select is(
   pg_temp.keys(pg_temp.games(account, :'falcons') -> 0),
-  'answersCloseAt, day, hasStarted, id, isCancelled, location, opponent, startTime, startsAt',
+  'answersCloseAt, comingCount, day, hasStarted, id, isCancelled, isComing, location, opponent, startTime, startsAt',
   format('SCH-2 ACC-5: a game in the list has exactly these parts for %s', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -176,7 +178,8 @@ select is(
   (pg_temp.games(:'bramble', :'falcons') -> 0) - 'startsAt' - 'answersCloseAt',
   jsonb_build_object(
     'id', :'first'::uuid, 'day', to_char(current_date + 30, 'YYYY-MM-DD'), 'startTime', '19:05',
-    'location', 'Main gym', 'opponent', 'Night Owls', 'isCancelled', false, 'hasStarted', false
+    'location', 'Main gym', 'opponent', 'Night Owls', 'isCancelled', false, 'hasStarted', false,
+    'isComing', null, 'comingCount', 0
   ),
   'SCH-2: a player sees the game in the list'
 );

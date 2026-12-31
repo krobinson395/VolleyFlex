@@ -20,9 +20,21 @@ import {
   toForm,
   type Tab,
 } from "./games";
-import { heading, main, tabTo, test } from "./pickup";
+import { field, heading, main, tabTo, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { expectPlayers, joinTeam, manageTeam, newTeam, openAs, teamPath, UNAVAILABLE } from "./teams";
+import {
+  addTeammates,
+  expectPlayers,
+  invitePlayers,
+  joinTeam,
+  managePath,
+  manageTeam,
+  newTeam,
+  openAs,
+  removePlayer,
+  teamPath,
+  UNAVAILABLE,
+} from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -104,6 +116,52 @@ test("SCH-2 TEAM-7 'Roster' has the players and the way to manage the team, and 
   await expectPlayers(player, [["Juniper", "Captain"], ["Marlowe", "You"]]);
 });
 
+test("TEAM-3 TEAM-4 'Invite players' leads the captain of an incomplete team to the invite link, from both tabs", async ({
+  page,
+  newPerson,
+}) => {
+  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
+  const team = await newTeam(juniper);
+  const player = await newPerson();
+  await putSession(page.context(), juniper.session);
+  const expectInvites = async (what: string) => {
+    for (const tab of TABS) {
+      await page.goto(tabPath(team, tab));
+      await expectTab(page, tab);
+      await expect(invitePlayers(page), `${what}, ${tab}`).toBeVisible();
+      expect(await main(page).innerText(), `${what}, ${tab}`).toMatch(
+        /This team is incomplete\.[^\n]*\s+Invite players\s[^]*Schedule\s+Roster/,
+      );
+      await invitePlayers(page).click();
+      await expect(page).toHaveURL(managePath(team.id));
+      await expect(field(page, "Invite link")).toHaveValue(new RegExp(team.code));
+      // Only the heading is called that here.
+      await expect(invitePlayers(page)).toHaveCount(0);
+    }
+  };
+  await expectInvites("one player");
+  await joinTeam(marlowe, team.code);
+  await addTeammates(team, 2);
+  await expectInvites("4 players");
+  await putSession(player.context(), marlowe.session);
+  for (const tab of TABS) {
+    await player.goto(tabPath(team, tab));
+    await expect(main(player)).toContainText("This team is incomplete. It needs 1 more player.");
+    await expect(invitePlayers(player), `for a player, ${tab}`).toHaveCount(0);
+  }
+
+  await addTeammates(team, 1, "Fifth");
+  for (const tab of TABS) {
+    await page.goto(tabPath(team, tab));
+    await expectTab(page, tab);
+    await expect(main(page)).not.toContainText("incomplete");
+    await expect(invitePlayers(page), `5 players, ${tab}`).toHaveCount(0);
+  }
+  await removePlayer(juniper, team, "Fifth 1");
+  await page.reload();
+  await expect(invitePlayers(page), "4 players again").toBeVisible();
+});
+
 test("SCH-2 QUAL-1 switching tabs is instant, and adds nothing to the browser's history", async ({ page }) => {
   const juniper = await newAccount("Juniper");
   const team = await newTeam(juniper);
@@ -173,7 +231,7 @@ test("SCH-2 going back to a team's page shows the tab that was open", async ({ p
   await page.goBack();
   await expectTab(page, "Schedule");
   await switchTo(page, "Roster");
-  await main(page).getByRole("link", { name: "Your account", exact: true }).click();
+  await main(page).getByRole("link", { name: "Dashboard", exact: true }).click();
   await expect(page).toHaveURL("/account");
   await page.goBack();
   await expectTab(page, "Roster");
