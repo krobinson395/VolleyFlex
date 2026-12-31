@@ -1,5 +1,6 @@
 import { nameError } from "@/pickup/entry";
 import type { NextGame } from "./games";
+import type { Numbers } from "./lineups";
 import { isPlace } from "./time-zones";
 
 /** What the database gives back about teams. See "Functions" in docs/design/teams.md. */
@@ -25,7 +26,8 @@ export interface Team {
   players: Player[];
 }
 
-export interface Player {
+/** The numbers are only there for the reader, and for the captain in everyone's. */
+export interface Player extends Partial<Numbers> {
   /** For "Manage". Only the captain gets it, for each other player. */
   id: string | null;
   name: string;

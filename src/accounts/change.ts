@@ -25,6 +25,8 @@ export interface Check<Refused> {
 interface Outcome<Refused> {
   data?: unknown;
   refused?: Refused | Problem;
+  /** What the database adds to some refusals. */
+  details?: string;
 }
 
 /**
@@ -52,7 +54,7 @@ export async function changeAs<Refused>(
         const { data, error, status } = await supabase.rpc(name, args);
         if (!error) return { data };
         const refused = refusals.get(error.message);
-        if (refused) return { refused };
+        if (refused) return { refused, details: error.details };
         // A session can outlast its account by up to an hour. Then the profile is gone too.
         if (error.message === "not_signed_in" || error.message === "no_profile") {
           return { refused: { problem: "signed out" } };

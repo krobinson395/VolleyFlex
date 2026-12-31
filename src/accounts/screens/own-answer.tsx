@@ -7,6 +7,7 @@ import {
   useId,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { describeChoices } from "@/pickup/entry";
 import { ChoiceFields, SubField } from "@/pickup/screens/choice-fields";
@@ -26,8 +27,13 @@ interface Props {
   game: Game;
 }
 
+interface OwnAnswerProps extends Props {
+  /** Their place in the lineup, which is shown instead once there is one. */
+  place?: ReactNode;
+}
+
 /** The reader's own answer for a game, or the form for it while the game takes answers. */
-export function OwnAnswer({ userId, game }: Props) {
+export function OwnAnswer({ userId, game, place }: OwnAnswerProps) {
   const { myAnswer } = game;
   const isOpen = takesAnswers(game);
   /**
@@ -76,17 +82,21 @@ export function OwnAnswer({ userId, game }: Props) {
           Answers for this game are closed.
         </p>
       )}
-      <div>
-        <h2 className={subheadingStyle}>
-          {myAnswer ? describeAnswer(myAnswer.isComing) : "You didn't answer"}
-        </h2>
-        {myAnswer?.isComing && (
-          <>
-            <p>{describeChoices(myAnswer)}</p>
-            {hasSubs(game.playerCount) && myAnswer.willingToSub && <p>Willing to be a sub</p>}
-          </>
-        )}
-      </div>
+      {place ?? (
+        <div>
+          <h2 className={subheadingStyle}>
+            {myAnswer ? describeAnswer(myAnswer.isComing) : "You didn't answer"}
+          </h2>
+          {myAnswer?.isComing && (
+            <>
+              <p>{describeChoices(myAnswer)}</p>
+              {hasSubs(game.playerCount) && myAnswer.willingToSub && (
+                <p>Willing to be a sub</p>
+              )}
+            </>
+          )}
+        </div>
+      )}
       {isOpen && (
         <button
           ref={changeButton}

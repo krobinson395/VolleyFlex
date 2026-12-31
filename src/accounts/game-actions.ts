@@ -1,7 +1,7 @@
 "use server";
 
 import { refresh } from "next/cache";
-import { readAnswer, type AnswerErrors } from "./answers";
+import { readAnswer, type AnswerErrors, type Clearing } from "./answers";
 import { changeAs, type Check, type Problem } from "./change";
 import { gameContent, isDay, readGame, type Game, type GameErrors } from "./games";
 import { ACCOUNTS_OFF, GAME_HAS_MOVED, hasChangedMessage } from "./messages";
@@ -15,8 +15,8 @@ import { isId, isKnown } from "./teams";
 /** Empty when it worked, apart from what the action gives back. */
 export interface GameResult extends Problem {
   errors?: GameErrors;
-  /** How many answers the move would clear, when the captain hasn't said yes to that. */
-  clears?: number;
+  /** What the move would clear, when the captain hasn't said yes to that. */
+  clears?: Clearing;
 }
 
 export interface AddResult extends GameResult {
@@ -29,7 +29,11 @@ export interface AddResult extends GameResult {
 const HAS_CHANGED = "has changed";
 /** Only if the checks in `readGame` or `readAnswer` ever differ from the database's. */
 const CANT_BE_SAVED = { message: "Something here can't be saved. Change it and try again." };
-const SAVE_REFUSALS = new Map<string, GameResult | typeof HAS_CHANGED>([
+const CLEARS_SOMETHING = "clears something";
+const SAVE_REFUSALS = new Map<
+  string,
+  GameResult | typeof HAS_CHANGED | typeof CLEARS_SOMETHING
+>([
   ["team_unavailable", HAS_CHANGED],
   ["game_unavailable", HAS_CHANGED],
   [
@@ -57,8 +61,7 @@ const SAVE_REFUSALS = new Map<string, GameResult | typeof HAS_CHANGED>([
         "This team already has 50 games coming up, counting cancelled ones, and that's the most it can have.",
     },
   ],
-  // `save` puts in the number, unless the first answer came just after it counted.
-  ["clears_answers", { clears: 1 }],
+  ["clears_answers", CLEARS_SOMETHING],
 ]);
 const CANCEL_REFUSALS = new Map<string, typeof HAS_CHANGED>([
   ["game_unavailable", HAS_CHANGED],
@@ -83,7 +86,6 @@ async function save(
   if (errors) return { errors };
   if (!isId(teamId) || !isId(gameId)) return HAS_CHANGED;
   const allArgs = { p_team_id: teamId, p_game_id: gameId, ...args };
-  let answerCount = 0;
   const check: Check<AddResult> = {
     name: "get_game",
     args: { p_game_id: gameId },
@@ -91,15 +93,18 @@ async function save(
       const now = data as Game | null;
       // The database refuses these itself, and says more.
       if (!now?.isCaptain || now.hasStarted || now.isCancelled) return;
-      answerCount = now.coming.length + now.notComing.length;
       if (isKnown(gameContent(now), known, content)) return;
       return changed;
     },
   };
-  const { refused } = await changeAs(userId, "save_game", allArgs, SAVE_REFUSALS, check);
-  if (refused && refused !== HAS_CHANGED && "clears" in refused) {
-    return { clears: Math.max(1, answerCount) };
-  }
+  const { refused, details } = await changeAs(
+    userId,
+    "save_game",
+    allArgs,
+    SAVE_REFUSALS,
+    check,
+  );
+  if (refused === CLEARS_SOMETHING) return { clears: JSON.parse(details!) as Clearing };
   return refused ?? "saved";
 }
 

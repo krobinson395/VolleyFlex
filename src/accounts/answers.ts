@@ -17,7 +17,8 @@ export type Answer =
 
 /** Someone in one of the lists of names. */
 export interface ListedPlayer {
-  name: string;
+  /** `null` for a deleted account, which can only be in a lineup. */
+  name: string | null;
   isYou: boolean;
 }
 
@@ -33,11 +34,26 @@ export function describeAnswer(isComing: boolean | null): string {
   return isComing ? "You're coming" : "You're not coming";
 }
 
-/** What moving a game asks, when that clears this many answers. */
-export function describeClearing(count: number): string {
+/** What moving a game to another day clears. */
+export interface Clearing {
+  answerCount: number;
+  /** Whether there is a lineup with someone in it. */
+  hasLineup: boolean;
+}
+
+/** What moving a game asks, when that clears something. */
+export function describeClearing(answerCount: number, hasLineup = false): string {
   const answers =
-    count === 1 ? "the 1 answer" : count === 2 ? "both answers" : `all ${count} answers`;
-  return `Moving this game to another day clears ${answers}, and everyone has to answer again.`;
+    answerCount === 1
+      ? "the 1 answer"
+      : answerCount === 2
+        ? "both answers"
+        : `all ${answerCount} answers`;
+  const cleared = [
+    ...(answerCount > 0 ? [answers] : []),
+    ...(hasLineup ? ["the lineup"] : []),
+  ].join(" and ");
+  return `Moving this game to another day clears ${cleared}, and everyone has to answer again.`;
 }
 
 export type AnswerErrors = ChoiceErrors & { isComing?: string };

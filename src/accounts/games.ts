@@ -1,7 +1,11 @@
 import type { Answer, ComingPlayer, GameChoices, ListedPlayer } from "./answers";
+import type { LineupSummary, ListedPlace, OwnPlace } from "./lineups";
 import { teamPath } from "./teams";
 
-/** What the database gives back about games. See "Functions" in docs/design/schedule.md. */
+/**
+ * What the database gives back about games. See "Functions" in docs/design/schedule.md and
+ * docs/design/lineups.md.
+ */
 
 export interface GameSummary {
   id: string;
@@ -16,7 +20,7 @@ export interface GameSummary {
 }
 
 /** A game in the team's schedule. */
-export interface ListedGame extends GameSummary {
+export interface ListedGame extends GameSummary, LineupSummary {
   /** The reader's own answer, or `null` without one. */
   isComing: boolean | null;
   comingCount: number;
@@ -24,9 +28,9 @@ export interface ListedGame extends GameSummary {
 
 /** The next game of a team, for the dashboard. */
 export type NextGame = Omit<GameSummary, "isCancelled" | "hasStarted"> &
-  Pick<ListedGame, "isComing">;
+  Pick<ListedGame, "isComing" | keyof LineupSummary>;
 
-export interface Game extends GameSummary {
+export interface Game extends GameSummary, LineupSummary {
   teamId: string;
   teamName: string;
   timeZone: string;
@@ -39,6 +43,10 @@ export interface Game extends GameSummary {
   myAnswer: Answer | null;
   /** From the reader's latest answer on this team that says they're coming. */
   lastChoices: GameChoices | null;
+  /** By position, with starters before subs. `null` without one. */
+  lineup: ListedPlace[] | null;
+  myPlace: OwnPlace | null;
+  /** Once the game has locked, whoever is in it, and then everyone else on the team. */
   coming: ComingPlayer[];
   notComing: ListedPlayer[];
   noAnswer: ListedPlayer[];
