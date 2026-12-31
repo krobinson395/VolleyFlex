@@ -34,7 +34,7 @@ The page keeps its order. The lineup takes the place of "Coming", and "You're pl
 - **"Not coming (3)"** lists everyone else on the team, because no answer counts as not coming.
 - **The captain also sees** each player's choices under the name, as before, and under them "Got first choice", "Got second choice" or "Got neither choice". For Fill alone there is nothing to add. A second choice that counted as the first (M-5) says "Got second choice, which counted as first".
 - **With fewer than 5 players** it says "No lineup. Only 4 players are coming, and it takes 5.", with their names under "Coming (4)". After the start there is no "Not coming" here either. With 1 it says "Only 1 player is coming", and without anyone "No lineup. Nobody is coming, and it takes 5.", without the list. Once the game has started it says "were", "was" and "Nobody was coming". The reader then sees their own answer as before, not a place.
-- **An open place** shows "Open" in the lineup. The captain also reads: "Someone in this lineup has left the team. Fill the open place, or work the lineup out again." In part 1 only the first sentence is there, because the captain can't change anything yet.
+- **An open place** shows "Open" in the lineup. The captain also reads: "Someone in this lineup has left the team. Fill the open place, or work the lineup out again." In part 1 only the first sentence is there, because the captain can't change anything yet. Once the game has started, the sentence goes, because nothing can be done about it anymore.
 - **A cancelled game** shows no lineup. A past game keeps its lineup, without "Not coming".
 - A past game from before there were lineups looks as it does now.
 
@@ -62,7 +62,7 @@ Only the player and the captain see it. It never mentions anyone else's choices 
 
 ### Miss points
 
-The "Roster" tab shows the reader's own numbers beside their name, such as "3 miss points, sub 2 times", "1 miss point, sub 1 time" or "0 miss points, never a sub". The captain sees them for everyone. Under the list it says: "Miss points go up when you don't get your first choice, and make it more likely next time. Once you get it, they go back to 0." They count the games that have started this season.
+The "Roster" tab shows the reader's own numbers beside their name, such as "3 miss points, sub 2 times", "1 miss point, sub 1 time" or "0 miss points, never a sub". The captain sees them for everyone. Under the list it says: "Miss points go up when you don't get your first choice, and make it more likely next time. Once you get it, they go back to 0." They count the games that have started this season. While the job is switched off, a team without any lineup sees neither the numbers nor the text.
 
 ### Changing the lineup, in part 2
 
@@ -120,7 +120,7 @@ Vercel's free plan runs jobs only once a day, so the database keeps the time. Th
 1. Every minute, a job in the database (`pg_cron`) looks for games whose answers have closed and that have no lineup. Almost always there are none, and that's all it does.
 2. If there are some, it makes a random key, stores only its hash, and sends the key to `POST /api/lock-games` on the site (`pg_net`).
 3. The site uses the key to fetch the first due game, runs the engine, and saves the lineup. It repeats this until none are left, or until a game comes back that it already had in this call. If one game fails, it goes on with the others.
-4. If anything fails, the game is still due a minute later. Games that have failed go behind those of other teams, so they can't hold them up. A team's later game waits for its earlier one (M-10), but not after 3 failed tries. It's then matched without it, and the captain gets the note about changed miss points if that matters.
+4. If anything fails, the game is still due a minute later. Teams take turns, so a team with a game that keeps failing, or with many games at once, can't hold up the others. A team's later game waits for its earlier one (M-10), but only until that has been fetched 5 times, which is about 3 failed minutes. It's then matched without it, and the captain gets the note about changed miss points if that matters.
 
 - **No new secret is needed** in Vercel or in the repository. The key works for 5 minutes, and only for due games. Without one, the address does nothing. What the site gets has no names and no account IDs.
 - **The database checks everything it saves.** The number of players has to be right for each place (M-1, M-2), and if someone has left since the game was fetched, nothing is saved and the next try starts fresh.
@@ -140,7 +140,7 @@ Row level security and no grants on all tables, as before.
 | `lock_keys` | `key_hash`, `expires_at` |
 | `seasons`, in part 3 | `team_id`, `started_at`. A team's first season has no row |
 
-`games` also gets `lock_tries` in part 1 and `not_played_at` in part 3.
+`games` also gets `lock_tries` and `teams` gets `last_lock_try_at` in part 1 and `not_played_at` in part 3.
 
 ## Functions
 
@@ -154,7 +154,7 @@ Names in JSON are as below. Whatever only the player or the captain may see is l
 | `get_due_game(p_key text)` | Everyone, but it needs the key | Gives back the next due game, `{ id, stamp, players }`, or null |
 | `save_locked_lineup(p_key text, p_game_id uuid, p_stamp text, p_placements jsonb)` | Everyone, but it needs the key | Saves the lineup made at lock. Gives back nothing |
 | `get_game`, `get_games`, `get_my_teams`, `get_team` | As before | Also give what is below |
-| `save_game` | As before | Moving to another day also removes the lineup. `clears_answers` also refuses when there is a lineup with someone in it |
+| `save_game` | As before | Moving to another day also removes the lineup. `clears_answers` also refuses when there is a lineup with someone in it, and says how many answers there are and whether there is such a lineup, as `{ answerCount, hasLineup }` |
 
 - **The job** `ask-for-lineups` runs `ask_for_lineups()` every minute. The job `delete-job-log` runs once a day.
 - **The request** is `POST {site_address}/api/lock-games` with `{ "key": "…" }` as JSON, and waits up to 30 seconds. `key_hash` is the SHA-256 of the key as text, in lowercase hex. Keys that are over are deleted on the way.
@@ -163,7 +163,7 @@ Names in JSON are as below. Whatever only the player or the captain may see is l
 - **`stamp`** stands for everything in `players`. If it isn't the same anymore when saving, or the game isn't due anymore, nothing is saved.
 - **`p_placements`** is a list of `{ playerId, position, isSub }`, with every player exactly once.
 - **Refusals,** checked in this order: `key_invalid`, `lineup_changed` and `lineup_invalid`. Saving for a game that already has a lineup, or a stored "no lineup", does nothing.
-- **`get_due_game`** goes by the fewest tries first, then by the order in the schedule, and counts a try each time it gives back a game. It leaves out a game while the same team has an earlier due one with fewer than 3 tries.
+- **`get_due_game`** starts with the team whose last turn was the longest ago. For a team that never had one, the time it was created counts, so new teams join at the back. Within a team it goes by the order in the schedule, but games fetched 5 times or more go behind the team's others. If the game it picked is gone or no longer due at that moment, it picks again. Each time it gives back a game, that counts as the team's turn and as a try for the game. Moving games doesn't give a team its turn back. Moving a game to another day sets its tries back to 0. It leaves out a game while the same team has an earlier due one with fewer than 5 tries.
 - **`lineup_changed`** is for any game that isn't due, also for one that doesn't exist.
 
 What the other functions add:
@@ -172,7 +172,7 @@ What the other functions add:
 - **`myPlace`** in the same three: `{ position, isSub }` with a published lineup that you're in, or null. In `get_game` it also has `result`, `firstChoice`, `secondChoice` and `willingToSub`.
 - **`lineup`** in `get_game`, with a published one, or null: a list of `{ name, isYou, isOpen, position, isSub }`, in the order of `setter`, `outside`, `middle`, `opposite`, `libero`, at each position first all starters, then all subs. In each of those: by when they joined, then people who have left the team by name, then deleted accounts, then open places. `name` is null for an open place and for a deleted account. For the captain, everyone with a name also has `result`, `firstChoice`, `secondChoice` and `willingToSub`.
 - **`coming`, `notComing` and `noAnswer`** in `get_game`, once the game has locked: who is in it without open places, everyone else on the team, and nobody. `comingCount` in `get_games` then counts who is in it too.
-- **`missPoints` and `subAppearances`** in `get_team`, for your own entry, and for the captain in everyone's.
+- **`missPoints` and `subAppearances`** in `get_team`, for your own entry, and for the captain in everyone's. They are left out for everyone while `site_address` is empty and the team has no lineup yet. A stored "No lineup" counts as one here.
 - **`result`** is `first_choice`, `moved_up_choice` (the second choice counted as the first, M-5), `second_choice`, `neither_choice` or `fill_alone`.
 
 ### Parts 2 and 3

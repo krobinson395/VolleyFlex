@@ -42,7 +42,7 @@ export const runAs = (account: Account | "a visitor", statements: string) => {
     commit`);
 };
 
-type Act = [who: Parameters<typeof runAs>[0], call: string];
+export type Act = [who: Parameters<typeof runAs>[0], call: string];
 
 /**
  * Runs two of the database's functions at the same moment: the second starts when the first
@@ -73,6 +73,24 @@ export function atTheSameMoment(first: Act, second: Act) {
       "select 1",
     ),
   ]);
+}
+
+/** Runs these one shortly after the other, while something else holds the rows of this query. */
+export async function whileHeld(rows: string, acts: Act[]) {
+  const holding = runAsOwner(`begin; ${rows}; select pg_sleep(2); commit`);
+  const results = await Promise.all(
+    acts.map(async ([who, call], turn) => {
+      await new Promise((resolve) => setTimeout(resolve, 600 * (turn + 1)));
+      try {
+        await runAs(who, `select public.${call}`);
+        return "done";
+      } catch (error) {
+        return /ERROR: +(.+)/.exec(String(error))?.[1];
+      }
+    }),
+  );
+  await holding;
+  return results;
 }
 
 /** What runs one of the captain's functions for the player with this name. */

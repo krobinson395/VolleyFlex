@@ -307,6 +307,34 @@ create function pg_temp.expected(game text, name text) returns text language sql
   from pg_temp.fetch(pg_temp.new_key(), game) found
 $$;
 
+-- When the numbers are there. Elsewhere in this file the job is switched on.
+
+select pg_temp.new_account('Aster') as on_captain, pg_temp.new_account('Bramble') as on_player \gset
+select pg_temp.new_team(:'on_captain') as ravens \gset
+select pg_temp.add(:'ravens', :'on_player', 1), pg_temp.set_address(null) \g /dev/null
+select is(
+  pg_temp.roster(:'on_captain', :'ravens') || ', ' || pg_temp.roster(:'on_player', :'ravens'), 'nobody''s, nobody''s',
+  'LOCK-9 PREF-5: while the job is switched off and the team has no lineup, neither the captain nor a player gets any numbers'
+);
+select is(
+  pg_temp.set_address('https://nowhere.invalid') || ', ' || pg_temp.roster(:'on_captain', :'ravens') || ' / ' || pg_temp.roster(:'on_player', :'ravens'),
+  'set, Aster 0 0, Bramble 0 0 / Bramble 0 0', 'LOCK-9 PREF-5: once it''s switched on, they are there, also before the first lineup'
+);
+select pg_temp.set_address(null), pg_temp.add(:'ravens', pg_temp.new_account('Filler ' || number), 1 + number) from generate_series(1, 3) number \g /dev/null
+select pg_temp.due_game(:'ravens') as raven_game \gset
+select pg_temp.answered(:'raven_game', user_id) from public.team_members where team_id::text = :'ravens' \g /dev/null
+select is(
+  pg_temp.roster(:'on_player', :'ravens') || ', ' || pg_temp.lock(:'raven_game') || ', ' || pg_temp.roster(:'on_player', :'ravens')
+    || ' / ' || pg_temp.roster(:'on_captain', :'ravens'),
+  'nobody''s, ok, Bramble 0 0 / Aster 0 0, Bramble 0 0, Filler 1 0 0, Filler 2 0 0, Filler 3 0 0',
+  'LOCK-9 PREF-5: a team with a lineup has them, even when the job is switched off'
+);
+select pg_temp.new_team(:'on_captain') as rooks \gset
+select is(
+  pg_temp.roster(:'on_captain', :'rooks'), 'nobody''s', 'LOCK-9: the lineup of another team makes no difference, even with the same captain'
+);
+select pg_temp.set_address('https://nowhere.invalid') \g /dev/null
+
 -- Every result (M-3, M-5)
 
 -- For each number of players and each position there is one letter for each choice. They go by
@@ -645,7 +673,7 @@ select is(
     select number, case number when 1 then '' else number || ' 0 ' end || count(*) filter (where (one ->> 'isSub')::boolean) as subs
     from fillers left join lateral (
       select one from story cross join lateral pg_temp.items(coalesce(nullif(pg_temp.game(:'aster', game) -> 'lineup', 'null'), '[]'))
-      where one ->> 'name' = 'Filler ' || number
+      where one ->> 'name' = 'Filler ' || fillers.number
     ) places on true
     group by number
   ) counted),
@@ -714,6 +742,14 @@ update public.games set created_at = now() - interval '1 day' where id::text = p
 select is(
   pg_temp.expected(pg_temp.mark('first'), 'Bramble') || ', ' || pg_temp.lock(pg_temp.mark('first'), 'Bramble setter') || ', ' || pg_temp.expected(pg_temp.mark('last'), 'Bramble'),
   '0 0, ok, 3 1', 'M-10: then the one that was added first counts as the earlier one, as in the schedule'
+);
+select is(
+  pg_temp.crows(:'crows', '6 hours', 'twin one', 'outside sub') || ', ' || pg_temp.crows(:'crows', '6 hours', 'twin two', null), 'ok, due',
+  'M-10: two more start at the same moment, and the first one has its lineup'
+);
+update public.games set created_at = now() + interval '1 hour' where id::text = pg_temp.mark('twin two');
+select is(
+  pg_temp.expected(pg_temp.mark('twin two'), 'Bramble'), '6 2', 'M-10: the one that was added later counts the other one, although neither starts earlier'
 );
 select is(
   pg_temp.own(:'bramble', :'crows') || ', ' || pg_temp.start_in(pg_temp.mark('second'), '0') || ', ' || pg_temp.own(:'bramble', :'crows'),

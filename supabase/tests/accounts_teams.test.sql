@@ -148,7 +148,7 @@ select pg_temp.team(:'aster', :'falcons') ->> 'inviteCode' as code \gset
 select is(
   pg_temp.team(:'aster', :'falcons') - 'id' - 'inviteCode',
   '{"name": "Falcons", "timeZone": "America/Denver", "isCaptain": true,
-    "players": [{"name": "Aster", "isCaptain": true, "isYou": true, "missPoints": 0, "subAppearances": 0}]}',
+    "players": [{"name": "Aster", "isCaptain": true, "isYou": true}]}',
   'TEAM-1 TEAM-6: they are its captain and first player, and it has the name and time zone they gave'
 );
 select matches(
@@ -171,7 +171,7 @@ select is(
   pg_temp.team(:'bramble', :'falcons') - 'id',
   '{"name": "Falcons", "timeZone": "America/Denver", "isCaptain": false, "players": [
     {"name": "Aster", "isCaptain": true, "isYou": false},
-    {"name": "Bramble", "isCaptain": false, "isYou": true, "missPoints": 0, "subAppearances": 0},
+    {"name": "Bramble", "isCaptain": false, "isYou": true},
     {"name": "Clover", "isCaptain": false, "isYou": false}]}',
   'TEAM-4 TEAM-7: a player sees everyone in the order they joined, and not the invite code'
 );

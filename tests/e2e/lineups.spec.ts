@@ -208,6 +208,9 @@ test("LOCK-8 LOCK-11 ACC-4 a place becomes open when someone leaves before the s
   await page.reload();
   await expectLineup(page, "Setter Marlowe Outside Juniper Open Middle Bramble Former player Opposite Clover");
   await expect(main(page)).not.toContainText("Poppy");
+  await captain.reload();
+  await expect(main(captain)).toContainText("Former player");
+  await expect(main(captain), "nothing can be done about it anymore").not.toContainText(HAS_LEFT);
   await expect(main(page)).not.toContainText("Not coming");
 });
 
@@ -328,13 +331,19 @@ test("LOCK-9 PREF-5 the roster shows a player their own miss points and sub coun
   const starters = { Bramble: "outside", Clover: "outside", Dahlia: "middle", Elder: "middle", Fern: "opposite", Heather: "libero" };
   const first = { Juniper: COMING, Marlowe: wants("Setter", "Libero"), Aster: wants("Setter", "Middle"), ...others };
   const { juniper, marlowe, team, game } = await closedGame(first, 60);
-  await lockGame(game, { Juniper: "setter", Marlowe: "outside sub", Aster: "middle sub", ...starters });
-  const second = await nextGame(juniper, team, { Juniper: COMING, Marlowe: COMING, ...others }, 90);
-  await lockGame(second, { Juniper: "setter", Marlowe: "outside sub", ...starters });
-
   const captain = await newPerson();
   await Promise.all([putSession(page.context(), marlowe.session), putSession(captain.context(), juniper.session)]);
   const path = tabPath(team, "Roster");
+  // Here the job is always switched off. Then the roster is as it was before there were lineups.
+  for (const person of [page, captain]) {
+    await person.goto(path);
+    await expect(main(person)).toContainText("Players (9)");
+    await expect(main(person), "without any lineup").not.toContainText(/miss point|never a sub/i);
+  }
+
+  await lockGame(game, { Juniper: "setter", Marlowe: "outside sub", Aster: "middle sub", ...starters });
+  const second = await nextGame(juniper, team, { Juniper: COMING, Marlowe: COMING, ...others }, 90);
+  await lockGame(second, { Juniper: "setter", Marlowe: "outside sub", ...starters });
   await page.goto(path);
   await expect(list(page, "Marlowe"), "neither game has started").toContainText(NEVER);
   await expect(main(page)).toContainText(POINTS_NOTE, { useInnerText: true });

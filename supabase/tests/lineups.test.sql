@@ -650,6 +650,22 @@ select is(
   'ERROR clears_answers, true', 'SCH-3: another day is refused without the captain''s "yes", and keeps the lineup'
 )
 from (values (null::boolean), (false)) arguments (clears);
+-- What the site needs for its question.
+create function pg_temp.asked_about(captain uuid, team text, game text, new_day date) returns jsonb language plpgsql as $$
+declare
+  result text;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('role', 'authenticated', 'sub', captain)::text, true);
+  perform public.save_game(team::uuid, game::uuid, new_day, '19:00', 'Main gym', null, null);
+  return '"moved"';
+exception when others then
+  get stacked diagnostics result = pg_exception_detail;
+  return result;
+end $$;
+select is(
+  pg_temp.asked_about(:'lily', :'crows', :'later', :'day'::date + 1), '{"answerCount": 4, "hasLineup": true}',
+  'SCH-3: the refusal says how many answers there are, and that there is a lineup'
+);
 -- In part 2, the captain can add someone who never answered.
 create function pg_temp.move_without_answers(captain uuid, team text, game text, new_day date) returns text language plpgsql as $$
 declare
@@ -687,6 +703,26 @@ select is(
   pg_temp.lock(:'later', 'Quince setter, Lily outside, Nettle outside') || ', ' || pg_temp.lineup(:'quince', :'later'),
   'ok, setter Quince (you), outside Lily, outside Nettle, middle Olive, middle Poppy', 'SCH-3 LOCK-3: when they do, it gets a new lineup'
 );
+-- Its tries for the old day don't count on the new one.
+create function pg_temp.tries_after(captain uuid, team text, new_day date, start_time time) returns text language plpgsql as $$
+declare
+  game text := pg_temp.due_game(team, '3 hours');
+  result text;
+begin
+  perform pg_temp.move_to(game, new_day);
+  update public.games set lock_tries = 5 where id::text = game;
+  result := pg_temp.save(captain, team, game, new_day, start_time, false);
+  result := concat_ws(', ', result, (select lock_tries from public.games where id::text = game));
+  result := concat_ws(', ', result, pg_temp.save(captain, team, game, new_day + 1, start_time, false));
+  result := concat_ws(', ', result, (select lock_tries from public.games where id::text = game));
+  raise exception 'undo';
+exception when others then
+  return case sqlerrm when 'undo' then result else 'ERROR ' || sqlerrm end;
+end $$;
+select is(
+  pg_temp.tries_after(:'lily', :'crows', :'day'::date + 5, '20:00'), 'ok, 5, ok, 0',
+  'SCH-3 LOCK-2: another day sets the count of tries back to 0, and another time that day doesn''t'
+);
 -- A stored "no lineup" goes too.
 select pg_temp.due_game(:'crows', '4 hours') as empty \gset
 select is(
@@ -716,10 +752,10 @@ declare
 begin
   perform pg_temp.move_to(game, new_day);
   return concat_ws(
-    ', ', result, pg_temp.save(captain, team, game, new_day, '02:30'), pg_temp.stored(game) = before,
-    pg_temp.save(captain, team, game, new_day, '01:30'), pg_temp.stored(game) = before,
-    pg_temp.save(captain, team, game, new_day, '00:00'), pg_temp.stored(game) = before, pg_temp.state(captain, game),
-    pg_temp.save(captain, team, game, new_day - 1, '23:59'), pg_temp.save(captain, team, game, new_day - 1, '23:59', true), pg_temp.has_none(game)
+    ', ', result, pg_temp.save(captain, team, game, new_day, '02:30'), (pg_temp.stored(game) = before)::text,
+    pg_temp.save(captain, team, game, new_day, '01:30'), (pg_temp.stored(game) = before)::text,
+    pg_temp.save(captain, team, game, new_day, '00:00'), (pg_temp.stored(game) = before)::text, pg_temp.state(captain, game),
+    pg_temp.save(captain, team, game, new_day - 1, '23:59'), pg_temp.save(captain, team, game, new_day - 1, '23:59', true), pg_temp.has_none(game)::text
   );
 end $$;
 select pg_temp.add(:'crows', :'moss', 30) \g /dev/null

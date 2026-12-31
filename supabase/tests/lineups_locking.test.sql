@@ -554,18 +554,26 @@ begin
 end $$;
 select pg_temp.new_key() as key \gset
 select pg_temp.due(key) from keys \g /dev/null
+-- Teams take turns. The oldest one comes first, whenever its game starts.
+create function pg_temp.age_team(game text, days integer) returns text language sql as $$
+  update public.teams set created_at = now() - make_interval(days => days) where id = (select team_id from public.games where id::text = game)
+  returning name
+$$;
+select pg_temp.age_team(game, case name when 'late' then 14 when 'added second' then 13 when 'early' then 12 else 11 end) from queue \g /dev/null
 select is(
   pg_temp.next_due(:'key', 8),
-  'early, added first, added second, late, early, added first, added second, late',
-  'LOCK-2: due games come by their start, and then by when they were added. One that comes back goes behind the others'
+  'late, added second, early, added first, late, added second, early, added first',
+  'LOCK-2: teams take turns, and those without a turn go by their age. A game that comes back waits for the other teams'
 );
 select is(
   pg_temp.as_owner('select string_agg(distinct lock_tries::text, '', '') from public.games where id::text in (select game from queue)'),
   '2', 'LOCK-2: each time counts as a try, but not a call with a wrong key'
 );
 insert into queue select 'new', pg_temp.due_game(pg_temp.new_team(pg_temp.new_account('Captain of new')), '5 hours');
+select pg_temp.age_team(game, 10) from queue where name = 'new' \g /dev/null
 select is(
-  pg_temp.next_due(:'key', 4), 'new, new, early, added first', 'LOCK-2: the fewest tries come first, so a game that fails never holds up others'
+  pg_temp.next_due(:'key', 6), 'new, late, added second, early, added first, new',
+  'LOCK-2: a team without a turn gets one, but not a second one because its game has fewer tries'
 );
 update public.games g set cancelled_at = now() from queue q where q.game = g.id::text and q.name in ('added first', 'new');
 update public.games g set starts_at = now() from queue q where q.game = g.id::text and q.name = 'added second';
@@ -578,12 +586,59 @@ select is(
   'LOCK-3: neither is one that has a stored "no lineup"'
 );
 
--- A team's later game waits for its earlier one, but not after 3 tries (M-10). The games of other
--- teams never wait. All games of the queue so far are over.
+-- A team with very many games gets no more turns than one with a single game. All games of the
+-- queue so far are over.
+delete from queue;
+select pg_temp.new_team(pg_temp.new_account('Captain of many')) as many \gset
+insert into queue select 'many', pg_temp.due_game(:'many', make_interval(mins => 60 + number)) from generate_series(1, 55) number;
+insert into queue select 'one', pg_temp.due_game(pg_temp.new_team(pg_temp.new_account('Captain of one')), '9 hours');
+select pg_temp.age_team(game, case name when 'many' then 12 else 11 end) from queue \g /dev/null
+select is(
+  pg_temp.next_due(:'key', 6), 'many, one, many, one, many, one', 'LOCK-2: a team with 55 due games doesn''t delay another team''s game'
+);
+update public.games g set cancelled_at = now() from queue q where q.game = g.id::text;
+
+-- Moving a game to another day and back gives its team no extra turn, although its tries are
+-- back at 0.
+delete from queue;
+select pg_temp.new_account('Captain of moving') as mover \gset
+select pg_temp.new_team(:'mover') as moving \gset
+insert into queue values ('moving', pg_temp.due_game(:'moving', '1 hour')),
+  ('other', pg_temp.due_game(pg_temp.new_team(pg_temp.new_account('Captain of still')), '9 hours'));
+select pg_temp.age_team(game, case name when 'moving' then 12 else 11 end) from queue \g /dev/null
+-- Back on the first day, its answers have closed again.
+create function pg_temp.away_and_back(captain uuid, team text) returns text language plpgsql as $$
+declare
+  old public.games := (select g from public.games g where g.id::text = (select game from queue where name = 'moving'));
+  result text := pg_temp.run(captain, format(
+    'save_game(%L, %L, %L, %L, ''Main gym'', null, null, true)', team, old.id, old.day + 5, old.start_time));
+begin
+  update public.games set (day, start_time, starts_at, answers_close_at) = (old.day, old.start_time, old.starts_at, old.answers_close_at)
+  where id = old.id;
+  return concat_ws(' ', result, (select lock_tries from public.games where id = old.id));
+end $$;
+create function pg_temp.keep_moving(key text, captain uuid, team text, times integer) returns text language plpgsql as $$
+declare
+  result text[] := '{}';
+begin
+  for turn in 1..times loop
+    result := result || pg_temp.next_due(key, 1) || pg_temp.away_and_back(captain, team);
+  end loop;
+  return array_to_string(result, ', ');
+end $$;
+select is(
+  pg_temp.keep_moving(:'key', :'mover', :'moving', 4), 'moving, ok 0, other, ok 0, moving, ok 0, other, ok 0',
+  'LOCK-2 SCH-3: a team that keeps moving its game away and back doesn''t delay another team''s game'
+);
+update public.games g set cancelled_at = now() from queue q where q.game = g.id::text;
+
+-- A team's later game waits for its earlier one, until that has been fetched 5 times (M-10). The
+-- games of other teams never wait.
 delete from queue;
 select pg_temp.new_team(pg_temp.new_account('Captain of two')) as pair \gset
 insert into queue values ('second', pg_temp.due_game(:'pair', '2 hours')), ('first', pg_temp.due_game(:'pair', '1 hour')),
   ('other', pg_temp.due_game(pg_temp.new_team(pg_temp.new_account('Captain of another')), '3 hours'));
+select pg_temp.age_team(game, case name when 'other' then 11 else 12 end) from queue \g /dev/null
 create function pg_temp.next_due_when(key text, times integer, name text, change text) returns text language plpgsql as $$
 declare
   result text;
@@ -598,8 +653,7 @@ select is(
   pg_temp.next_due_when(:'key', 3, 'first', change), order_then, format('M-10 LOCK-2: %s', what)
 )
 from (values
-  ('lock_tries = 2', 'second waits', 'other, other, first'),
-  ('lock_tries = 3', 'second doesn''t wait', 'second, other, second'),
+  ('lock_tries = 3', 'second waits', 'first, other, first'),
   ('cancelled_at = now()', 'second doesn''t wait', 'second, other, second'),
   ('starts_at = now()', 'second doesn''t wait', 'second, other, second'),
   ('starts_at = now() + interval ''150 minutes''', 'first waits', 'second, other, second'),
@@ -607,11 +661,19 @@ from (values
   ('starts_at = now() + interval ''2 hours'', created_at = now() + interval ''1 day''', 'first waits', 'second, other, second')
 ) moments (change, outcome, order_then)
 cross join lateral (values (format('with "%s" for the first game, the %s', change, outcome))) texts (what);
+-- From then on, the team's turns have to reach the second one too, whichever of the two comes first.
 select is(
-  pg_temp.next_due(:'key', 12), 'first, other, first, other, first, second, second, second, other, first, second, other',
-  'M-10 LOCK-2: a later game waits until its team''s earlier one has failed 3 times. Meanwhile, other teams get their turn'
+  pg_temp.next_due_when(:'key', 2, 'first', 'lock_tries = 4') || ' / '
+    || (pg_temp.next_due_when(:'key', 4, 'first', 'lock_tries = 5') ~ 'second'),
+  'first, other / true', 'M-10 LOCK-2: with 4 tries for the first game the second waits, and with 5 it gets a turn'
+);
+select is(
+  pg_temp.next_due(:'key', 10) || ' / ' || (pg_temp.next_due(:'key', 4) ~ 'second'),
+  'first, other, first, other, first, other, first, other, first, other / true',
+  'M-10 LOCK-2: a later game waits until its team''s earlier one has been fetched 5 times. Meanwhile, other teams get their turn'
 );
 update public.games set lock_tries = 0 where id::text in (select game from queue);
+update public.games g set cancelled_at = now() from queue q where q.game = g.id::text and q.name = 'other';
 select is(
   pg_temp.next_due(:'key', 1) || ', ' || pg_temp.lock((select game from queue where name = 'first')) || ', ' || pg_temp.next_due(:'key', 1),
   'first, ok, second', 'M-10 LOCK-3: once the earlier one has locked, the later one is next'
@@ -770,7 +832,7 @@ begin
   before := pg_temp.stored(game);
   return concat_ws(
     ', ', pg_temp.save_lineup(key, game, found ->> 'stamp', good), pg_temp.save_lineup(key, game, found ->> 'stamp', turned),
-    pg_temp.save_lineup(pg_temp.new_key(), game, 'another stamp', '"nonsense"'), pg_temp.stored(game) = before,
+    pg_temp.save_lineup(pg_temp.new_key(), game, 'another stamp', '"nonsense"'), (pg_temp.stored(game) = before)::text,
     coalesce(pg_temp.fetch(key, game) ->> 'id', 'not due')
   );
 end $$;

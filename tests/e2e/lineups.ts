@@ -171,9 +171,15 @@ export async function lockGame(game: Game, plan: Plan = {}) {
 /** Whether a game has locked, and how many places are taken and open, such as "true 5 0". */
 export const storedLineup = ({ id }: Game) =>
   runAsOwner(`
-    select concat_ws(' ', l.has_lineup, count(p.game_id) filter (where p.user_id is not null), count(p.game_id) filter (where p.is_open))
+    select concat_ws(' ', l.has_lineup::text, count(p.game_id) filter (where p.user_id is not null), count(p.game_id) filter (where p.is_open))
     from public.lineups l left join public.lineup_players p using (game_id)
     where l.game_id = '${id}' group by l.game_id, l.has_lineup`);
+
+/** Who plays where, by name, such as "Ana outside, Ben outside sub". */
+export const storedPlaces = ({ id }: Game) =>
+  runAsOwner(`
+    select string_agg(concat_ws(' ', p.display_name, l.position, case when l.is_sub then 'sub' end), ', ' order by p.display_name)
+    from public.lineup_players l join public.profiles p using (user_id) where l.game_id = '${id}'`);
 
 /** Does what the job in the database does for a site. Gives back the status. */
 export async function askToLock(site: string, body: string, method = "POST"): Promise<number> {
