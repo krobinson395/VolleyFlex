@@ -96,7 +96,7 @@ test("ACC-1 TEAM-4 QUAL-2 a double tap doesn't join a team or sign out", async (
   await pressTooSoon(page, "Sign out");
   await expectSignedIn(page, "Marlowe");
   expect(await inviteCookies(context)).toEqual([]);
-  await expect(heading(page, "Your account")).toBeVisible();
+  await expect(heading(page, "Dashboard")).toBeVisible();
   await expect(main(page)).toContainText("You're not on a team yet.");
   await page.clock.runFor(1000);
   await signOutButton(page).click();
@@ -222,7 +222,7 @@ test("TEAM-2 TEAM-5 QUAL-1 a double tap doesn't remove anyone, hand over the tea
   await page.clock.runFor(1000);
   await button(page, "Leave team").tap();
   await page.clock.runFor(1000);
-  await doubleTap(page, button(page, "Yes, leave"), isThere(heading(page, "Your account")));
+  await doubleTap(page, button(page, "Yes, leave"), isThere(heading(page, "Dashboard")));
   await pressTooSoon(page, "Sign out");
   await expectSignedIn(page, "Juniper");
   await keepPressing(page, () => link(page, "Create a team").click({ force: true, timeout: 2000 }));
@@ -252,7 +252,7 @@ test("TEAM-9 QUAL-1 a double tap doesn't press anything in the form for deleting
   await button(page, "Delete team").tap();
   await wordField(page).fill("DELETE");
   await page.clock.runFor(1000);
-  await doubleTap(page, sendDeletion(page), isThere(heading(page, "Your account")));
+  await doubleTap(page, sendDeletion(page), isThere(heading(page, "Dashboard")));
   await pressTooSoon(page, "Sign out");
   await expectSignedIn(page, "Juniper");
   expect(await storedTeams(juniper)).not.toContain(team.id);

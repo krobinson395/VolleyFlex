@@ -25,8 +25,10 @@ export const CHOICE_LABELS: Record<Choice, string> = {
   fill: "Fill (any position)",
 };
 
+export type Choices = Pick<Entry, "firstChoice" | "secondChoice">;
+
 /** Such as "Setter, then Fill (any position)". */
-export function describeChoices({ firstChoice, secondChoice }: Entry): string {
+export function describeChoices({ firstChoice, secondChoice }: Choices): string {
   const first = CHOICE_LABELS[firstChoice];
   return secondChoice ? `${first}, then ${CHOICE_LABELS[secondChoice]}` : first;
 }
@@ -74,8 +76,8 @@ export const TICK_FOR_THEM = "Tick this box to confirm they're 18 or older.";
 
 const MAX_NAME_LENGTH = 40;
 
-const isChoice = (value: string): value is Choice =>
-  (CHOICES as readonly string[]).includes(value);
+const isChoice = (value: unknown): value is Choice =>
+  (CHOICES as readonly unknown[]).includes(value);
 
 export function nameError(name: string, isOwn: boolean): string | undefined {
   if (name === "") return isOwn ? "Enter your name." : "Enter a name.";
@@ -87,6 +89,32 @@ export function nameError(name: string, isOwn: boolean): string | undefined {
   if (!/[\p{L}\p{Nd}]/u.test(name)) return "Include at least one letter or number.";
 }
 
+export type ChoiceErrors = Partial<Record<keyof Choices, string>>;
+
+/** Reads the first and second choice from a form. See `readEntry`. */
+export function readChoices(
+  form: FormData,
+  isOwn = true,
+): { choices: Choices; errors: null } | { choices: null; errors: ChoiceErrors } {
+  const [first, second] = [form.get("firstChoice"), form.get("secondChoice")];
+  if (!isChoice(first)) {
+    return { choices: null, errors: { firstChoice: "Choose a position, or Fill." } };
+  }
+  // The form hides the second choice for Fill, but may still send it.
+  if (first === "fill") {
+    return { choices: { firstChoice: first, secondChoice: null }, errors: null };
+  }
+  if (!isChoice(second)) {
+    const secondChoice = "Choose a second position, or Fill.";
+    return { choices: null, errors: { secondChoice } };
+  }
+  if (second === first) {
+    const secondChoice = `Choose something different from ${isOwn ? "your" : "the"} first choice.`;
+    return { choices: null, errors: { secondChoice } };
+  }
+  return { choices: { firstChoice: first, secondChoice: second }, errors: null };
+}
+
 /**
  * Reads the join form, or the host's form for someone else. Anyone can send
  * anything here, so fields may be missing, unknown or files. The database checks
@@ -96,36 +124,15 @@ export function readEntry(
   form: FormData,
   isOwn = true,
 ): { entry: Entry; errors: null } | { entry: null; errors: EntryErrors } {
-  const text = (field: string) => {
-    const value = form.get(field);
-    return typeof value === "string" ? value : "";
-  };
-  const name = text("name").trim();
-  const first = text("firstChoice");
-  const second = text("secondChoice");
-
-  const errors: EntryErrors = {};
+  const entered = form.get("name");
+  const name = typeof entered === "string" ? entered.trim() : "";
   const badName = nameError(name, isOwn);
-  if (badName) errors.name = badName;
-  if (!isChoice(first)) {
-    errors.firstChoice = "Choose a position, or Fill.";
-  } else if (first !== "fill") {
-    if (!isChoice(second)) {
-      errors.secondChoice = "Choose a second position, or Fill.";
-    } else if (second === first) {
-      errors.secondChoice = `Choose something different from ${isOwn ? "your" : "the"} first choice.`;
-    }
+  const { choices, errors } = readChoices(form, isOwn);
+  if (badName || errors) {
+    return { entry: null, errors: { ...(badName && { name: badName }), ...errors } };
   }
-  if (Object.keys(errors).length > 0) return { entry: null, errors };
-
   return {
-    entry: {
-      name,
-      firstChoice: first as Choice,
-      // The form hides the second choice for Fill, but may still send it.
-      secondChoice: first === "fill" ? null : (second as Choice),
-      willingToSub: form.has("willingToSub"),
-    },
+    entry: { name, ...choices, willingToSub: form.has("willingToSub") },
     errors: null,
   };
 }

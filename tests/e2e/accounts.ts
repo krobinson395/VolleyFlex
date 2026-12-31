@@ -2,7 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { combineChunks, createChunks, stringFromBase64URL, stringToBase64URL } from "@supabase/ssr";
 import { expect, type BrowserContext, type Page, type Request } from "@playwright/test";
-import { button, field, runAsOwner } from "./pickup";
+import { button, field, main, runAsOwner } from "./pickup";
 import { accountsSettings, accountsSite, databaseUrl } from "./sites";
 
 export const NOT_SIGNED_IN = "You're not signed in. Please try again.";
@@ -109,6 +109,9 @@ export async function readSession(context: BrowserContext): Promise<AccountSessi
   return JSON.parse(stringFromBase64URL(value!.slice("base64-".length)));
 }
 
+/** What leads to /account, on the home page and on every other account page. */
+export const toDashboard = (page: Page) =>
+  main(page).getByRole("link", { name: "Dashboard", exact: true }).or(button(page, "Dashboard"));
 export const googleButton = (page: Page) => button(page, "Sign in with Google");
 export const signOutButton = (page: Page) => button(page, "Sign out");
 export const nameField = (page: Page) => page.getByRole("textbox");

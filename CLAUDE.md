@@ -18,8 +18,8 @@ The main session is the coordinator. It plans the work, briefs the agents, and r
 4. **Review.** Save the full diff to `.review/diff.patch` and give the `reviewer` agent that path and the requirement IDs. Don't pass on the builder's explanation.
 5. **Try it.** For anything with a screen, the `tester` uses the feature in a browser. This can run beside the review.
 6. **Fix.** The builder fixes confirmed findings, then the review repeats for the fixes. After 3 rounds, stop and ask the owner.
-7. **Check everything.** Once the feature is finished, the `tester` runs `npm run check` on the exact code for the pull request. Failures go back to the builder.
-8. **Merge.** Open a pull request and summarize it for the owner. **Only the owner approves merging.**
+7. **Open a pull request** and summarize it for the owner. GitHub runs every check on it, so don't run `npm run check` here as well. Before that, run only the tests for what changed, types, lint and the build. Failures on GitHub go back to the builder.
+8. **Merge** once GitHub's checks pass. **Only the owner approves merging.**
 
 Run one builder at a time. Two check runs at once collide, because they share a port and a build folder. Run a security review as well for anything involving sign-in, access rules or personal data.
 
@@ -40,7 +40,7 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 |---|---|
 | `npm ci` | Install the exact package versions |
 | `npm run dev` | Run the site locally at http://localhost:3000 |
-| `npm run check` | Run every check below, when a feature is finished. Rebuilds the local database first, wiping its data |
+| `npm run check` | Run every check below. GitHub does this on every pull request, so it's rarely needed here. Rebuilds the local database first, wiping its data |
 | `npm run check:quick` | The same, but with only the browser tests tagged `@quick`, at phone width. For frequent use |
 | `npm run typecheck` | Check types |
 | `npm run lint` | Check code style and common mistakes |

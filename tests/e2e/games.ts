@@ -1,6 +1,7 @@
-// Shared steps for the browser tests of the schedule. See docs/design/schedule.md.
+// Shared steps for the browser tests of the schedule and of players' answers. See
+// docs/design/schedule.md.
 import { randomUUID } from "node:crypto";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { newAccount, putSession, type Account } from "./accounts";
 import { button, expectFieldError, main, runAsOwner } from "./pickup";
 import { callAs, joinTeam, newTeam, teamPath, type Team } from "./teams";
@@ -12,6 +13,11 @@ export const GAME_CHANGED =
   'This game has changed since you opened it, so nothing was saved. Press "Cancel" to see how it is now.';
 export const ADDED_AND_CHANGED =
   "This game was already added, and has changed since. Nothing was saved. Check the team's games.";
+/** What a player is told when the game isn't on the day anymore that their answer was for. */
+export const HAS_MOVED =
+  "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
+/** What a player is told when their answer came too late. */
+export const NOW_CLOSED = "Answers for this game are closed.";
 export const MAYBE_ADDED =
   "We got no answer. The game may have been added. Trying again here is safe. Before you start over, check the team's games.";
 
@@ -66,19 +72,45 @@ export function shownTime(time: string) {
 export const shown = ({ day, time }: Clock, zone = DENVER) =>
   `${shownDay(day, zone)}, ${shownTime(time)}`;
 
+/** When the page says that answers close, unless 8:00 AM that day has passed. */
+export function closing({ day, time }: Clock, zone = DENVER) {
+  const early = (hours: number) => `${String(hours).padStart(2, "0")}:${time.slice(3)}`;
+  const hours = Number(time.slice(0, 2)) - 2;
+  let closes = { day, time: "08:00" };
+  if (time < "10:00") {
+    closes = hours < 0 ? { day: addDays(day, -1), time: early(hours + 24) } : { day, time: early(hours) };
+  }
+  return `Answers close ${shown(closes, zone)}.`;
+}
+/** Checks what the page of a game says once it takes no answers anymore. */
+export async function expectClosed(page: Page) {
+  await expect(main(page)).toContainText(
+    "Answers are closed. Your captain decides who plays where.",
+    { useInnerText: true },
+  );
+  await expect(main(page)).not.toContainText("Answers close ");
+}
+
+const gameArgs = (team: Team, game: Game) => ({
+  p_team_id: team.id,
+  p_game_id: game.id,
+  p_day: game.day,
+  p_start_time: game.time,
+  p_location: game.location,
+  p_opponent: game.opponent ?? null,
+  p_notes: game.notes ?? null,
+});
 /** Adds a game without the website, or changes it if it has the ID of one. */
 export async function newGame(captain: Account, team: Team, details: Partial<Game> = {}): Promise<Game> {
   const game = { id: randomUUID(), day: dayIn(20), time: "19:00", location: "Main gym", ...details };
-  await callAs(captain, "save_game", {
-    p_team_id: team.id,
-    p_game_id: game.id,
-    p_day: game.day,
-    p_start_time: game.time,
-    p_location: game.location,
-    p_opponent: game.opponent ?? null,
-    p_notes: game.notes ?? null,
-  });
+  await callAs(captain, "save_game", gameArgs(team, game));
   return game;
+}
+/** Moves a game to another day without the website, as after "Yes, move it". */
+export async function moveGame(captain: Account, team: Team, game: Game, day: string): Promise<Game> {
+  const moved = { ...game, day };
+  await callAs(captain, "save_game", { ...gameArgs(team, moved), p_clears_answers: true });
+  return moved;
 }
 export const cancelGame = (captain: Account, { id }: Game) =>
   callAs(captain, "cancel_game", { p_game_id: id });
@@ -187,7 +219,9 @@ export async function expectFilled(page: Page, details: Partial<Details>) {
 
 /** Checks what it says beside a field that isn't right. */
 export async function expectMistake(page: Page, name: keyof typeof LABELS, message: string) {
-  const target = gameField(page, name);
+  await expectSaidBeside(gameField(page, name), message);
+}
+export async function expectSaidBeside(target: Locator, message: string) {
   // The answer can take a moment, and the last one can still be there until then.
   const isSaid = () =>
     target.evaluate((element) =>
@@ -196,7 +230,7 @@ export async function expectMistake(page: Page, name: keyof typeof LABELS, messa
         .map((id) => document.getElementById(id)?.textContent)
         .join(" "),
     );
-  await expect.poll(isSaid, `beside "${LABELS[name]}"`).toContain(message);
+  await expect.poll(isSaid, "beside the field").toContain(message);
   await expectFieldError(target);
 }
 
@@ -205,15 +239,19 @@ export const openForm = async (page: Page) => {
   await expect(gameForm(page)).toBeVisible();
 };
 
-export type Setting = { page: Page; juniper: Account; team: Team; game: Game };
+export type Setting = { page: Page; juniper: Account; marlowe: Account; team: Team; game: Game };
 
 /**
  * Each gets the page of a game, in a team of its own, all in the same browser. At most 10,
- * because nobody can lead more teams.
+ * because nobody can lead more teams. Juniper is the captain, and Marlowe the other player.
  */
-export async function openEach(page: Page, cases: ((setting: Setting) => Promise<void>)[]) {
+export async function openEach(
+  page: Page,
+  cases: ((setting: Setting) => Promise<void>)[],
+  as: "Juniper" | "Marlowe" = "Juniper",
+) {
   const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  await putSession(page.context(), juniper.session);
+  await putSession(page.context(), (as === "Juniper" ? juniper : marlowe).session);
   await Promise.all(
     cases.map(async (steps) => {
       const team = await newTeam(juniper);
@@ -221,7 +259,7 @@ export async function openEach(page: Page, cases: ((setting: Setting) => Promise
       const game = await newGame(juniper, team);
       const one = await page.context().newPage();
       await one.goto(gamePath(team, game.id));
-      await steps({ page: one, juniper, team, game });
+      await steps({ page: one, juniper, marlowe, team, game });
     }),
   );
 }
@@ -237,17 +275,18 @@ export async function askToCancel(page: Page) {
   return button(page, "Yes, cancel it");
 }
 
-/** Checks what the page of a game says about it. */
+/** Checks what the page of a game says about it, apart from when answers close. */
 export async function expectGame(page: Page, game: Details, zone = DENVER) {
   for (const text of [game.location, shownTime(game.time), ...(game.opponent ? [game.opponent] : [])]) {
     await expect(main(page)).toContainText(text);
   }
   await expect
-    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " "))
+    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " ").replace(/Answers close [^.]*\./, ""))
     .toContain(shownDay(game.day, zone));
 }
-/** Players can't answer before part 2, so a page that mentions answers would confuse them. */
-export const expectNothingAboutAnswers = (page: Page) => expect(main(page)).not.toContainText(/answer/i);
+/** The way back to the team's games, whether it is a link or a button. */
+export const backToTeam = (page: Page) =>
+  main(page).getByRole("link", { name: "Back to team", exact: true }).or(button(page, "Back to team"));
 /** Checks that the page of a game has none of the captain's buttons. */
 export async function expectNoButtons(page: Page) {
   for (const name of ["Change game", "Cancel game"]) await expect(button(page, name)).toHaveCount(0);
@@ -270,3 +309,137 @@ export async function expectGames(page: Page, games: string[][]) {
   }
 }
 export const pastGames = (page: Page) => main(page).getByText(/^Past games/).first();
+
+export const FILL = "Fill (any position)";
+export type Position = "Setter" | "Outside" | "Middle" | "Opposite" | "Libero" | typeof FILL;
+export type Answer = { isComing: boolean; first?: Position; second?: Position; sub?: boolean };
+
+const stored = (position?: Position) =>
+  position === FILL ? "fill" : (position?.toLowerCase() ?? null);
+/** Answers without the website. */
+export const saveAnswer = (player: Account, { id, day }: Game, { isComing, first, second, sub }: Answer) =>
+  callAs(player, "save_answer", {
+    p_game_id: id,
+    p_day: day,
+    p_is_coming: isComing,
+    p_first_choice: stored(first),
+    p_second_choice: stored(second),
+    p_willing_to_sub: sub ?? false,
+  });
+export const COMING: Answer = { isComing: true, first: FILL };
+export const NOT_COMING: Answer = { isComing: false };
+
+/** Has everyone on a team who hasn't answered say that they are coming, or that they aren't. */
+export const answerForOthers = ({ id }: Game, { isComing, first, second, sub }: Answer) => {
+  const choice = (position?: Position) => (position ? `'${stored(position)}'` : "null");
+  return runAsOwner(`
+    insert into public.game_answers (game_id, team_id, user_id, is_coming, first_choice, second_choice, willing_to_sub, answered_at)
+    select g.id, g.team_id, m.user_id, ${isComing}, ${choice(first)}, ${choice(second)}, ${sub ?? false}, now()
+    from public.games g join public.team_members m on m.team_id = g.team_id
+    where g.id = '${id}' and not exists (select from public.game_answers a where a.game_id = g.id and a.user_id = m.user_id)`);
+};
+
+/** What is stored for a game, such as "Juniper fill, Marlowe setter libero sub, Aster no". */
+export const storedAnswers = ({ id }: Game) =>
+  runAsOwner(`
+    select string_agg(p.display_name || case when a.is_coming then '' else ' no' end
+      || concat(' ' || a.first_choice, ' ' || a.second_choice) || case when a.willing_to_sub then ' sub' else '' end,
+      ', ' order by m.joined_at, m.user_id)
+    from public.game_answers a join public.profiles p using (user_id)
+    left join public.team_members m on m.user_id = a.user_id and m.team_id = a.team_id
+    where a.game_id = '${id}'`);
+
+export const IS_COMING = "I'm coming";
+export const CANT_COME = "I can't come";
+export const WILLING = "I'm willing to be a sub";
+/** The form for the reader's own answer, and the button that sends it. */
+export const answerForm = (page: Page) =>
+  main(page).locator("form").filter({ has: page.getByLabel(IS_COMING, { exact: true }) });
+export const answerField = (page: Page, label: string) =>
+  answerForm(page).getByLabel(label, { exact: true });
+export const sendAnswer = (page: Page) => answerForm(page).locator("button:not([type=button])");
+
+/** Fills in the form for an answer. */
+export async function fillAnswer(page: Page, { isComing, first, second, sub }: Answer) {
+  await answerField(page, isComing ? IS_COMING : CANT_COME).check();
+  if (first) await answerField(page, "First choice").selectOption({ label: first });
+  if (second) await answerField(page, "Second choice").selectOption({ label: second });
+  if (sub !== undefined) await answerField(page, WILLING).setChecked(sub);
+}
+/** Checks what is filled in, and that nothing else is asked. `null` for no choice at all. */
+export async function expectAnswerFilled(page: Page, answer: Answer | null) {
+  const chosen = async (label: string) =>
+    answerField(page, label).evaluate((select: HTMLSelectElement) => select.selectedOptions[0]?.text);
+  await expect(answerField(page, IS_COMING)).toBeChecked({ checked: answer?.isComing === true });
+  await expect(answerField(page, CANT_COME)).toBeChecked({ checked: answer?.isComing === false });
+  const isAsked = { "First choice": answer?.first, "Second choice": answer?.second };
+  for (const [label, position] of Object.entries(isAsked)) {
+    if (position) await expect.poll(() => chosen(label), label).toBe(position);
+    else await expect(answerField(page, label), label).toBeHidden();
+  }
+  if (answer?.sub === undefined) await expect(answerField(page, WILLING)).toBeHidden();
+  else await expect(answerField(page, WILLING)).toBeChecked({ checked: answer.sub });
+}
+export async function answer(page: Page, answer: Answer) {
+  await fillAnswer(page, answer);
+  await sendAnswer(page).click();
+  await expectOwnAnswer(page, answer);
+}
+
+/** What a saved answer says, such as "Setter, then Fill (any position)". */
+export const describeChoices = ({ first, second }: Answer) => (second ? `${first}, then ${second}` : first!);
+/** Checks that the page shows someone's own answer, instead of the form. */
+export async function expectOwnAnswer(page: Page, answer: Answer) {
+  await expect(answerForm(page)).toHaveCount(0);
+  await expect(main(page)).toContainText(answer.isComing ? "You're coming" : "You're not coming");
+  await expect(main(page)).not.toContainText(answer.isComing ? "You're not coming" : "You're coming");
+  if (answer.isComing) await expect(main(page)).toContainText(describeChoices(answer));
+}
+
+type List = "Coming" | "Not coming" | "No answer yet" | "No answer";
+/**
+ * Checks the lists of names: which ones there are, in this order, with everything that they
+ * say about each player, such as "Marlowe You". So that anything else about someone fails.
+ */
+export async function expectLists(page: Page, lists: [List, string[]][]) {
+  const seen = () =>
+    main(page).evaluate((root) => {
+      const isTitle = (element: Element) =>
+        /^(Coming|Not coming|No answer yet|No answer)( \(\d+\))?$/.test(element.textContent!.trim());
+      const titles = [...root.querySelectorAll("*")].filter(
+        (one) => isTitle(one) && ![...one.children].some(isTitle) && one.checkVisibility(),
+      );
+      const rows = [...root.querySelectorAll("li")];
+      const isBetween = (row: Element, before: Element, after?: Element) =>
+        Boolean(before.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        !(after && after.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return titles.map((title, index) => {
+        const names = rows
+          .filter((row) => isBetween(row, title, titles[index + 1]))
+          .map((row) => row.innerText.replace(/\s+/g, " ").trim())
+          .filter((name) => name !== "Nobody yet.");
+        const text = title.textContent!.trim();
+        // Without anyone it can say "Coming (0)" or just "Coming".
+        return [names.length > 0 ? text : text.replace(" (0)", ""), names];
+      });
+    });
+  const expected = lists.map(([title, names]) => [
+    names.length > 0 ? `${title} (${names.length})` : title,
+    names,
+  ]);
+  await expect.poll(seen).toEqual(expected);
+  await expect(main(page).getByText("Nobody yet.", { exact: true })).toHaveCount(
+    lists.some(([title, names]) => title === "Coming" && names.length === 0) ? 1 : 0,
+  );
+}
+
+/** What is asked before a game moves to another day. */
+export const movingQuestion = (answers: string) =>
+  `Moving this game to another day clears ${answers}, and everyone has to answer again.`;
+export const YES_MOVE = "Yes, move it";
+
+/** The places that "Location" suggests. The browser's own list can't be seen from here. */
+export const suggestions = (page: Page) =>
+  gameField(page, "location").evaluate((input: HTMLInputElement) =>
+    [...(input.list?.options ?? [])].map((option) => option.value),
+  );

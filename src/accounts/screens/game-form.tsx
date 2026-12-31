@@ -1,10 +1,12 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useRef, useState, type ComponentProps } from "react";
+import { startTransition, useId, useRef, useState, type ComponentProps } from "react";
 import { inputStyle } from "@/pickup/screens/styles";
+import { describeClearing } from "../answers";
 import { addGame, changeGame } from "../game-actions";
 import {
+  CLEARS_ANSWERS,
   gameContent,
   gamePath,
   readGame,
@@ -12,21 +14,30 @@ import {
   type GameErrors,
 } from "../games";
 import { tabPath } from "../teams";
-import { AccountForm, type About } from "./account-form";
+import { AccountForm, type About, type FormQuestion } from "./account-form";
 
 type Field = keyof GameErrors;
 const contentOf = (data: FormData) => readGame(data).content;
 /** What the fields start with. */
 type Start = Partial<Pick<Game, Field>>;
 
+/** What to ask before a move clears this many answers. */
+const askAbout = (answerCount: number): FormQuestion => ({
+  text: describeClearing(answerCount),
+  name: CLEARS_ANSWERS,
+  labels: { yes: "Yes, move it", waiting: "Moving…", no: "Go back" },
+});
+
 interface AddProps {
   userId: string;
   teamId: string;
   start: Start;
+  /** Where the team has played, to suggest. */
+  places: string[];
 }
 
 /** Adds a game, and then opens it. */
-export function AddGameForm({ userId, teamId, start }: AddProps) {
+export function AddGameForm({ userId, teamId, start, places }: AddProps) {
   const router = useRouter();
   // The same for as long as the form is open, so that trying again after a lost answer
   // never adds a second game.
@@ -42,7 +53,7 @@ export function AddGameForm({ userId, teamId, start }: AddProps) {
       send={async (data, lost) => {
         const id = (gameId.current ??= crypto.randomUUID());
         const known = lost.map(contentOf);
-        const { isAdded, wasAdded, ...problem } = await addGame(
+        const { isAdded, wasAdded, clears, ...problem } = await addGame(
           userId,
           teamId,
           id,
@@ -58,6 +69,8 @@ export function AddGameForm({ userId, teamId, start }: AddProps) {
           );
           return { details };
         }
+        // An earlier try added it, on another day, and someone has answered since.
+        if (clears) return { question: askAbout(clears) };
         // As part of the form's action, which keeps the button from working again until
         // the game is there. Not `push`, because Back shouldn't lead to the sent form.
         if (isAdded) startTransition(() => router.replace(gamePath(teamId, id)));
@@ -74,7 +87,7 @@ export function AddGameForm({ userId, teamId, start }: AddProps) {
         </p>
       }
     >
-      {(about) => <GameFields about={about} start={start} />}
+      {(about) => <GameFields about={about} start={start} places={places} />}
     </AccountForm>
   );
 }
@@ -82,18 +95,26 @@ export function AddGameForm({ userId, teamId, start }: AddProps) {
 interface ChangeProps {
   userId: string;
   game: Game;
+  places: string[];
   onClose: () => void;
 }
 
 /** Changes a game, or moves it. Goes inside an `Opening`. */
-export function ChangeGameForm({ userId, game, onClose }: ChangeProps) {
+export function ChangeGameForm({ userId, game, places, onClose }: ChangeProps) {
   // Something else on the page can load a newer one while the form is open.
   const [start] = useState(game);
   return (
     <AccountForm<Field>
-      send={(data, lost) => {
+      send={async (data, lost) => {
         const known = [gameContent(start), ...lost.map(contentOf)];
-        return changeGame(userId, start.teamId, start.id, known, data);
+        const { clears, ...result } = await changeGame(
+          userId,
+          start.teamId,
+          start.id,
+          known,
+          data,
+        );
+        return clears ? { question: askAbout(clears) } : result;
       }}
       onSaved={onClose}
       onCancel={onClose}
@@ -102,13 +123,20 @@ export function ChangeGameForm({ userId, game, onClose }: ChangeProps) {
       todo="save"
       outcome="nothing was saved"
     >
-      {(about) => <GameFields about={about} start={start} />}
+      {(about) => <GameFields about={about} start={start} places={places} />}
     </AccountForm>
   );
 }
 
-function GameFields({ about, start }: { about: About<Field>; start: Start }) {
+interface FieldsProps {
+  about: About<Field>;
+  start: Start;
+  places: string[];
+}
+
+function GameFields({ about, start, places }: FieldsProps) {
   const notes = about("notes");
+  const placesId = useId();
   return (
     <>
       {/* The date it can have at most keeps the year to 4 digits while typing. */}
@@ -124,8 +152,19 @@ function GameFields({ about, start }: { about: About<Field>; start: Start }) {
         label="Start time"
         type="time"
         defaultValue={start.startTime}
+        note="Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM."
       />
-      <GameField field={about("location")} label="Location" defaultValue={start.location} />
+      <GameField
+        field={about("location")}
+        label="Location"
+        list={placesId}
+        defaultValue={start.location}
+      />
+      <datalist id={placesId}>
+        {places.map((place) => (
+          <option key={place} value={place} />
+        ))}
+      </datalist>
       <GameField
         field={about("opponent")}
         label="Opponent (optional)"
@@ -152,9 +191,10 @@ function GameFields({ about, start }: { about: About<Field>; start: Start }) {
 interface FieldProps extends ComponentProps<"input"> {
   field: ReturnType<About<Field>>;
   label: string;
+  note?: string;
 }
 
-function GameField({ field, label, ...attributes }: FieldProps) {
+function GameField({ field, label, note, ...attributes }: FieldProps) {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={field.attributes.id} className="font-semibold">
@@ -166,6 +206,7 @@ function GameField({ field, label, ...attributes }: FieldProps) {
         {...attributes}
         className={inputStyle}
       />
+      {note && <p className="text-sm text-muted">{note}</p>}
       {field.error}
     </div>
   );

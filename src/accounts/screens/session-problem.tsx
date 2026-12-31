@@ -33,7 +33,7 @@ export function SessionProblem({ problem, isWaiting, maybeDone, todo, outcome }:
         <p className="font-medium text-danger">
           Someone else has signed in since you opened this page, so {outcome}.{" "}
           <a href="/account" className="underline">
-            Open your account
+            Open your dashboard
           </a>
         </p>
       )}

@@ -1,8 +1,22 @@
-// What opens on "Manage team" never scrolls the page under someone's finger. See "Rules" in
-// docs/design/running-a-team.md. The clock stands still, so each tap comes at an exact moment.
+// What opens on "Manage team", or on the page of a game, never scrolls the page under someone's
+// finger. See "Rules" in docs/design/running-a-team.md. The clock stands still, so each tap
+// comes at an exact moment.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { newAccount, putSession } from "./accounts";
 import { openWithClock } from "./breaking";
+import {
+  dayIn,
+  fillGame,
+  gameField,
+  gamePath,
+  newGame,
+  NOT_COMING,
+  openForm,
+  saveAnswer,
+  sendGame,
+  storedAnswers,
+  YES_MOVE,
+} from "./games";
 import { button, main, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
 import { joinTeam, manageButton, managePath, newTeam, storedTeams, wordField } from "./teams";
@@ -33,13 +47,18 @@ async function openPage(newPerson: (options: object) => Promise<Page>) {
 const makeRoom = (page: Page) =>
   page.addStyleTag({ content: `main { padding-block: ${HEIGHT}px !important }` });
 
-/** Scrolls until this is so far from the top, taps it, and gives back a way to tap there again. */
-async function tapAt(page: Page, target: Locator, top: number) {
+/** Scrolls until this is so far from the top. Gives back where it is then. */
+async function scrollTo(target: Locator, top: number) {
   await target.evaluate((element, top) => {
     window.scrollBy({ top: element.getBoundingClientRect().top - top, behavior: "instant" });
   }, top);
-  const { x, y, width, height } = (await target.boundingBox())!;
-  expect(Math.abs(y - top), "where the button is").toBeLessThan(2);
+  const box = (await target.boundingBox())!;
+  expect(Math.abs(box.y - top), "where it is").toBeLessThan(2);
+  return box;
+}
+/** Scrolls until this is so far from the top, taps it, and gives back a way to tap there again. */
+async function tapAt(page: Page, target: Locator, top: number) {
+  const { x, y, width, height } = await scrollTo(target, top);
   const again = () => page.touchscreen.tap(x + width / 2, y + height / 2);
   await again();
   return again;
@@ -162,3 +181,65 @@ test("TEAM-4 TEAM-6 TEAM-9 QUAL-1 nothing that opens on 'Manage team' scrolls th
     });
   }
 });
+
+// The question opens where the form began.
+for (const { what, sends, top } of [
+  { what: "Enter in 'Date' near the bottom of the screen", sends: "Date", top: 690 },
+  { what: "a tap on 'Save' when the form began above the screen", sends: "Save", top: 400 },
+] as const) {
+  test(`SCH-3 QUAL-1 the question about clearing answers comes into view with both its buttons, after ${what}`, async ({
+    newPerson,
+  }) => {
+    const juniper = await newAccount("Juniper");
+    const team = await newTeam(juniper);
+    const game = await newGame(juniper, team);
+    await saveAnswer(juniper, game, NOT_COMING);
+    const page = await newPerson({
+      hasTouch: true,
+      isMobile: true,
+      viewport: { width: 360, height: HEIGHT },
+    });
+    await putSession(page.context(), juniper.session);
+    await openWithClock(page, gamePath(team, game.id), button(page, "Change game"));
+    await makeRoom(page);
+    // Edge moves the page along when the form gets shorter. Not every browser does.
+    await page.addStyleTag({ content: "html { overflow-anchor: none }" });
+    await openForm(page);
+    await page.clock.runFor(1200);
+    await fillGame(page, { day: dayIn(9) });
+
+    const question = main(page).getByText(/^Moving this game to another day/);
+    const [yes, back] = [button(page, YES_MOVE), button(page, "Go back")];
+    if (sends === "Save") {
+      await tapAt(page, sendGame(page), top);
+    } else {
+      await scrollTo(gameField(page, "day"), top);
+      await gameField(page, "day").press("Enter");
+    }
+    await expect(yes).toBeVisible();
+    const start = await scrollTop(page);
+    const cutOff = sends === "Save" ? question : yes;
+    await expect.soft(cutOff, "it is off the screen at first").not.toBeInViewport({ ratio: 1 });
+    await page.clock.runFor(450);
+    await settle(page);
+    expect.soft(await scrollTop(page), "before the half second is over").toBe(start);
+    await page.clock.runFor(100);
+    await expectOnScreen(page, question, yes, back);
+    const space = async () => {
+      const boxes = await Promise.all([yes, back].map((one) => one.boundingBox()));
+      return HEIGHT - Math.max(...boxes.map((box) => box!.y + box!.height));
+    };
+    await expect.poll(space, "the space below the buttons").toBeGreaterThanOrEqual(8);
+    await isWaiting(yes);
+    await isWaiting(back);
+    await page.clock.runFor(350);
+    await settle(page);
+    await isWaiting(yes);
+    await page.clock.runFor(200);
+    await isReady(yes);
+    expect(await storedAnswers(game)).toBe("Juniper no");
+    await yes.tap();
+    await expect(yes).toHaveCount(0);
+    await expect.poll(() => storedAnswers(game)).toBe("");
+  });
+}

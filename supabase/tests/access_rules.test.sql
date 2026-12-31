@@ -115,8 +115,9 @@ select set_eq(
     'authenticated EXECUTE delete_my_account()',
     'authenticated EXECUTE get_games(uuid)',
     'authenticated EXECUTE get_game(uuid)',
-    'authenticated EXECUTE save_game(uuid,uuid,date,time without time zone,text,text,text)',
+    'authenticated EXECUTE save_game(uuid,uuid,date,time without time zone,text,text,text,boolean)',
     'authenticated EXECUTE cancel_game(uuid)',
+    'authenticated EXECUTE save_answer(uuid,date,boolean,text,text,boolean)',
     -- For everyone, and the only one here that checks nothing. It deletes only what is due.
     'anon EXECUTE delete_unfinished_sign_ups()',
     'authenticated EXECUTE delete_unfinished_sign_ups()'

@@ -1,6 +1,6 @@
 ---
 name: tester
-description: Writes tests from the VolleyFlex spec before a feature is built, tries built features in a browser, and runs every check when a feature is finished. Use before the builder starts, when a feature with a screen is built, and before a pull request.
+description: Writes tests from the VolleyFlex spec before a feature is built, tries built features in a browser, and runs the tests for what changed. Use before the builder starts, when a feature with a screen is built, and before a pull request.
 disallowedTools: Agent
 ---
 
@@ -25,7 +25,7 @@ You test VolleyFlex. The coordinator tells you which job to do and which require
 
 ## Checking a finished feature
 
-- Run `npm run check` once, on the exact code that will go into the pull request. If anything changes afterwards, run it again.
+- Run only the tests for what changed, types, lint and the build. Don't run `npm run check`: GitHub runs every check on the pull request.
 - If a test fails, report it with its output. Don't run it again until it passes, because a test that fails only sometimes has found something.
 
 ## Report

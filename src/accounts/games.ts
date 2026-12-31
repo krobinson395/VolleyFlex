@@ -1,9 +1,7 @@
+import type { Answer, ComingPlayer, GameChoices, ListedPlayer } from "./answers";
 import { teamPath } from "./teams";
 
-/**
- * What the database gives back about games, apart from the exact moments. See "Functions" in
- * docs/design/schedule.md.
- */
+/** What the database gives back about games. See "Functions" in docs/design/schedule.md. */
 
 export interface GameSummary {
   id: string;
@@ -17,13 +15,42 @@ export interface GameSummary {
   hasStarted: boolean;
 }
 
+/** A game in the team's schedule. */
+export interface ListedGame extends GameSummary {
+  /** The reader's own answer, or `null` without one. */
+  isComing: boolean | null;
+  comingCount: number;
+}
+
+/** The next game of a team, for the dashboard. */
+export type NextGame = Omit<GameSummary, "isCancelled" | "hasStarted"> &
+  Pick<ListedGame, "isComing">;
+
 export interface Game extends GameSummary {
   teamId: string;
   teamName: string;
   timeZone: string;
   isCaptain: boolean;
   notes: string | null;
+  /** The exact moment. */
+  answersCloseAt: string;
+  areAnswersClosed: boolean;
+  playerCount: number;
+  myAnswer: Answer | null;
+  /** From the reader's latest answer on this team that says they're coming. */
+  lastChoices: GameChoices | null;
+  coming: ComingPlayer[];
+  notComing: ListedPlayer[];
+  noAnswer: ListedPlayer[];
 }
+
+/** Whether players can still answer. The database decides it again when they do. */
+export const takesAnswers = ({
+  isCancelled,
+  hasStarted,
+  areAnswersClosed,
+}: Pick<Game, "isCancelled" | "hasStarted" | "areAnswersClosed">) =>
+  !isCancelled && !hasStarted && !areAnswersClosed;
 
 /** What the captain can change about a game, as text, to compare it with another one. */
 export const gameContent = ({
@@ -66,6 +93,30 @@ export function describeStart(
   return text.replace(/\s([AP]M)$/, "\u00a0$1");
 }
 
+/** When answers for a game close, in the same words. */
+export function describeClosing(
+  { answersCloseAt }: Pick<Game, "answersCloseAt">,
+  timeZone: string,
+): string {
+  // Sweden writes a moment like "2027-01-14 08:00:00".
+  const there = new Date(answersCloseAt).toLocaleString("sv-SE", { timeZone });
+  const [day, startTime] = there.split(" ");
+  return describeStart({ day, startTime }, timeZone);
+}
+
+/**
+ * Every place where a team has played or will play, once, with the one of the latest game
+ * first. Capitals don't make it another place. `games` are by their start.
+ */
+export function placesOf(games: Pick<GameSummary, "location">[]): string[] {
+  const places = new Map<string, string>();
+  for (const { location } of [...games].reverse()) {
+    const key = location.toLowerCase();
+    if (!places.has(key)) places.set(key, location);
+  }
+  return [...places.values()];
+}
+
 /** The date a week after a game, or nothing if that has passed too. */
 export function weekAfter({ day }: Pick<GameSummary, "day">, timeZone: string): string {
   const next = new Date(Date.parse(day) + 7 * 86_400_000).toISOString().slice(0, 10);
@@ -80,8 +131,8 @@ export interface GameErrors {
   notes?: string;
 }
 
-function isDay(text: string): boolean {
-  if (!/^\d{4}-\d\d-\d\d$/.test(text)) return false;
+export function isDay(text: unknown): text is string {
+  if (typeof text !== "string" || !/^\d{4}-\d\d-\d\d$/.test(text)) return false;
   const moment = new Date(`${text}T00:00Z`);
   // February 30 becomes a day in March.
   return !Number.isNaN(moment.getTime()) && moment.toISOString().startsWith(text);
@@ -94,6 +145,9 @@ function textError(text: string, maxLength: number): string | undefined {
 }
 
 const hasLetterOrNumber = (text: string) => /[\p{L}\p{Nd}]/u.test(text);
+
+/** What the form for a game also sends once the captain knows that a move clears answers. */
+export const CLEARS_ANSWERS = "clearsAnswers";
 
 /**
  * Reads the form for a game. Anyone can send anything here, so fields may be missing or
@@ -133,6 +187,8 @@ export function readGame(form: FormData) {
     p_location: location,
     p_opponent: opponent || null,
     p_notes: notes || null,
+    // From the button that says yes to that.
+    p_clears_answers: form.has(CLEARS_ANSWERS),
   };
   return {
     args,

@@ -34,7 +34,7 @@ async function expectOff(page: Page, site: string) {
   await page.goto(site);
   await expect(heading(page, "VolleyFlex")).toBeVisible();
   await expect(page.locator('a[href*="/account"], a[href*="/auth"]')).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText(/sign in|account/i);
+  await expect(page.locator("body")).not.toContainText(/sign in|account|dashboard/i);
 }
 
 /** Presses a button, but only keeps what it sends. Gives back a way to send that. */

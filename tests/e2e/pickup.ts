@@ -282,14 +282,29 @@ export const visibleText = (page: Page) => main(page).innerText();
 
 type Way = "unlocking" | "Back" | "both";
 
+/**
+ * Waits until the scripts of any page have run. React adds its own properties to an element
+ * then, and there is nothing to see for it. Before that, nothing notices "Back".
+ */
+const pageWorks = (page: Page) =>
+  expect
+    .poll(() =>
+      main(page).evaluate((element) =>
+        Object.keys(element).some((key) => key.startsWith("__reactProps$")),
+      ),
+    )
+    .toBe(true);
+
 /** Sends the events a browser sends when someone comes back to a page. */
-export const comeBack = (page: Page, way: Way = "unlocking") =>
-  page.evaluate((way) => {
+export async function comeBack(page: Page, way: Way = "unlocking") {
+  if (way !== "unlocking") await pageWorks(page);
+  await page.evaluate((way) => {
     if (way !== "unlocking") {
       window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
     }
     if (way !== "Back") document.dispatchEvent(new Event("visibilitychange"));
   }, way);
+}
 
 /** Counts what a page sends to the server, apart from opening pages. */
 export function countSent(page: Page) {

@@ -9,12 +9,13 @@ import {
   addDays,
   askToCancel,
   cancelGame,
+  closing,
   dayIn,
+  expectClosed,
   expectFilled,
   expectGame,
   expectGames,
   expectNoButtons,
-  expectNothingAboutAnswers,
   expectTab,
   fillGame,
   GAME_UNAVAILABLE,
@@ -81,13 +82,15 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   const first = { day: dayIn(10), time: "19:00", location: "Main gym", opponent: "Night Owls", notes: "Side door" };
   await toForm(page, "Add a game").click();
   await expect(page).toHaveURL(newGamePath(team));
-  await expectNothingAboutAnswers(page);
+  await expect(main(page)).toContainText(
+    "Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM.",
+  );
   await fillGame(page, first);
   await sendGame(page).dblclick();
   await expect(page).toHaveURL(/\/games\/[\da-f-]{36}$/);
   await expectGame(page, first);
   await expect(main(page)).toContainText("Side door");
-  await expectNothingAboutAnswers(page);
+  await expect(main(page)).toContainText(closing(first));
   const firstPath = new URL(page.url()).pathname;
 
   await addAnother(page);
@@ -110,6 +113,7 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   await sendGame(page).click();
   await expect(gameForm(page)).toHaveCount(0);
   await expectGame(page, moved);
+  await expect(main(page)).toContainText(closing(moved));
 
   await switchTo(player, "Roster");
   await player.getByRole("link", { name: "Refresh", exact: true }).click();
@@ -123,7 +127,7 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   await gameItems(player).nth(1).getByRole("link").first().click();
   await expect(player).toHaveURL(firstPath);
   await expectGame(player, moved);
-  await expectNothingAboutAnswers(player);
+  await expect(main(player)).toContainText(closing(moved));
   await expectNoButtons(player);
   await expect(toForm(player, "Add another game")).toHaveCount(0);
 });
@@ -234,10 +238,13 @@ test("SCH-2 SCH-4 LOCK-1 TEAM-6 games show by the team's clock on a phone set to
   await gameItems(page).nth(1).getByRole("link").first().click();
   await expect(page).toHaveURL(gamePath(team, early.id));
   await expectGame(page, early, PHOENIX);
+  // At 11:00 PM on New Year's Eve, which can be in another year than the game.
+  await expect(main(page)).toContainText(closing(early, PHOENIX));
+  await expect(main(page)).not.toContainText("Answers are closed.");
   // It starts in less than 2 hours, so it takes no answers anymore, but it can still be moved.
   await page.goto(gamePath(team, soon.id));
   await expectGame(page, soon, PHOENIX);
-  await expectNothingAboutAnswers(page);
+  await expectClosed(page);
   await expect(button(page, "Change game")).toBeVisible();
   await page.goto(gamePath(team, hoursAgo.id));
   await expectGame(page, hoursAgo, PHOENIX);
@@ -260,6 +267,7 @@ test("SCH-2 SCH-4 LOCK-1 TEAM-6 games show by the team's clock on a phone set to
   ));
   await page.goto(gamePath(team, early.id));
   await expectGame(page, early, "Pacific/Honolulu");
+  await expect(main(page)).toContainText(closing(early, "Pacific/Honolulu"));
 });
 
 test("SCH-2 TEAM-6 the page of a game names the time zone only until the game starts", async ({

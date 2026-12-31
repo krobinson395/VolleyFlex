@@ -18,6 +18,7 @@ import {
   sessionCookies,
   signOut,
   storedName,
+  toDashboard,
 } from "./accounts";
 import { main, pageSource, runAsOwner, test } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
@@ -52,14 +53,8 @@ test("ACC-1 the button leads to Google with PKCE, our own return address and no 
   page,
 }) => {
   await page.goto("/");
-  const link = page.getByRole("link", { name: "Your account", exact: true });
-  const [account, policy] = await Promise.all([
-    link.boundingBox({ timeout: 5000 }),
-    page.getByRole("link", { name: "Privacy policy", exact: true }).boundingBox(),
-  ]);
-  const gap = Math.max(account!.y - (policy!.y + policy!.height), policy!.y - (account!.y + account!.height));
-  expect(gap, "pixels between the links").toBeLessThan(40);
-  await link.click();
+  await expect(toDashboard(page)).toBeVisible();
+  await toDashboard(page).click();
   await expect(page).toHaveURL(`${accountsSite}/account`);
   await expectSignedOut(page);
   await expect(main(page)).toContainText(

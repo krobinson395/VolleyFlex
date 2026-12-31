@@ -11,14 +11,8 @@ import {
   type Ref,
 } from "react";
 import type { ActionResult } from "../actions";
-import {
-  CHOICE_LABELS,
-  CHOICES,
-  readEntry,
-  unchangedParts,
-  type Entry,
-  type ShownEntry,
-} from "../entry";
+import { readEntry, unchangedParts, type Entry, type ShownEntry } from "../entry";
+import { ChoiceFields, SubField } from "./choice-fields";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
 import { inputStyle, mainButtonStyle, otherButtonStyle } from "./styles";
 import { useCancel, useSending, useUpdates } from "./updates";
@@ -102,11 +96,9 @@ export function EntryForm({
   const labels = LABELS[kind];
   const form = useRef<HTMLFormElement>(null);
   const nameInput = useRef<HTMLInputElement>(null);
-  const firstSelect = useRef<HTMLSelectElement>(null);
   const mainButton = useRef<HTMLButtonElement>(null);
   const ageBox = useRef<HTMLInputElement>(null);
   const [start] = useState(entry);
-  const [firstChoice, setFirstChoice] = useState<string>(start?.firstChoice ?? "");
   /** What the person hasn't changed, so that saving doesn't change it either. */
   const shownEntry = useRef<ShownEntry>(start ? unchangedParts(start, start) : {});
   const { closedMessage, reportClosed, hasLostFocus, needsFocus } = useUpdates();
@@ -142,11 +134,6 @@ export function EntryForm({
   } else if (shown.latest !== latest || shown.purpose !== purpose) {
     setShown({ result, latest, purpose, message: latest });
   }
-
-  useEffect(() => {
-    // Catches a choice made before the page became interactive.
-    if (firstSelect.current) setFirstChoice(firstSelect.current.value);
-  }, []);
 
   const isNew = useRef(true);
   useEffect(() => {
@@ -233,55 +220,15 @@ export function EntryForm({
         {errorText("name")}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <label htmlFor={`${id}-firstChoice`} className="font-semibold">
-          First choice
-        </label>
-        <select
-          {...errorProps("firstChoice")}
-          ref={firstSelect}
-          required
-          defaultValue={start?.firstChoice}
-          onChange={(event) => setFirstChoice(event.target.value)}
-          className={inputStyle}
-        >
-          <ChoiceOptions />
-        </select>
-        {errorText("firstChoice")}
-      </div>
-
-      {/* Hidden rather than removed, so it keeps its answer. */}
-      <div hidden={firstChoice === "fill"} className="flex flex-col gap-2">
-        <label htmlFor={`${id}-secondChoice`} className="font-semibold">
-          Second choice
-        </label>
-        <select
-          {...errorProps("secondChoice")}
-          required
-          defaultValue={start?.secondChoice ?? ""}
-          className={inputStyle}
-        >
-          <ChoiceOptions except={firstChoice} />
-        </select>
-        {errorText("secondChoice")}
-      </div>
-
-      <div className="flex items-center gap-3">
-        <input
-          type="checkbox"
-          id={`${id}-willingToSub`}
-          name="willingToSub"
-          defaultChecked={start?.willingToSub}
-          aria-describedby={`${id}-willingToSub-note`}
-          className="size-6 shrink-0"
-        />
-        <div>
-          <label htmlFor={`${id}-willingToSub`}>{labels.willingToSub}</label>
-          <p id={`${id}-willingToSub-note`} className="text-sm text-muted">
-            There are only subs in a team of 8 or more.
-          </p>
-        </div>
-      </div>
+      <ChoiceFields
+        about={(field) => ({ attributes: errorProps(field), error: errorText(field) })}
+        start={start}
+      />
+      <SubField
+        label={labels.willingToSub}
+        note="There are only subs in a team of 8 or more."
+        isWilling={start?.willingToSub}
+      />
 
       {asksAge && (
         <div className="flex flex-col gap-2">
@@ -343,20 +290,5 @@ export function EntryForm({
         </span>
       </div>
     </form>
-  );
-}
-
-function ChoiceOptions({ except }: { except?: string }) {
-  return (
-    <>
-      <option value="">Choose a position</option>
-      {CHOICES.filter((choice) => choice === "fill" || choice !== except).map(
-        (choice) => (
-          <option key={choice} value={choice}>
-            {CHOICE_LABELS[choice]}
-          </option>
-        ),
-      )}
-    </>
   );
 }

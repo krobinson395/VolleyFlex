@@ -148,6 +148,12 @@ export async function expectPlayers(page: Page, players: [name: string, ...marks
 export const manageTeam = (page: Page) =>
   main(page).getByRole("link", { name: "Manage team", exact: true });
 
+/** Leads the captain of an incomplete team to the invite link. */
+export const invitePlayers = (page: Page) => {
+  const name = { name: "Invite players", exact: true };
+  return main(page).getByRole("link", name).or(main(page).getByRole("button", name));
+};
+
 /** The way back to the players. It has the name of the team, as it is now. */
 export const linkToTeam = (page: Page, name: string) =>
   main(page).getByRole("link", { name, exact: true });

@@ -10,6 +10,7 @@ import {
   putSession,
   saveButton,
   startChangingName,
+  toDashboard,
 } from "./accounts";
 import { expectFieldError, expectFitsLargeText, expectScreenPasses, test } from "./pickup";
 import { accountsSite } from "./sites";
@@ -38,7 +39,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     };
 
     await page.goto("/");
-    await expect(page.getByRole("link", { name: "Your account", exact: true })).toBeVisible();
+    await expect(toDashboard(page)).toBeVisible();
     await expectScreenPasses(page, colorScheme, "The home page with accounts on");
     if (colorScheme === "light") await expectFitsLargeText(page, "The home page with accounts on");
 

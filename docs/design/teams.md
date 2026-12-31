@@ -17,7 +17,7 @@ On 2026-12-30:
 
 Every address starts with `/account`, because that is the only place the sign-in cookies go. As before, these pages are never cached or indexed, send no referrer, and are a 404 while accounts are off.
 
-### Your account: `/account`
+### The dashboard: `/account`
 
 Once the name is saved, it first lists "Your teams", above the name and "Sign out", each with its number of players and "Captain" where that fits, and has the button "Create a team". Without a team it says: "You're not on a team yet. Create one, or open the invite link from your captain."
 
@@ -85,7 +85,7 @@ Only signed-in users can run these. Each finds the person from their session, an
 | Function | What it does |
 |---|---|
 | `create_team(p_name, p_time_zone)` | Creates a team with you as its captain, and gives back its ID |
-| `get_my_teams()` | Lists your teams: ID, name, number of players, and whether you're the captain |
+| `get_my_teams()` | Lists your teams: ID, name, number of players, whether you're the captain, and since there are answers also the time zone and the next game (see "Part 2" in [schedule.md](schedule.md)) |
 | `get_team(p_team_id)` | Gives back the team and its players' names, with who is the captain and which one is you, or null if you're not on it. The invite code is included only for the captain |
 | `get_invite(p_code)` | Gives back the team's name, the captain's name and whether it's full, or null if the code is wrong. Refuses without a finished profile. Includes the team's ID only if you're on it |
 | `join_team(p_code)` | Adds you, and gives back the team's ID |

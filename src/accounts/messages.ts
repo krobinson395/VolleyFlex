@@ -11,5 +11,8 @@ export const TEAM_UNAVAILABLE = "This team isn't available";
 
 export const GAME_UNAVAILABLE = "This game isn't available";
 
+export const GAME_HAS_MOVED =
+  "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
+
 export const hasChangedMessage = (what: "game" | "team") =>
   `This ${what} has changed since you opened it, so nothing was saved. Press "Cancel" to see how it is now.`;

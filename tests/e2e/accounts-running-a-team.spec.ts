@@ -373,7 +373,7 @@ test("TEAM-2 TEAM-5 TEAM-9 when an answer gets lost, trying again is safe", asyn
         await expect(connectionProblem(one)).toBeVisible();
         expect(await players(team)).toBe(what === "deleting" ? "" : marlowe.id);
         await yes.click();
-        await expect(heading(one, "Your account")).toBeVisible();
+        await expect(heading(one, "Dashboard")).toBeVisible();
         await expect(one).toHaveURL("/account");
       }),
     ),

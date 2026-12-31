@@ -5,8 +5,13 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { newAccount, putSession } from "./accounts";
 import { keepPressing, openWithClock } from "./breaking";
 import {
+  answerForm,
+  backToTeam,
   dayIn,
   expectNoButtons,
+  expectOwnAnswer,
+  FILL,
+  fillAnswer,
   fillGame,
   gameField,
   gameForm,
@@ -14,11 +19,15 @@ import {
   newGame,
   newGamePath,
   openForm,
+  saveAnswer,
+  sendAnswer,
   sendGame,
+  storedAnswers,
   storedGames,
   storedLocations,
   switchTo,
   toForm,
+  YES_MOVE,
   type Tab,
 } from "./games";
 import { button, field, heading, main, settle, test } from "./pickup";
@@ -59,15 +68,127 @@ test("SCH-1 QUAL-1 a double tap adds one game, and presses nothing on its page",
   await pressTooSoon(page, "Cancel game", "Change game");
   await expect(button(page, "Yes, cancel it")).toHaveCount(0);
   await expect(gameForm(page)).toHaveCount(0);
-  await keepPressing(page, () =>
-    toForm(page, "Add another game").click({ force: true, timeout: 2000 }),
-  );
+  // The two that are beside each other, near the top.
+  for (const link of [toForm(page, "Add another game"), backToTeam(page)]) {
+    await keepPressing(page, () => link.click({ force: true, timeout: 2000 }));
+  }
   await expect(page).toHaveURL(/\/games\/[\da-f-]{36}$/);
   expect(await storedLocations(team)).toBe("Main gym");
   expect(await storedGames(team)).toBe(added);
   await page.clock.runFor(1000);
   await toForm(page, "Add another game").tap();
   await expect(page).toHaveURL(/\?after=/);
+});
+
+test("SCH-1 SCH-2 QUAL-1 tapping 'Add game' again and again never leads away from the new game", async ({
+  newPerson,
+}) => {
+  const page = await newPerson({ hasTouch: true, isMobile: true });
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  await putSession(page.context(), juniper.session);
+  await openWithClock(page, newGamePath(team), gameForm(page));
+  await fillGame(page, { day: dayIn(9), time: "19:00", location: "Main gym" });
+  await page.clock.runFor(1000);
+  await sendGame(page).tap();
+  await expect(backToTeam(page)).toBeVisible();
+  const address = page.url();
+  expect(address).toMatch(/\/games\/[\da-f-]{36}$/);
+  await keepPressing(page, () => backToTeam(page).click({ force: true, timeout: 2000 }));
+  await expect(page).toHaveURL(address);
+  await page.clock.runFor(1000);
+  await backToTeam(page).tap();
+  await expect(heading(page, "Falcons")).toBeVisible();
+  expect(new URL(page.url()).pathname).toBe(teamPath(team.id));
+});
+
+test("PREF-1 PREF-4 QUAL-1 a double tap saves an answer once, and never opens or closes the form again", async ({
+  newPerson,
+}) => {
+  const page = await newPerson({ hasTouch: true, isMobile: true });
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  const game = await newGame(juniper, team);
+  await putSession(page.context(), juniper.session);
+  await openWithClock(page, gamePath(team, game.id), answerForm(page));
+  await fillAnswer(page, { isComing: true, first: "Setter", second: FILL });
+  await page.clock.runFor(1000);
+  const change = button(page, "Change my answer");
+  let again = await tap(page, sendAnswer(page));
+  await again();
+  await expectOwnAnswer(page, { isComing: true, first: "Setter", second: FILL });
+  await again();
+  await keepPressing(page, () => change.click({ force: true }));
+  await expect(answerForm(page), "Save again and again").toHaveCount(0);
+  await expect(gameForm(page)).toHaveCount(0);
+  await expect(page).toHaveURL(gamePath(team, game.id));
+
+  await page.clock.runFor(1000);
+  again = await tap(page, change);
+  await expect(answerForm(page)).toBeVisible();
+  await again();
+  for (const name of ["Save", "Cancel"]) {
+    await answerForm(page).getByRole("button", { name, exact: true }).click({ force: true });
+  }
+  await settle(page);
+  await expect(answerForm(page), "Change my answer twice").toBeVisible();
+
+  await page.clock.runFor(1000);
+  again = await tap(page, button(page, "Cancel"));
+  await expect(answerForm(page)).toHaveCount(0);
+  await again();
+  await keepPressing(page, () => change.click({ force: true }));
+  await expect(answerForm(page), "Cancel again and again").toHaveCount(0);
+  expect(await storedAnswers(game)).toBe("Juniper setter fill");
+  await page.clock.runFor(1000);
+  await change.tap();
+  await expect(answerForm(page)).toBeVisible();
+});
+
+test("SCH-3 QUAL-1 a double tap never clears the answers for a game", async ({ newPerson }) => {
+  const page = await newPerson({ hasTouch: true, isMobile: true });
+  const juniper = await newAccount("Juniper");
+  const team = await newTeam(juniper);
+  const game = await newGame(juniper, team);
+  await saveAnswer(juniper, game, { isComing: true, first: FILL });
+  const before = await storedGames(team);
+  await putSession(page.context(), juniper.session);
+  await openWithClock(page, gamePath(team, game.id), button(page, "Change game"));
+  await openForm(page);
+  await fillGame(page, { day: dayIn(9) });
+  await page.clock.runFor(1000);
+  const yes = button(page, YES_MOVE);
+  let again = await tap(page, sendGame(page));
+  await expect(yes).toBeVisible();
+  await again();
+  await pressTooSoon(page, YES_MOVE, "Go back");
+  await keepPressing(page, () => yes.click({ force: true }));
+  await expect(yes).toBeVisible();
+  expect(await storedGames(team)).toBe(before);
+
+  await page.clock.runFor(1000);
+  again = await tap(page, button(page, "Go back"));
+  await expect(yes).toHaveCount(0);
+  await again();
+  await keepPressing(page, () => sendGame(page).click({ force: true }));
+  await expect(yes, "Go back again and again").toHaveCount(0);
+  await expect(gameField(page, "day")).toHaveValue(dayIn(9));
+  expect(await storedAnswers(game)).toBe("Juniper fill");
+
+  await page.clock.runFor(1000);
+  await sendGame(page).tap();
+  // The half second only starts once the question is there.
+  await expect(yes).toBeVisible();
+  await page.clock.runFor(1000);
+  again = await tap(page, yes);
+  await again();
+  await expect(gameForm(page)).toHaveCount(0);
+  await again();
+  await pressTooSoon(page, "Change game", "Cancel game");
+  await expect(gameForm(page)).toHaveCount(0);
+  await expect(button(page, "Yes, cancel it")).toHaveCount(0);
+  expect(await storedAnswers(game)).toBe("");
+  expect(await storedLocations(team)).toBe("Main gym");
 });
 
 test("SCH-3 QUAL-1 closing the form for a game with a double tap or Enter twice doesn't open it again", async ({
@@ -85,7 +206,8 @@ test("SCH-3 QUAL-1 closing the form for a game with a double tap or Enter twice 
       await page.clock.runFor(1000);
       let again = () => page.keyboard.press("Enter");
       if (way === "Enter") await gameField(page, "location").press("Enter");
-      else again = await tap(page, button(page, way));
+      // The form for an answer has a "Save" too.
+      else again = await tap(page, gameForm(page).getByRole("button", { name: way, exact: true }));
       await expect(gameForm(page)).toHaveCount(0);
       await again();
       await pressTooSoon(page, "Change game", "Cancel game");
@@ -200,6 +322,7 @@ for (const { name, open, pathTo } of [
 // No form closes on the team's page, but someone can keep tapping "Create team" until it opens.
 for (const [name, tab, leadsTo] of [
   ["Manage team", "Roster", /\/manage$/],
+  ["Invite players", "Roster", /\/manage$/],
   ["Add a game", "Schedule", /\/games\/new$/],
 ] as [string, Tab, RegExp][]) {
   test(`QUAL-1 QUAL-2 "${name}" looks disabled for half a second after a team was created, and then works`, async ({

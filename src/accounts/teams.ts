@@ -1,4 +1,5 @@
 import { nameError } from "@/pickup/entry";
+import type { NextGame } from "./games";
 import { isPlace } from "./time-zones";
 
 /** What the database gives back about teams. See "Functions" in docs/design/teams.md. */
@@ -8,6 +9,9 @@ export interface TeamSummary {
   name: string;
   playerCount: number;
   isCaptain: boolean;
+  timeZone: string;
+  /** `null` without a game that is still to come. */
+  nextGame: NextGame | null;
 }
 
 export interface Team {

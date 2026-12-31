@@ -278,8 +278,8 @@ select is(pg_temp.join_team(:'dahlia', :'new_code'), :'falcons', 'TEAM-4: the ne
 select is(
   (select jsonb_agg(team order by team ->> 'name') from jsonb_array_elements(pg_temp.my_teams(:'dahlia')) team),
   jsonb_build_array(
-    jsonb_build_object('id', :'others'::text, 'name', 'Falcons', 'playerCount', 1, 'isCaptain', true),
-    jsonb_build_object('id', :'falcons'::text, 'name', 'Night Owls', 'playerCount', 4, 'isCaptain', false)
+    jsonb_build_object('id', :'others'::text, 'name', 'Falcons', 'playerCount', 1, 'isCaptain', true, 'timeZone', 'Asia/Kolkata'),
+    jsonb_build_object('id', :'falcons'::text, 'name', 'Night Owls', 'playerCount', 4, 'isCaptain', false, 'timeZone', 'Europe/London')
   ),
   'ACC-3: someone can lead one team and play on another, and sees both'
 );
