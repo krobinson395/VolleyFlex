@@ -24,7 +24,7 @@ interface AreaProps {
 }
 
 /**
- * Goes around everything below the heading of the account page. It stays when the account
+ * Goes around everything below the heading of "Your account". It stays when the account
  * is deleted and the page changes, so it can say so, until the page is opened again.
  */
 export function DeletedArea({ isSignedOut, children }: AreaProps) {

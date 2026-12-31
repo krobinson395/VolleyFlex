@@ -34,7 +34,7 @@ const REFUSALS = new Map<string, ProfileResult>([
 
 /**
  * Gives back the address to send the browser to, which leads to Google. On an invite,
- * `inviteCode` says which one to show on the account page afterwards.
+ * `inviteCode` says which one to show on the dashboard afterwards.
  */
 export async function startSignIn(
   inviteCode?: unknown,
