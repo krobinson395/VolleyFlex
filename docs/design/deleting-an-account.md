@@ -73,4 +73,4 @@ Supabase's documentation doesn't say whether the hosted database lets functions 
 
 - **Database:** each function as a captain, a player, someone without a team, someone without a profile, and a visitor who isn't signed in. Nothing about the person is left in any table, including Supabase's own, and everyone else's data is the same. Unfinished sign-ups just under and over a day old. At the same moment: being made captain, joining a team, being removed, and finishing signing up.
 - **Browser:** a player deletes their account, their team no longer lists them, and signing in again starts from nothing. A captain is sent to their teams first, and can delete the account after handing over. A second device, lost answers and repeated taps. Phone width, light and dark.
-- **On the hosted database, before accounts go live:** the database tests, as for every migration.
+- **On the hosted database:** the database tests, as for every migration.

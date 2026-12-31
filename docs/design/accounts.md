@@ -15,7 +15,7 @@ The emailed sign-in link in ACC-1 comes later, together with the emails in miles
 
 Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has a link "Your account" beside the one to the privacy policy.
 
-They stay off on the live site until the owner switches them on. On 2026-12-30 the owner decided that the privacy policy stays as it is, and that no terms of use, or links to them, are added, because the site is mostly for friends and family. Until accounts are on, sign-ups, Google and every other way to sign in also stay off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
+They have been on for the live site since 2026-12-31 (UTC). On 2026-12-30 the owner decided that the privacy policy stays as it is, and that no terms of use, or links to them, are added, because the site is mostly for friends and family. If accounts are ever switched off again, sign-ups and Google also have to go off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
 
 ## Pickup stays separate
 
@@ -74,7 +74,7 @@ Automated tests can't use a real Google account, so:
 - Browser tests get a session for such a user and put it in the browser's cookies. They check everything after signing in, and that the button leads to the right address with the right details.
 - The main pickup story runs signed out with accounts on, and once signed in, to check that it's the same and that nothing about the account is stored with the entry.
 - The way back from Google is tested with codes that are missing, wrong and used twice.
-- The owner tries the real Google button before accounts go live.
+- The owner tried the real Google button on phones, right after accounts went live.
 
 ## Good to know
 
@@ -86,17 +86,17 @@ Automated tests can't use a real Google account, so:
 
 ## Settings for going live
 
-Accounts stay off until all four steps are done and every line below has been checked. The owner enters all keys, in the dashboards only.
+What the live site needs. The owner enters all keys, in the dashboards only. On 2026-12-31 all database tests passed on the hosted database. The Supabase settings for sign-in, addresses and sessions were compared with this list, except for the old shared secret. The owner set up that one, Google Cloud and Vercel.
 
 | Where | Setting |
 |---|---|
 | Supabase, database | The migrations are loaded, and `npx supabase test db --remote` passes. The Data API exposes only `public` |
-| Supabase, sign-in | Google is the only way to sign in. Email, phone, anonymous and all others are off, and so is linking accounts by hand. "Confirm email" is on, in case email is ever used. New sign-ups are on only from launch |
+| Supabase, sign-in | Google is the only way to sign in. Email, phone, anonymous and all others are off, and so is linking accounts by hand. "Confirm email" is on, in case email is ever used. New sign-ups are on |
 | Supabase, addresses | The site URL is `https://volley-flex.vercel.app`. The only redirect URL is `https://volley-flex.vercel.app/account/callback`, without wildcards |
 | Supabase, sessions | Refresh tokens rotate and reuse is detected, with an interval of 10 seconds. Access tokens last 1 hour. Tokens are signed with an ES256 key, and the old shared secret is revoked |
 | Google Cloud | The only redirect URI is the callback that Supabase shows. Scopes are `openid`, `email` and `profile`. The app is published |
 | Vercel | `ACCOUNTS_ON` is `true`, and `SUPABASE_PUBLISHABLE_KEY` holds the publishable key, never a secret one. Both for Production only |
 
-Then sign out once on Vercel with a session that is over an hour old, and reload. Vercel puts the cookies of the proxy and the page together itself, and only there can we see that signing out wins. If it doesn't, signing out needs an address that the proxy skips.
+Still to do: sign out once on Vercel with a session that is over an hour old, and reload. Then do the same with deleting an account. Vercel puts the cookies of the proxy and the page together itself, and only there can we see that signing out wins. If it doesn't, signing out needs an address that the proxy skips.
 
 Never run `supabase config push`. It would send the settings for local tests to the hosted project, such as passwords and a made-up Google key.
