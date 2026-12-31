@@ -40,8 +40,9 @@ export interface Account<More> {
 export type Read = <T>(name: string, args?: object) => Promise<T | null>;
 
 /**
- * For pages. `null` when nobody is signed in. `readMore` asks for the rest of what the
- * page needs, at the same time as the name, because all of it shares one time limit.
+ * For pages. `null` when nobody is signed in, or their account is gone. `readMore` asks for
+ * the rest of what the page needs, at the same time as the name, because all of it shares
+ * one time limit.
  */
 export async function getAccount<More>(
   readMore: (read: Read) => Promise<More>,
@@ -55,9 +56,12 @@ export async function getAccount<More>(
     return await askSupabase(visitor, async (supabase) => {
       const userId = await findUserId(supabase);
       if (!userId) return null;
+      // A session can outlast its account by up to an hour.
+      let isGone = false;
       const read: Read = async (name, args) => {
         const { data, error, status } = await supabase.rpc(name, args);
-        if (error && error.message !== "no_profile") {
+        if (error?.message === "not_signed_in") isGone = true;
+        else if (error && error.message !== "no_profile") {
           throw new UnreachableError(`${name} failed (status ${status})`);
         }
         return data;
@@ -66,7 +70,7 @@ export async function getAccount<More>(
         read<string>("get_my_profile"),
         readMore(read),
       ]);
-      return { userId, displayName, more };
+      return isGone ? null : { userId, displayName, more };
     });
   } catch (error) {
     if (error instanceof UnreachableError) return "unreachable";

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { expect, type APIResponse, type Locator, type Page, type Route } from "@playwright/test";
-import { button } from "./pickup";
+import { button, settle } from "./pickup";
 import { databaseUrl, pickupSettings } from "./sites";
 
 type Link =
@@ -183,7 +183,9 @@ export async function withCutAnswer(
   stops: "after its headers" | "just before its end",
   steps: (isCut: () => Promise<void>) => Promise<void>,
 ) {
-  let answer: { status: number; headers: Record<string, string>; body: Buffer } | undefined;
+  // The headers are a name, its value, the next name and so on, because an answer can set
+  // several cookies.
+  let answer: { status: number; headers: string[]; body: Buffer } | undefined;
   let isCut = false;
   // Playwright can only give whole answers, so this one comes from a server.
   const server = createServer((_request, response) => {
@@ -198,11 +200,11 @@ export async function withCutAnswer(
   await page.route("**", async (route) => {
     if (!isAction(route) || answer) return route.fallback();
     const response = await route.fetch({ maxRedirects: 0 });
-    const headers = response.headers();
-    // These are about how the whole answer was sent.
-    for (const name of ["content-length", "content-encoding", "transfer-encoding", "connection"]) {
-      delete headers[name];
-    }
+    // The ones left out are about how the whole answer was sent.
+    const headers = response
+      .headersArray()
+      .filter(({ name }) => !/^(content-(length|encoding)|transfer-encoding|connection)$/i.test(name))
+      .flatMap(({ name, value }) => [name, value]);
     answer = { status: response.status(), headers, body: await response.body() };
     await route.continue({ url: `http://127.0.0.1:${port}/` });
   });
@@ -212,6 +214,15 @@ export async function withCutAnswer(
     server.closeAllConnections();
     server.close();
   }
+}
+
+/** Presses every 700 ms. Each press is too soon, because it starts the second again. */
+export async function keepPressing(page: Page, press: () => Promise<unknown>) {
+  for (let count = 0; count < 2; count += 1) {
+    await page.clock.runFor(700);
+    await press();
+  }
+  await settle(page);
 }
 
 /** Stops a page's clock, so that only `page.clock.runFor` moves it. */

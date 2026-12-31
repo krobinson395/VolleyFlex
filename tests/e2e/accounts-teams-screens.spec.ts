@@ -16,8 +16,10 @@ import {
   addTeammates,
   askAbout,
   askToDelete,
+  askToDeleteAccount,
   askToLeave,
   askToReset,
+  expectDeleted,
   FULL,
   INVITED,
   invitePath,
@@ -105,7 +107,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "An invite to someone on the team");
   });
 
-  test(`TEAM-1 TEAM-2 TEAM-3 TEAM-5 TEAM-7 TEAM-9 QUAL-1 QUAL-2 a team's pages fit and are readable in ${colorScheme} mode`, async ({
+  test(`ACC-4 TEAM-1 TEAM-2 TEAM-3 TEAM-5 TEAM-7 TEAM-9 QUAL-1 QUAL-2 a team's pages fit and are readable in ${colorScheme} mode`, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
@@ -138,6 +140,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(main(page)).toContainText(longTeam);
     await expect(main(page)).toContainText("4 players");
     await check(page, "The account page with a team");
+    await button(page, "Delete account").click();
+    await expect(main(page)).toContainText("and then you can delete your account.");
+    await check(page, "The account page of a captain who wants to delete their account");
 
     await page.goto(teamPath(team.id));
     // One player, not "1 more players".
@@ -190,5 +195,16 @@ for (const colorScheme of ["light", "dark"] as const) {
     await openAs(page, outsider, teamPath(team.id));
     await expect(main(page)).toContainText(UNAVAILABLE);
     await check(page, "The page of a team for someone else");
+
+    await openAs(page, player, "/account");
+    const erase = await askToDeleteAccount(page, "remove");
+    await skipPause();
+    await erase.click();
+    await expectFieldError(wordField(page));
+    await check(page, "The form for deleting an account, with a mistake");
+    await wordField(page).fill("delete");
+    await erase.click();
+    await expectDeleted(page);
+    await check(page, "The page after deleting an account");
   });
 }

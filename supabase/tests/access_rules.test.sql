@@ -111,7 +111,11 @@ select set_eq(
     'authenticated EXECUTE leave_team(uuid)',
     'authenticated EXECUTE remove_player(uuid,uuid)',
     'authenticated EXECUTE hand_over_team(uuid,uuid)',
-    'authenticated EXECUTE delete_team(uuid)'
+    'authenticated EXECUTE delete_team(uuid)',
+    'authenticated EXECUTE delete_my_account()',
+    -- For everyone, and the only one here that checks nothing. It deletes only what is due.
+    'anon EXECUTE delete_unfinished_sign_ups()',
+    'authenticated EXECUTE delete_unfinished_sign_ups()'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );

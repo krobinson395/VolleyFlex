@@ -506,10 +506,11 @@ from (values
     'the same player twice')
 ) changes (change, what);
 
--- Deleting an account comes in step 4.
+-- Only the functions in accounts_deleting.test.sql can do this, so that a team can't lose
+-- its captain by accident.
 select matches(
   pg_temp.try_change(format('delete from auth.users where id = %L', account)), 'violates',
-  format('TEAM-1: the account of a %s can''t be deleted yet', who)
+  format('TEAM-1 ACC-4: the account of a %s can''t be deleted directly', who)
 )
 from (values (:'dahlia'::uuid, 'captain'), (:'bramble', 'player')) people (account, who);
 

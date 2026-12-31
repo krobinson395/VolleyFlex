@@ -99,7 +99,3 @@ Refusals: `not_signed_in`, `no_profile`, `invalid_name`, `invalid_time_zone`, `t
 - **Database:** every function as the captain, a player, someone outside the team, someone without a profile, and a visitor who isn't signed in. An old code after a reset, the 14th and 15th player at the same moment, and the limit on teams.
 - **Browser:** two people share a team, and a third can't see it. The whole way from an invite through signing in and choosing a name to the team. Every row of the invite table, phone width, light and dark.
 - **By hand, before accounts go live:** open an invite from a chat app on an iPhone and an Android phone, and join with the real Google button.
-
-## For the privacy policy
-
-The policy for accounts has to say that we store the teams someone is on and when they joined, that everyone on a team sees their name, and that anyone with the invite link sees the captain's.

@@ -48,6 +48,7 @@ interface Props<Field extends string> {
   label: string;
   waitingLabel: string;
   /** See `SessionProblem`. */
+  maybeDone?: string;
   todo: string;
   outcome: string;
   /** What to say instead of the message if nobody can know whether it worked. */
@@ -65,6 +66,7 @@ export function AccountForm<Field extends string>({
   isRisky = false,
   label,
   waitingLabel,
+  maybeDone,
   todo,
   outcome,
   whenLost,
@@ -141,6 +143,7 @@ export function AccountForm<Field extends string>({
         <SessionProblem
           problem={result.problem}
           isWaiting={pending}
+          maybeDone={maybeDone}
           todo={todo}
           outcome={outcome}
         />

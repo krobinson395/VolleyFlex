@@ -211,7 +211,10 @@ select is(
   pg_temp.stored(:'bramble'), 'Aster, adult 5 days, created 6 days', 'ACC-2: other profiles stay'
 );
 -- A session can outlast its account by up to an hour.
-select is(pg_temp.my_name(:'aster'), null, 'QUAL-3: a session whose account is gone gets no profile');
+select is(
+  pg_temp.my_name(:'aster'), 'ERROR not_signed_in',
+  'ACC-4 QUAL-3: a session whose account is gone is refused, unlike an unfinished sign-up'
+);
 select matches(
   pg_temp.save(:'aster', 'Aster'), '^ERROR (?!function)', 'QUAL-3: a session whose account is gone can''t save a profile'
 );

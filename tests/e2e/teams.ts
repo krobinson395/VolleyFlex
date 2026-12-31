@@ -1,7 +1,8 @@
-// Shared steps for the browser tests of teams and invites. See teams.md and
-// running-a-team.md in docs/design.
+// Shared steps for the browser tests of teams and invites, and of deleting. See teams.md,
+// running-a-team.md and deleting-an-account.md in docs/design.
+import { randomUUID } from "node:crypto";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
-import { callSupabase, putSession, type Account } from "./accounts";
+import { callSupabase, expectSignedOut, putSession, type Account } from "./accounts";
 import { button, field, heading, main, runAsOwner, told } from "./pickup";
 
 export const UNAVAILABLE = "This team isn't available";
@@ -28,13 +29,49 @@ export async function newTeam(captain: Account, name = "Falcons"): Promise<Team>
 export const joinTeam = (account: Account, code: string) =>
   callAs(account, "join_team", { p_code: code });
 
-/** Runs statements as someone who is signed in, all in one transaction. */
-export const runAs = ({ id }: Account, statements: string) =>
-  runAsOwner(`begin;
-    select set_config('request.jwt.claims', '{"role": "authenticated", "sub": "${id}"}', true);
-    set local role authenticated;
+/** Runs statements as someone who is signed in, or as a visitor, all in one transaction. */
+export const runAs = (account: Account | "a visitor", statements: string) => {
+  const claims =
+    account === "a visitor" ? { role: "anon" } : { role: "authenticated", sub: account.id };
+  return runAsOwner(`begin;
+    select set_config('request.jwt.claims', '${JSON.stringify(claims)}', true);
+    set local role ${claims.role};
     ${statements};
     commit`);
+};
+
+type Act = [who: Parameters<typeof runAs>[0], call: string];
+
+/**
+ * Runs two of the database's functions at the same moment: the second starts when the first
+ * has done its work, and before that is stored. Gives back what the database refuses for
+ * each, or "done".
+ */
+export function atTheSameMoment(first: Act, second: Act) {
+  const lock = `hashtext('${randomUUID()}')`;
+  const outcome = async ([who, call]: Act, before: string, after: string) => {
+    try {
+      await runAs(who, `${before}; select public.${call}; ${after}`);
+      return "done";
+    } catch (error) {
+      return /ERROR: +(\w+)/.exec(String(error))?.[1];
+    }
+  };
+  return Promise.all([
+    outcome(first, "select 1", `select pg_advisory_xact_lock(${lock}); select pg_sleep(0.5)`),
+    outcome(
+      second,
+      `do $$ begin
+        for i in 1..100 loop
+          exit when not pg_try_advisory_lock(${lock});
+          perform pg_advisory_unlock(${lock});
+          perform pg_sleep(0.02);
+        end loop;
+      end $$`,
+      "select 1",
+    ),
+  ]);
+}
 
 /** What runs one of the captain's functions for the player with this name. */
 async function forPlayer(captain: Account, team: Team, name: string) {
@@ -214,8 +251,8 @@ export async function askToLeave(page: Page, team: string) {
 export const wordField = (page: Page) =>
   page.getByRole("textbox", { name: /^Type .delete. to confirm$/ });
 /** The button in the form, which says the same as the one that opens it. */
-export const sendDeletion = (page: Page) =>
-  page.locator("form").filter({ has: wordField(page) }).getByRole("button", { name: "Delete team", exact: true });
+export const sendDeletion = (page: Page, name = "Delete team") =>
+  page.locator("form").filter({ has: wordField(page) }).getByRole("button", { name, exact: true });
 
 /** Opens the form for deleting a team, and types something in it. */
 export async function askToDelete(page: Page, team: string, word: string) {
@@ -225,3 +262,34 @@ export async function askToDelete(page: Page, team: string, word: string) {
   await wordField(page).fill(word);
   return sendDeletion(page);
 }
+
+/** What a captain is told instead of getting the form for deleting their account. */
+export const stillCaptain = (led: "this team" | "these teams") =>
+  `You lead ${led}. Make someone else the captain or delete the team first, and then you can delete your account.`;
+
+/** Opens the form for deleting an account, and types something in it. */
+export async function askToDeleteAccount(page: Page, word = "delete") {
+  await button(page, "Delete account").click();
+  await expect(main(page)).toContainText(
+    /This permanently deletes your account and your name\b.*\. It can't be undone\./,
+  );
+  await expect(button(page, "Keep my account")).toBeVisible();
+  await wordField(page).fill(word);
+  return sendDeletion(page, "Delete account");
+}
+
+export const deletedMessage = (page: Page) =>
+  main(page).getByText("Your account is deleted.", { exact: true });
+
+export async function expectDeleted(page: Page) {
+  await expect(deletedMessage(page)).toBeVisible();
+  await expectSignedOut(page);
+}
+
+/** The tables that still have something about an account, Supabase's own too. */
+export const placesWith = ({ id, email }: Account) =>
+  runAsOwner(
+    `select string_agg(oid::regclass::text, ', ' order by oid::regclass::text) from pg_class
+     where relnamespace in ('auth'::regnamespace, 'public'::regnamespace) and relkind = 'r'
+       and query_to_xml(format('select * from %s', oid::regclass), true, true, '')::text ~ '${id}|${email}'`,
+  );

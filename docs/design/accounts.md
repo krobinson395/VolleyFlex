@@ -1,6 +1,6 @@
 # Accounts
 
-How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page covers signing in and what every account page shares. Teams are in [teams.md](teams.md).
+How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM and QUAL. This page covers signing in and what every account page shares. Teams are in [teams.md](teams.md), and deleting an account is in [deleting-an-account.md](deleting-an-account.md).
 
 | Step | Requirements |
 |---|---|
@@ -15,7 +15,7 @@ The emailed sign-in link in ACC-1 comes later, together with the emails in miles
 
 Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has a link "Your account" beside the one to the privacy policy.
 
-They stay off on the live site until the owner has approved the terms of use and a privacy policy that covers accounts. Until then, sign-ups, Google and every other way to sign in also stay off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
+They stay off on the live site until the owner switches them on. On 2026-12-30 the owner decided that the privacy policy stays as it is, and that no terms of use, or links to them, are added, because the site is mostly for friends and family. Until accounts are on, sign-ups, Google and every other way to sign in also stay off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
 
 ## Pickup stays separate
 

@@ -1,6 +1,7 @@
-import { nameBoxStyle, otherButtonStyle, subheadingStyle } from "@/pickup/screens/styles";
-import { describePlayerCount, teamPath, type TeamSummary } from "../teams";
+import { otherButtonStyle, subheadingStyle } from "@/pickup/screens/styles";
+import { describePlayerCount, type TeamSummary } from "../teams";
 import { CarefulLink } from "./careful-link";
+import { TeamLink } from "./team-link";
 
 /** The teams someone is on, for their account page. */
 export function TeamList({ teams }: { teams: TeamSummary[] }) {
@@ -14,16 +15,12 @@ export function TeamList({ teams }: { teams: TeamSummary[] }) {
         </p>
       ) : (
         <ul className="flex w-full flex-col gap-3">
-          {teams.map(({ id, name, playerCount, isCaptain }) => (
-            <li key={id}>
-              <p className={nameBoxStyle}>
-                <CarefulLink href={teamPath(id)} className="font-semibold underline">
-                  <bdi>{name}</bdi>
-                </CarefulLink>
-              </p>
+          {teams.map((team) => (
+            <li key={team.id}>
+              <TeamLink team={team} />
               <p className="flex flex-wrap gap-x-4 text-muted">
-                <span>{describePlayerCount(playerCount)}</span>
-                {isCaptain && <span>Captain</span>}
+                <span>{describePlayerCount(team.playerCount)}</span>
+                {team.isCaptain && <span>Captain</span>}
               </p>
             </li>
           ))}

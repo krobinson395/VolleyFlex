@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { CONNECTION_PROBLEM, Problem } from "@/pickup/screens/problem";
 import { startSignIn } from "../actions";
+import { isTooSoon, useIsPaused } from "./moves";
 
 // Google decides how this looks: the words, the logo and every color. See
 // https://developers.google.com/identity/branding-guidelines
@@ -27,16 +28,18 @@ export function GoogleButton({ inviteCode }: Props) {
     },
     {},
   );
+  // It can appear where "Delete account" was.
+  const isPaused = useIsPaused();
   return (
     <form
       action={start}
       onSubmit={(event) => {
-        if (pending) event.preventDefault();
+        if (pending || isTooSoon()) event.preventDefault();
       }}
       className="flex flex-col items-start gap-3"
     >
       {/* Not `disabled`, which would make keyboard users lose their place. */}
-      <button aria-disabled={pending} className={googleStyle}>
+      <button aria-disabled={pending || isPaused} className={googleStyle}>
         <GoogleLogo />
         Sign in with Google
       </button>
