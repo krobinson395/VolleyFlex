@@ -140,9 +140,12 @@ export const addPastGames = ({ id }: Team, count: number) =>
       from (select n, current_date - 1 - n as day from generate_series(1, ${count}) n) days
     ) starts`);
 
-/** Everything that is stored about a team's games. */
+/**
+ * Everything that is stored about a team's games. Not how often the site has tried to make a
+ * lineup, because other tests that do so at the same time also get these games.
+ */
 export const storedGames = ({ id }: Team) =>
-  runAsOwner(`select * from public.games where team_id = '${id}' order by created_at, id`);
+  runAsOwner(`select to_jsonb(g) - 'lock_tries' from public.games g where team_id = '${id}' order by created_at, id`);
 /** Where a team's games are, by their start, such as "Main gym, Side gym". */
 export const storedLocations = ({ id }: Team) =>
   runAsOwner(`select string_agg(location, ', ' order by starts_at, location) from public.games where team_id = '${id}'`);
@@ -314,7 +317,8 @@ export const FILL = "Fill (any position)";
 export type Position = "Setter" | "Outside" | "Middle" | "Opposite" | "Libero" | typeof FILL;
 export type Answer = { isComing: boolean; first?: Position; second?: Position; sub?: boolean };
 
-const stored = (position?: Position) =>
+/** A position as it is in the database. */
+export const stored = (position?: Position) =>
   position === FILL ? "fill" : (position?.toLowerCase() ?? null);
 /** Answers without the website. */
 export const saveAnswer = (player: Account, { id, day }: Game, { isComing, first, second, sub }: Answer) =>

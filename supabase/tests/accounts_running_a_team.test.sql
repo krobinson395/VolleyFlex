@@ -151,7 +151,7 @@ select is(
 select is(
   pg_temp.team(:'bramble', :'falcons') -> 'players',
   '[{"name": "Aster", "isCaptain": true, "isYou": false},
-    {"name": "Bramble", "isCaptain": false, "isYou": true},
+    {"name": "Bramble", "isCaptain": false, "isYou": true, "missPoints": 0, "subAppearances": 0},
     {"name": "Clover", "isCaptain": false, "isYou": false}]',
   'QUAL-3: a player gets no IDs'
 );
@@ -274,7 +274,7 @@ select is(pg_temp.hand_over(:'aster', :'falcons', :'clover_id'), 'ok', 'TEAM-2: 
 select is(
   pg_temp.team(:'aster', :'falcons') - 'id' - 'timeZone',
   '{"name": "Falcons", "isCaptain": false, "players": [
-    {"name": "Aster", "isCaptain": false, "isYou": true},
+    {"name": "Aster", "isCaptain": false, "isYou": true, "missPoints": 0, "subAppearances": 0},
     {"name": "Clover", "isCaptain": true, "isYou": false},
     {"name": "Bramble", "isCaptain": false, "isYou": false}]}',
   'TEAM-2: the old captain is a player then, in the same place, without the invite code and IDs'

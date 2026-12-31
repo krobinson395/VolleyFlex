@@ -68,7 +68,7 @@ The schedule belongs to one team. League-wide features such as standings are out
 - **LOCK-9** Miss points and sub appearances update once, when the game starts, using the latest published lineup.
 - **LOCK-10** The lineup made at lock is published automatically. The captain's later changes, including to attendance and choices, are a draft that only they can see until they press Publish. † Drafts still unpublished when the game starts are discarded.
 - **LOCK-11** If a player leaves the team, is removed, or deletes their account between lock and start, their place is shown as open and the captain is emailed. The captain can fill it or re-run the matching.
-- **LOCK-12** This applies when a team has more than one game on a day. If a game is added, moved, cancelled or marked "not played", or its published lineup changes, any later game that day may have been matched using out-of-date points. The captain is warned about each later game that has locked but not started, and offered a re-run. No lineup changes by itself.
+- **LOCK-12** A lineup can have been matched using points that are out of date by now: because an earlier game that day was added, moved, cancelled or marked "not played", because its published lineup changed, or because a new season has started. If the miss points or sub appearances of anyone in a lineup really differ from those it was matched with, the captain is warned about each such game that has locked but not started, and offered a re-run. No lineup changes by itself.
 - **LOCK-13** If fewer than 5 players are attending after lock, the captain can publish "no lineup". This replaces the published lineup, and players are emailed as for any other published change. Nobody's miss points or sub appearances change for that game. If enough players return before the game starts, the captain can re-run the matching.
 
 ## Notifications
@@ -101,7 +101,7 @@ The schedule belongs to one team. League-wide features such as standings are out
 ## Technology
 
 - Next.js with TypeScript, hosted on Vercel
-- Supabase for the database, sign-in and scheduled jobs. The lock job runs every 5 minutes, because Vercel's free plan runs jobs only once a day
+- Supabase for the database, sign-in and scheduled jobs. The lock job runs every minute, so that it can try again within the 5 minutes of LOCK-2. Vercel's free plan runs jobs only once a day
 - A separate email provider, because Supabase's built-in email only reaches the project's own team. Email to players will probably need a domain
 - The matching engine is plain TypeScript with no dependency on the website or database
 

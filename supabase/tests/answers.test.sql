@@ -169,6 +169,7 @@ select is(
   pg_temp.answers(account, :'first'),
   jsonb_build_object(
     'playerCount', 5, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb,
+    'lineupState', null, 'myPlace', null, 'lineup', null,
     'noAnswer', jsonb_build_array(
       jsonb_build_object('name', 'Aster', 'isYou', account = :'aster'),
       jsonb_build_object('name', 'Bramble', 'isYou', account = :'bramble'),
@@ -206,7 +207,8 @@ select is(
       {"name": "Bramble", "isYou": false, "firstChoice": "setter", "secondChoice": "fill", "willingToSub": false}
     ],
     "notComing": [{"name": "Clover", "isYou": false}],
-    "noAnswer": [{"name": "Elder", "isYou": false}]
+    "noAnswer": [{"name": "Elder", "isYou": false}],
+    "lineupState": null, "myPlace": null, "lineup": null
   }',
   'PREF-5: the captain sees the three lists, and the choices of everyone who is coming'
 );
@@ -215,7 +217,8 @@ select is(
   format('{
     "playerCount": 4, "myAnswer": %s, "lastChoices": %s,
     "coming": [{"name": "Aster", "isYou": false}, {"name": "Bramble", "isYou": %s}],
-    "notComing": [{"name": "Clover", "isYou": %s}], "noAnswer": [{"name": "Elder", "isYou": %s}]
+    "notComing": [{"name": "Clover", "isYou": %s}], "noAnswer": [{"name": "Elder", "isYou": %s}],
+    "lineupState": null, "myPlace": null, "lineup": null
   }', answer, choices, (account = :'bramble')::text, (account = :'clover')::text, (account = :'elder')::text)::jsonb,
   format('PREF-5: a player who %s sees the three lists, and nobody''s choices but their own answer', what)
 )
@@ -371,7 +374,8 @@ select is(
     "playerCount": 4, "myAnswer": null,
     "lastChoices": {"firstChoice": "middle", "secondChoice": "libero", "willingToSub": false},
     "coming": [{"name": "Bramble", "isYou": false}], "notComing": [],
-    "noAnswer": [{"name": "Aster", "isYou": false}, {"name": "Clover", "isYou": false}, {"name": "Elder", "isYou": true}]
+    "noAnswer": [{"name": "Aster", "isYou": false}, {"name": "Clover", "isYou": false}, {"name": "Elder", "isYou": true}],
+    "lineupState": null, "myPlace": null, "lineup": null
   }',
   'SCH-4 PREF-5: the team still sees who had answered for a cancelled game'
 );
@@ -495,7 +499,8 @@ select is(
     "noAnswer": [
       {"name": "Aster", "isYou": true}, {"name": "Bramble", "isYou": false}, {"name": "Clover", "isYou": false},
       {"name": "Elder", "isYou": false}, {"name": "Gorse", "isYou": false}
-    ]
+    ],
+    "lineupState": null, "myPlace": null, "lineup": null
   }',
   'SCH-3: then nobody has answered'
 );
@@ -587,7 +592,8 @@ select is(
 select pg_temp.add(:'falcons', :'bramble', 9) \g /dev/null
 select is(
   pg_temp.answers(:'bramble', :'first') - array['coming', 'notComing', 'playerCount'],
-  '{"myAnswer": null, "lastChoices": null, "noAnswer": [{"name": "Bramble", "isYou": true}]}',
+  '{"myAnswer": null, "lastChoices": null, "noAnswer": [{"name": "Bramble", "isYou": true}],
+    "lineupState": null, "myPlace": null, "lineup": null}',
   'TEAM-5 PREF-1: they come back without any answer or last choices'
 );
 select is(
