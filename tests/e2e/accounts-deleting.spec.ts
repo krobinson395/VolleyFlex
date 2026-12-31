@@ -232,6 +232,7 @@ test("ACC-4 QUAL-3 another device can't see or change anything after the account
   const form = await context.newPage();
   await form.goto(`${accountsSite}/account/teams/new`);
   await field(form, "Team name").fill("Herons");
+  await field(form, "Time zone").selectOption("America/Denver");
   await callAs(marlowe, "delete_my_account");
 
   await sendTeam(form).click();
