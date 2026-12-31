@@ -237,7 +237,9 @@ test("TEAM-2 TEAM-5 QUAL-1 a double tap doesn't remove anyone, hand over the tea
   await page.clock.runFor(1000);
   await doubleTap(page, button(page, "Yes, leave"), isThere(heading(page, "Dashboard")));
   await expectSignedIn(page, "Juniper");
-  await keepPressing(page, () => link(page, "Create a team").click({ force: true, timeout: 2000 }));
+  for (const name of ["Create a team", "Your account"]) {
+    await keepPressing(page, () => link(page, name).click({ force: true, timeout: 2000 }));
+  }
   await expect(page).toHaveURL("/account");
   await page.clock.runFor(1000);
   await link(page, "Create a team").tap();
@@ -267,7 +269,9 @@ test("TEAM-9 QUAL-1 a double tap doesn't press anything in the form for deleting
   await doubleTap(page, sendDeletion(page), isThere(heading(page, "Dashboard")));
   await expectSignedIn(page, "Juniper");
   expect(await storedTeams(juniper)).not.toContain(team.id);
-  await keepPressing(page, () => link(page, "Night Owls").click({ force: true, timeout: 2000 }));
+  for (const name of ["Night Owls", "Your account"]) {
+    await keepPressing(page, () => link(page, name).click({ force: true, timeout: 2000 }));
+  }
   await expect(page).toHaveURL("/account");
   await page.clock.runFor(1000);
   await link(page, "Night Owls").tap();

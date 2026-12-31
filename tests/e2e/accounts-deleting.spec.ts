@@ -42,6 +42,7 @@ import {
   callAs,
   deletedMessage,
   expectDeleted,
+  expectManagesAsPlayer,
   expectPlayers,
   expectRoster,
   handOver,
@@ -89,6 +90,8 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
   await teamLink(page, "Falcons").click();
   await expect(page).toHaveURL(managePath(team.id));
   await (await askAbout(page, "Marlowe", "Make captain")).click();
+  // Following the link sooner would leave the page before it is done.
+  await expectManagesAsPlayer(page);
   await expectRoster(page, "Falcons", [["Juniper", "You"], ["Marlowe", "Captain"]]);
 
   await keepInvite(page.context(), code);

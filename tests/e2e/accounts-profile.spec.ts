@@ -295,7 +295,8 @@ test("ACC-2 'Your account' sends someone without a name to the dashboard first",
   await expectYourAccount(page, ["To see your account, first finish signing up."]);
   await expect(nameField(page)).toHaveCount(0);
   await expect(googleButton(page)).toHaveCount(0);
-  for (const name of ["Change name", "Delete account"]) {
+  // They can sign out on the dashboard.
+  for (const name of ["Change name", "Sign out", "Delete account"]) {
     await expect(button(page, name), name).toHaveCount(0);
   }
   await main(page).getByRole("link", { name: "finish signing up", exact: true }).click();

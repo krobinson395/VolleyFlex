@@ -2,7 +2,7 @@
 // move when something else is pressed. The clock stands still, so the second tap is always
 // too soon. See docs/design/schedule.md.
 import { expect, type Locator, type Page } from "@playwright/test";
-import { newAccount, PROFILE, putSession } from "./accounts";
+import { newAccount, PROFILE, putSession, toProfile } from "./accounts";
 import { keepPressing, openWithClock } from "./breaking";
 import {
   answerForm,
@@ -338,7 +338,7 @@ for (const { name, open, pathTo, expectWorks } of [
   });
 }
 
-test('TEAM-4 QUAL-1 QUAL-2 "Create a team" looks disabled for half a second after "Not now", and then works', async ({
+test('TEAM-4 QUAL-1 QUAL-2 "Create a team" looks disabled for half a second after "Not now", and then works, and "Your account" waits too', async ({
   page,
   context,
 }) => {
@@ -366,6 +366,7 @@ test('TEAM-4 QUAL-1 QUAL-2 "Create a team" looks disabled for half a second afte
   for (const press of [
     () => link.click({ force: true, timeout: 2000 }),
     () => link.press("Enter"),
+    () => toProfile(page).click({ force: true, timeout: 2000 }),
   ]) {
     await page.clock.runFor(450);
     await press();

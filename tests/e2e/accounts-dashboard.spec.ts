@@ -43,6 +43,7 @@ import {
   managePath,
   newTeam,
   openAs,
+  openTeamForm,
   sendTeam,
   teamPath,
 } from "./teams";
@@ -135,7 +136,7 @@ test("ACC-1 ACC-3 TEAM-1 from the home page, someone signs in on the dashboard, 
   await expect(back).toHaveURL("/account");
   await expectDashboard(back);
   await expect(main(back)).toContainText(NO_TEAM);
-  await createTeamButton(back).click();
+  await openTeamForm(back);
   await field(back, "Team name").fill("Falcons");
   await sendTeam(back).click();
   await expect(heading(back, "Falcons")).toBeVisible();

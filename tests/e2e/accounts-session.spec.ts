@@ -22,6 +22,7 @@ import {
   sessionCookies,
   signOutButton,
   SOON,
+  toProfile,
 } from "./accounts";
 import { withBreakableDatabase } from "./breaking";
 import { heading, pageSource, test } from "./pickup";
@@ -183,6 +184,7 @@ test("ACC-1 when Supabase is down, the page soon says so and the person stays si
     await expect(one).toHaveTitle(`${title} | VolleyFlex`);
     await expect(googleButton(one)).toHaveCount(0);
     await expect(signOutButton(one)).toBeVisible();
+    await expect(toProfile(one)).toHaveCount(0);
     expect(await sessionCookies(one.context())).toEqual(cookies);
   };
   await withBreakableDatabase(
