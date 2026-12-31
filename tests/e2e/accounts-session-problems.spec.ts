@@ -22,6 +22,7 @@ import {
 import { withBreakableDatabase } from "./breaking";
 import { test, told } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
+import { askToDeleteAccount, expectDeleted, wordField } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -36,17 +37,22 @@ test("ACC-1 a session that is over leaves no cookies behind", async ({ page, con
   expect(await sessionCookies(context)).toEqual([]);
 });
 
-test("ACC-1 ACC-2 saving, signing in and out and coming back from Google don't wait for long", async ({
+test("ACC-1 ACC-2 ACC-4 saving, deleting, signing in and out and coming back from Google don't wait for long", async ({
   newPerson,
 }, testInfo) => {
   test.slow();
-  const [saving, leaving, returning, entering] = await Promise.all([
+  const [saving, leaving, returning, entering, deleting] = await Promise.all([
+    newPerson(),
     newPerson(),
     newPerson(),
     newPerson(),
     newPerson(),
   ]);
-  const [starting, finished] = await Promise.all([newAccount(), newAccount("Marlowe")]);
+  const [starting, finished, aster] = await Promise.all([
+    newAccount(),
+    newAccount("Marlowe"),
+    newAccount("Aster"),
+  ]);
   await putSession(saving.context(), starting.session);
   await putSession(leaving.context(), finished.session);
   await goToGoogle(returning);
@@ -54,7 +60,7 @@ test("ACC-1 ACC-2 saving, signing in and out and coming back from Google don't w
   const log = await withBreakableDatabase(
     saving,
     testInfo.parallelIndex,
-    async (site, setLink) => {
+    async (site, setLink, address, beforeCalls) => {
       await openAccount(saving, site);
       await nameField(saving).fill("Juniper");
       await adultField(saving).check();
@@ -80,6 +86,17 @@ test("ACC-1 ACC-2 saving, signing in and out and coming back from Google don't w
       await expectSignedOut(entering);
       await putSession(entering.context(), expired(finished.session));
 
+      await putSession(deleting.context(), aster.session);
+      await openAccount(deleting, site);
+      const sendDeletion = await askToDeleteAccount(deleting);
+      await expect(sendDeletion).toBeEnabled();
+
+      setLink("down");
+      const job = await saving.request.get(`${site}/api/delete-unfinished-sign-ups`);
+      expect.soft(job.status(), "the daily job's address").toBe(500);
+      expect.soft(job.headers()["cache-control"]).toContain("no-store");
+      expect(await job.text()).not.toContain(address);
+
       setLink("never answers");
       const back = await returning.context().newPage();
       await Promise.all([
@@ -92,6 +109,9 @@ test("ACC-1 ACC-2 saving, signing in and out and coming back from Google don't w
         googleButton(entering)
           .click()
           .then(() => expect(told(entering, UNREACHABLE)).toBeVisible(SOON)),
+        sendDeletion
+          .click()
+          .then(() => expect(told(deleting, UNREACHABLE)).toBeVisible(SOON)),
         back.goto(`${site}/account/callback?code=8a0df8da-8b20-418f-85d9-d22dd4894f03`, SOON),
       ]);
 
@@ -109,9 +129,20 @@ test("ACC-1 ACC-2 saving, signing in and out and coming back from Google don't w
       await saveButton(saving).click();
       await expectSignedIn(saving, "Juniper");
       expect(await storedName(starting)).toBe("Juniper");
+
+      await expect(wordField(deleting)).toHaveValue("delete");
+      expect(await storedName(aster)).toBe("Aster");
+      expect(await sessionCookies(deleting.context())).not.toEqual([]);
+      // Nothing about signing in or out works after that.
+      beforeCalls((name) => {
+        if (name === "delete_my_account") setLink("sign-in is down");
+      });
+      await sendDeletion.click();
+      await expectDeleted(deleting);
+      expect(await sessionCookies(deleting.context())).toEqual([]);
     },
     accountsSettings,
   );
   expect(log).toContain("Accounts: Supabase took too long");
-  expect(log).not.toMatch(/Juniper|Marlowe|8a0df8da|@example\.com|eyJ/);
+  expect(log).not.toMatch(/Juniper|Marlowe|Aster|8a0df8da|@example\.com|eyJ/);
 });

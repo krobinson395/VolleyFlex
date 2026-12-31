@@ -4,6 +4,7 @@
     { "path": "/api/delete-closed-sessions", "schedule": "0 2 * * *" },
     { "path": "/api/delete-closed-sessions", "schedule": "0 8 * * *" },
     { "path": "/api/delete-closed-sessions", "schedule": "0 14 * * *" },
-    { "path": "/api/delete-closed-sessions", "schedule": "0 20 * * *" }
+    { "path": "/api/delete-closed-sessions", "schedule": "0 20 * * *" },
+    { "path": "/api/delete-unfinished-sign-ups", "schedule": "0 5 * * *" }
   ]
 }

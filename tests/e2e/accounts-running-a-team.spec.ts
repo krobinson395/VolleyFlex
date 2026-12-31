@@ -22,6 +22,7 @@ import {
   askToDelete,
   askToLeave,
   askToReset,
+  atTheSameMoment,
   callAs,
   deleteTeam,
   expectAsked,
@@ -392,15 +393,6 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 two things at the same moment never break the 
       runAs(one, "select public.create_team('Team ' || n, 'America/Denver') from generate_series(1, 9) n"),
     ),
   );
-  /** What the database refuses, or "done". */
-  const outcome = async (account: Account, statements: string) => {
-    try {
-      await runAs(account, statements);
-      return "done";
-    } catch (error) {
-      return /ERROR: +(\w+)/.exec(String(error))?.[1];
-    }
-  };
 
   const gone = "";
   const cases: [first: string, second: string, refusal: string, after: string][] = [
@@ -423,7 +415,7 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 two things at the same moment never break the 
       if (!both.includes("joins")) await joinTeam(people.get(other)!, code);
       const { players } = await callAs(juniper, "get_team", { p_team_id: id });
       const args = `'${id}', '${players[1]?.id}'`;
-      const act = (what: string, before: string, afterwards: string) => {
+      const act = (what: string): Parameters<typeof atTheSameMoment>[0] => {
         const [who, does] = what.split(" ");
         const call = {
           hands: `hand_over_team(${args})`,
@@ -432,25 +424,10 @@ test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 two things at the same moment never break the 
           deletes: `delete_team('${id}')`,
           joins: `join_team('${code}')`,
           creates: "create_team('Herons', 'America/Denver')",
-        }[does];
-        return outcome(people.get(who)!, `${before}; select public.${call}; ${afterwards}`);
+        }[does]!;
+        return [people.get(who)!, call];
       };
-      // The second starts when the first has done its work, and before that is stored.
-      const lock = `hashtext('${id}')`;
-      const outcomes = await Promise.all([
-        act(first, "select 1", `select pg_advisory_xact_lock(${lock}); select pg_sleep(0.5)`),
-        act(
-          second,
-          `do $$ begin
-            for i in 1..100 loop
-              exit when not pg_try_advisory_lock(${lock});
-              perform pg_advisory_unlock(${lock});
-              perform pg_sleep(0.02);
-            end loop;
-          end $$`,
-          "select 1",
-        ),
-      ]);
+      const outcomes = await atTheSameMoment(act(first), act(second));
       expect.soft(outcomes, `${first}, and then ${second}`).toEqual(["done", refusal]);
       const stored = await runAsOwner(`
         select string_agg(p.display_name || case when p.user_id = t.captain_id then ' (captain)' else '' end, ', ' order by p.display_name)

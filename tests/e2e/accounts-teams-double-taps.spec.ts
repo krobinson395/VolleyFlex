@@ -2,7 +2,7 @@
 // something else is pressed. The clock stands still, so the second tap is always too soon.
 import { expect, type Locator, type Page } from "@playwright/test";
 import { adultField, expectSignedIn, nameField, newAccount, putSession, saveButton, signOutButton } from "./accounts";
-import { openWithClock } from "./breaking";
+import { keepPressing, openWithClock } from "./breaking";
 import { button, expectFocusKept, field, heading, main, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
 import {
@@ -31,15 +31,6 @@ test.use({ baseURL: accountsSite });
 /** Presses a button that isn't ready, as a second tap would. */
 async function pressTooSoon(page: Page, name: string) {
   await button(page, name).click({ force: true });
-  await settle(page);
-}
-
-/** Presses every 700 ms. Each press is too soon, because it starts the second again. */
-async function keepPressing(page: Page, press: () => Promise<unknown>) {
-  for (let count = 0; count < 2; count += 1) {
-    await page.clock.runFor(700);
-    await press();
-  }
   await settle(page);
 }
 

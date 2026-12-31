@@ -68,7 +68,3 @@ Refusals: `not_signed_in`, `no_profile`, `team_unavailable` as before, and `is_c
 
 - **Database:** every function as the captain, a player, someone outside the team, someone without a profile, and a visitor who isn't signed in. The old code after removing. At the same moment: handing over while that player leaves or is removed, and joining while the team is deleted.
 - **Browser:** a captain hands over, and the old captain then leaves. A removed player no longer sees the team and can't use the old link. Deleting takes the word, and only that team goes. Two tabs, lost answers and double taps. Phone width, light and dark.
-
-## For the privacy policy
-
-Leaving a team or being removed deletes the record that someone was on it, and deleting a team deletes everything about it. Milestone 6 decides what stays in past lineups.

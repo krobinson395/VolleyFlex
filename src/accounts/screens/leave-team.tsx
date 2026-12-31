@@ -3,10 +3,9 @@
 import { useRouter } from "next/navigation";
 import { startTransition } from "react";
 import { PlayerName } from "@/pickup/screens/player-name";
-import { inputStyle, warningStyle } from "@/pickup/screens/styles";
 import { deleteTeam, leaveTeam, type LeavingResult } from "../team-actions";
 import type { Team } from "../teams";
-import { AccountForm } from "./account-form";
+import { DeleteForm } from "./delete-form";
 import { Opening } from "./opening";
 import { Question } from "./question";
 
@@ -77,48 +76,20 @@ function DeleteTeamForm({ userId, team, onClose }: Props & { onClose: () => void
   const count = team.players.length;
   const forWhom = count === 1 ? "" : ` for ${count === 2 ? "both" : `all ${count}`} players`;
   return (
-    <AccountForm<"word">
-      send={async (data, isRetry) =>
-        String(data.get("word")).trim().toLowerCase() === "delete"
-          ? follow(deleteTeam(userId, team.id, isRetry))
-          : { errors: { word: 'Type the word "delete".' } }
-      }
-      onSaved={onClose}
-      onCancel={onClose}
-      isRisky
+    <DeleteForm
+      confirm={(isRetry) => follow(deleteTeam(userId, team.id, isRetry))}
+      onClose={onClose}
       label="Delete team"
-      waitingLabel="Deleting…"
       cancelLabel="Keep the team"
       todo="delete the team"
       outcome="the team wasn't deleted"
     >
-      {(about) => {
-        const word = about("word");
-        return (
-          <>
-            {/* Once there are games, this also says that they and their lineups go. */}
-            <div className={warningStyle}>
-              <PlayerName
-                before="This permanently deletes "
-                name={team.name}
-                after={`${forWhom}. It can't be undone.`}
-              />
-            </div>
-            <div className="flex flex-col gap-2">
-              <label htmlFor={word.attributes.id} className="font-semibold">
-                Type &quot;delete&quot; to confirm
-              </label>
-              <input
-                {...word.attributes}
-                autoComplete="off"
-                autoCapitalize="none"
-                className={inputStyle}
-              />
-              {word.error}
-            </div>
-          </>
-        );
-      }}
-    </AccountForm>
+      {/* Once there are games, this also says that they and their lineups go. */}
+      <PlayerName
+        before="This permanently deletes "
+        name={team.name}
+        after={`${forWhom}. It can't be undone.`}
+      />
+    </DeleteForm>
   );
 }

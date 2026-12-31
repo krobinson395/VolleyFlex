@@ -26,7 +26,7 @@ import {
   type Session,
 } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
-import { joinTeam, newTeam } from "./teams";
+import { askToDeleteAccount, expectDeleted, joinTeam, newTeam } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -123,6 +123,16 @@ for (const state of ["signed out", "signed in"]) {
     for (const account of accounts) {
       expect(await linksTo(account)).toBe("0");
       expect(await linksTo({ ...account, displayName: teamName })).toBe("0");
+    }
+
+    if (state === "signed in") {
+      player.removeAllListeners("response");
+      await openAccount(player);
+      await (await askToDeleteAccount(player)).click();
+      await expectDeleted(player);
+      await player.goto(joinPath(session));
+      await expect(main(player), "ACC-4: their entry is still there").toContainText("You're playing Setter");
+      expect((await getAsHost(session)).players).toEqual(players);
     }
   });
 }

@@ -2,8 +2,11 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
+/** All except the one for accounts, which is in tests/unit/accounts/daily-job.test.ts. */
 const readJobs = (): { path: string; schedule: string }[] =>
-  JSON.parse(readFileSync("vercel.json", "utf8")).crons;
+  JSON.parse(readFileSync("vercel.json", "utf8")).crons.filter(
+    ({ path }: { path: string }) => path !== "/api/delete-unfinished-sign-ups",
+  );
 
 describe("PICK-6: the daily jobs that delete closed sessions", () => {
   it("are four, and all call an address that is part of the site", () => {

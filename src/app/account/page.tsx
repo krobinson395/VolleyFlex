@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
+import { Fragment } from "react";
 import { readKeptInvite } from "@/accounts/invite-cookie";
 import { UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
+import { DeleteAccount, DeletedArea } from "@/accounts/screens/delete-account";
 import { GoogleButton } from "@/accounts/screens/google-button";
 import { GoogleNote } from "@/accounts/screens/google-note";
 import { InviteDetails, InviteTitle } from "@/accounts/screens/invite";
@@ -89,7 +91,10 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
         {displayName !== null && <TeamList teams={teams ?? []} />}
         {/* The key gives another account a page of its own, instead of this one's open
             form. */}
-        <Profile key={userId} userId={userId} displayName={displayName} />
+        <Fragment key={userId}>
+          <Profile userId={userId} displayName={displayName} />
+          {displayName !== null && <DeleteAccount userId={userId} teams={teams ?? []} />}
+        </Fragment>
       </>
     );
   }
@@ -97,7 +102,7 @@ export default async function AccountPage({ searchParams }: PageProps<"/account"
   return (
     <AccountFrame title="Your account" isAccountPage>
       <AccountHeading state={state}>Your account</AccountHeading>
-      {content}
+      <DeletedArea isSignedOut={account === null}>{content}</DeletedArea>
     </AccountFrame>
   );
 }

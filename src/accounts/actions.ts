@@ -93,6 +93,25 @@ export async function saveProfile(
   return result;
 }
 
+const DELETE_REFUSALS = new Map([["is_captain", { isCaptain: true }]]);
+
+/**
+ * Deletes this person's account for good, and signs them out on this device. If they lead
+ * a team by now, nothing is deleted, and the page changes to show that.
+ */
+export async function deleteAccount(
+  userId: unknown,
+): Promise<Problem & { isDeleted?: boolean; isCaptain?: boolean }> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  const { refused } = await changeAs(userId, "delete_my_account", {}, DELETE_REFUSALS);
+  if (refused && !("isCaptain" in refused)) return refused;
+  // Without asking Supabase to sign out. The session went with the account, and Supabase
+  // would only write about them in its sign-in log again.
+  if (!refused) await forgetSession();
+  refresh();
+  return refused ?? { isDeleted: true };
+}
+
 /** Signs out on this device only, even when Supabase doesn't answer. */
 export async function signOut(): Promise<void> {
   if (!isAccountsOn()) return;
@@ -103,11 +122,16 @@ export async function signOut(): Promise<void> {
   } catch (error) {
     if (!(error instanceof UnreachableError)) throw error;
   } finally {
-    const store = await cookies();
-    for (const { name } of store.getAll().filter(isSignInCookie)) {
-      store.delete({ name, path: COOKIE_PATH });
-    }
-    await forgetInvite();
+    await forgetSession();
   }
   refresh();
+}
+
+/** Removes the session from this device, and the invite that was kept with it. */
+async function forgetSession(): Promise<void> {
+  const store = await cookies();
+  for (const { name } of store.getAll().filter(isSignInCookie)) {
+    store.delete({ name, path: COOKIE_PATH });
+  }
+  await forgetInvite();
 }

@@ -52,6 +52,6 @@ Then:
 - [x] **Before milestone 3 goes live:** put the finished privacy policy on the site, linked from the join form, and limit new sessions and entry changes in the database
 - [x] **Before milestone 3 goes live:** add the Vercel firewall rule that limits requests from one internet address (see "Limits" in [design/pickup.md](design/pickup.md)). A test on the live site was stopped after about 300 requests
 - [x] **Before milestone 3 goes live:** try joining, unlocking, Back and a weak signal on a real iPhone and Android phone. The owner did, and reported that every step worked
-- [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. Extend the privacy policy to cover accounts, and write terms of use
+- [ ] **Before milestone 4:** choose an email provider and get a domain, or start with Google sign-in only. The privacy policy stays as it is, and there are no terms of use, by the owner's choice
 - [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money
