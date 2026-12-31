@@ -14,7 +14,7 @@ interface Props {
   team: Team;
 }
 
-/** Opens the account page once someone isn't on the team anymore. */
+/** Opens the dashboard once someone isn't on the team anymore. */
 function useLeaving() {
   const router = useRouter();
   return async (leaving: Promise<LeavingResult>) => {

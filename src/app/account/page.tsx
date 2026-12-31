@@ -4,12 +4,10 @@ import { readKeptInvite } from "@/accounts/invite-cookie";
 import { UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
-import { DeleteAccount, DeletedArea } from "@/accounts/screens/delete-account";
-import { GoogleButton } from "@/accounts/screens/google-button";
-import { GoogleNote } from "@/accounts/screens/google-note";
+import { CarefulLink } from "@/accounts/screens/careful-link";
 import { InviteDetails, InviteTitle } from "@/accounts/screens/invite";
-import { Profile } from "@/accounts/screens/profile";
-import { SignOutButton } from "@/accounts/screens/sign-out-button";
+import { SignedOut, Unreachable } from "@/accounts/screens/no-account";
+import { SignUp } from "@/accounts/screens/sign-up";
 import { TeamList } from "@/accounts/screens/team-list";
 import { getAccount } from "@/accounts/session";
 import { isAccountsOn } from "@/accounts/supabase";
@@ -25,7 +23,7 @@ const PROBLEMS = new Map<unknown, string>([
   ["unreachable", UNREACHABLE],
 ]);
 
-/** The dashboard: everything about someone's teams, and at the bottom their account. */
+/** The dashboard: everything about someone's teams. New people also finish signing up here. */
 export default async function DashboardPage({ searchParams }: PageProps<"/account">) {
   await connection();
   // proxy.ts already answers with a 404 then. This is in case it ever misses this page.
@@ -43,35 +41,34 @@ export default async function DashboardPage({ searchParams }: PageProps<"/accoun
   let content;
   if (account === "unreachable") {
     state = account;
-    content = (
-      <>
-        <p>{UNREACHABLE}</p>
-        <SignOutButton />
-      </>
-    );
+    content = <Unreachable />;
   } else if (account === null) {
     state = "signed out";
     content = (
       <>
         {problem && <p className="font-medium text-danger">{problem}</p>}
-        <p>
-          An account is for teams that play a season together. You don&apos;t need one for
-          pickup.
-        </p>
-        <GoogleButton />
-        <GoogleNote />
+        <SignedOut />
+      </>
+    );
+  } else if (account.displayName === null) {
+    // Choosing a name comes first.
+    state = "signing up";
+    content = (
+      <>
+        {code !== null && <p>After this, you can join the team you were invited to.</p>}
+        <section className="flex flex-col gap-6">
+          <SignUp userId={account.userId} />
+        </section>
       </>
     );
   } else {
     const { userId, displayName } = account;
     const [teams, invite] = account.more;
-    state = displayName === null ? "signing up" : "signed in";
-    // Without a name, choosing one comes first.
-    const showsInvite = displayName !== null && code !== null;
-    if (showsInvite) state += ` with an invite that is ${inviteState(invite)}`;
+    state = "signed in";
+    if (code !== null) state += ` with an invite that is ${inviteState(invite)}`;
     content = (
       <>
-        {showsInvite && (
+        {code !== null && (
           <section className="flex flex-col gap-3">
             <h2 className={`${subheadingStyle} ${nameBoxStyle}`}>
               <InviteTitle invite={invite} />
@@ -85,17 +82,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/accoun
             />
           </section>
         )}
-        {displayName === null && code !== null && (
-          <p>After this, you can join the team you were invited to.</p>
-        )}
-        {displayName !== null && <TeamList teams={teams ?? []} />}
-        {/* The key gives another account a page of its own, instead of this one's open
-            form. */}
-        <section key={userId} className="flex flex-col gap-6">
-          {displayName !== null && <h2 className={subheadingStyle}>Your account</h2>}
-          <Profile userId={userId} displayName={displayName} />
-          {displayName !== null && <DeleteAccount userId={userId} teams={teams ?? []} />}
-        </section>
+        <TeamList teams={teams ?? []} />
+        <p className="border-t border-muted pt-4">
+          <CarefulLink
+            href="/account/profile"
+            // The padding makes it high enough to tap.
+            className="py-1 text-sm underline"
+          >
+            Your account
+          </CarefulLink>
+        </p>
       </>
     );
   }
@@ -103,7 +99,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/accoun
   return (
     <AccountFrame title="Dashboard" isDashboard>
       <AccountHeading state={state}>Dashboard</AccountHeading>
-      <DeletedArea isSignedOut={account === null}>{content}</DeletedArea>
+      {content}
     </AccountFrame>
   );
 }

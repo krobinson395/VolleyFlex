@@ -2,12 +2,14 @@
 import { expect } from "@playwright/test";
 import {
   adultField,
+  expectProfile,
   expectSignedIn,
   expectSignedOut,
   expired,
   nameField,
   newAccount,
   openAccount,
+  openProfile,
   putSession,
   readSession,
   saveButton,
@@ -18,7 +20,7 @@ import {
 } from "./accounts";
 import { withBreakableDatabase } from "./breaking";
 import { test, told } from "./pickup";
-import { accountsSettings, accountsSite } from "./sites";
+import { accountsSettings } from "./sites";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -66,8 +68,8 @@ test("ACC-1 signing out with an old session leaves no renewed one behind", async
 }) => {
   const { session } = await newAccount("Marlowe");
   await putSession(context, session);
-  await openAccount(page, accountsSite);
-  await expectSignedIn(page, "Marlowe");
+  await openProfile(page);
+  await expectProfile(page, "Marlowe");
   await putSession(context, expired(session));
   await signOutButton(page).click();
   await expectSignedOut(page);

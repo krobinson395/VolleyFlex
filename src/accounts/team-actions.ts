@@ -218,7 +218,7 @@ export async function joinTeam(
   return {};
 }
 
-/** Takes the invite that was kept while signing in off the account page. */
+/** Takes the invite that was kept while signing in off the dashboard. */
 export async function dismissInvite(): Promise<void> {
   if (!isAccountsOn()) return;
   await forgetInvite();

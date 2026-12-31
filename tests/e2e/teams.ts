@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { callSupabase, expectSignedOut, putSession, type Account } from "./accounts";
-import { button, field, heading, main, runAsOwner, told } from "./pickup";
+import { button, field, heading, main, pageWorks, runAsOwner, told } from "./pickup";
 
 export const UNAVAILABLE = "This team isn't available";
 export const INVITED = "You're invited to a team";
@@ -220,9 +220,23 @@ export async function watchCopying(page: Page) {
   return () => page.evaluate(() => document.documentElement.dataset.copied);
 }
 
+/** Presses a button on a page that may have just been opened with a link. */
+async function pressOnceItWorks(page: Page, name: string) {
+  await expect(button(page, name)).toBeVisible();
+  await pageWorks(page);
+  await button(page, name).click();
+}
+
+/** Follows the link on the dashboard to the form for a new team. */
+export async function openTeamForm(page: Page) {
+  await createTeamButton(page).click();
+  await expect(teamForm(page)).toBeVisible();
+  await pageWorks(page);
+}
+
 /** Opens the question about resetting the link. */
 export async function askToReset(page: Page) {
-  await button(page, "Reset invite link").click();
+  await pressOnceItWorks(page, "Reset invite link");
   await expect(main(page)).toContainText(
     "The old link will stop working. Everyone who has joined stays on the team.",
   );
@@ -279,6 +293,7 @@ export const manageButton = (page: Page, player: string) =>
 /** Opens the captain's two choices for a player, unless they are open already. */
 export async function manage(page: Page, player: string) {
   await expect(manageButton(page, player).or(button(page, "Make captain")).first()).toBeVisible();
+  await pageWorks(page);
   if (!(await button(page, "Make captain").isVisible())) await manageButton(page, player).click();
   await expect(button(page, "Make captain")).toBeVisible();
   await expect(button(page, "Remove from team")).toBeVisible();
@@ -300,7 +315,7 @@ export async function askAbout(page: Page, player: string, choice: keyof typeof 
 
 /** Opens the question about leaving. Gives back the button that says yes. */
 export async function askToLeave(page: Page, team: string) {
-  await button(page, "Leave team").click();
+  await pressOnceItWorks(page, "Leave team");
   await expectSays(
     page,
     `Leave ${team}? You won't see the team anymore. To come back, you need an invite link.`,
@@ -317,7 +332,7 @@ export const sendDeletion = (page: Page, name = "Delete team") =>
 
 /** Opens the form for deleting a team, and types something in it. */
 export async function askToDelete(page: Page, team: string, word: string) {
-  await button(page, "Delete team").click();
+  await pressOnceItWorks(page, "Delete team");
   await expect(main(page)).toContainText(new RegExp(`This permanently deletes ${team}\\b.* It can't be undone\\.`));
   await expect(button(page, "Keep the team")).toBeVisible();
   await wordField(page).fill(word);
@@ -330,7 +345,7 @@ export const stillCaptain = (led: "this team" | "these teams") =>
 
 /** Opens the form for deleting an account, and types something in it. */
 export async function askToDeleteAccount(page: Page, word = "delete") {
-  await button(page, "Delete account").click();
+  await pressOnceItWorks(page, "Delete account");
   await expect(main(page)).toContainText(
     /This permanently deletes your account and your name\b.*\. It can't be undone\./,
   );

@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { newAccount, putSession, type Account } from "./accounts";
-import { button, expectFieldError, main, runAsOwner } from "./pickup";
+import { button, expectFieldError, main, pageWorks, runAsOwner } from "./pickup";
 import { callAs, joinTeam, newTeam, teamPath, type Team } from "./teams";
 
 export const GAME_UNAVAILABLE = "This game isn't available";
@@ -210,6 +210,8 @@ export const gameField = (page: Page, name: keyof typeof LABELS) =>
 
 /** Fills in some of the fields, and leaves the others alone. */
 export async function fillGame(page: Page, details: Partial<Details>) {
+  await expect(gameForm(page)).toBeVisible();
+  await pageWorks(page);
   for (const name of Object.keys(LABELS) as (keyof typeof LABELS)[]) {
     if (details[name] !== undefined) await gameField(page, name).fill(details[name]);
   }

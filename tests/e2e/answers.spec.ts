@@ -185,6 +185,9 @@ test("PREF-5 TEAM-2 nothing that a player's browser gets tells what others chose
     const answers: Promise<string>[] = [];
     const keep = (response: Response) => {
       const request = response.request();
+      // Next.js may load the home page early, for the link to it. The browser never sends the
+      // session there, so it can't tell anything about anyone.
+      if (new URL(request.url()).pathname === "/") return;
       if (request.method() === "POST" || "rsc" in request.headers()) answers.push(response.text());
     };
     page.on("response", keep);

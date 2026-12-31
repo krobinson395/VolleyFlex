@@ -125,7 +125,7 @@ test("ACC-3 TEAM-1 TEAM-3 TEAM-4 TEAM-7 a captain creates a team, and a friend s
   await expectPlayers(captain, [["Juniper", "Captain", "You"], ["Marlowe"]]);
   await openAccount(captain);
   await expect(heading(captain, "Your teams")).toBeVisible();
-  await expect.soft(main(captain)).toContainText(/Your teams.*Falcons.*Display name.*Sign out/);
+  await expect.soft(main(captain)).toContainText(/Your teams.*Falcons.*Create a team.*Your account/);
   // The double tap made one team.
   const team = main(captain).getByRole("listitem").filter({ hasText: "Falcons" });
   await expect(team).toHaveText(/2 players/);

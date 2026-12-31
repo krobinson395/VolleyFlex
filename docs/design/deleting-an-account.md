@@ -13,7 +13,7 @@ The spec already decides the rest: a captain must first hand over or delete each
 
 ## What people see
 
-At the bottom of `/account`, below the name and "Sign out", is the button "Delete account".
+At the bottom of "Your account", `/account/profile`, below the name and "Sign out", is the button "Delete account".
 
 **Someone who leads no team** gets a form in its place:
 
@@ -21,7 +21,7 @@ At the bottom of `/account`, below the name and "Sign out", is the button "Delet
 - The field "Type "delete" to confirm", which works as it does for a team.
 - The buttons "Delete account" and "Keep my account".
 
-Afterwards they are signed out, and `/account` says "Your account is deleted." above the button for signing in.
+Afterwards they are signed out, and the page says "Your account is deleted." above the button for signing in.
 
 **A captain** gets this instead, with a link to each team and the button "Close": "You lead these teams. Make someone else the captain or delete the team first, and then you can delete your account." With one team it starts with "You lead this team."
 

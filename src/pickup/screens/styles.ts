@@ -12,6 +12,9 @@ const button =
   "min-h-11 rounded-md border border-foreground px-5 py-2 font-semibold disabled:opacity-60 aria-disabled:opacity-60";
 export const mainButtonStyle = `${button} bg-foreground text-background`;
 export const otherButtonStyle = button;
+/** For a button that looks like a link, but is as easy to tap as other buttons. */
+export const linkButtonStyle =
+  "min-h-11 cursor-pointer text-left underline aria-disabled:opacity-60";
 
 export const inputStyle =
   "min-h-11 w-full min-w-0 rounded-md border border-muted bg-background px-[min(0.75rem,3vw)] py-2 text-foreground aria-invalid:border-danger";

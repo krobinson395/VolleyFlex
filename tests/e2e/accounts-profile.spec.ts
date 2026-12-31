@@ -1,14 +1,22 @@
-// What someone does on /account once they are signed in.
-import { expect } from "@playwright/test";
+// Signing up on the dashboard, and what someone does on "Your account" after that. How
+// deleting the account goes is in accounts-deleting.spec.ts.
+import { expect, type Page } from "@playwright/test";
 import {
   adultField,
+  expectProfile,
   expectSignedIn,
   expectSignedOut,
   expired,
+  goToProfile,
+  googleButton,
   nameField,
   newAccount,
   openAccount,
+  openProfile,
+  pressGoogle,
+  PROFILE,
   putSession,
+  returnFromGoogle,
   saveButton,
   saveName,
   sessionCookies,
@@ -17,6 +25,7 @@ import {
   signOutButton,
   startChangingName,
   storedName,
+  toProfile,
 } from "./accounts";
 import { openWithClock } from "./breaking";
 import {
@@ -29,6 +38,7 @@ import {
   test,
 } from "./pickup";
 import { accountsSite } from "./sites";
+import { askToDeleteAccount, deletedMessage, expectDeleted, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -72,8 +82,8 @@ test("ACC-2 a name can be changed, and a refused change keeps the old one", asyn
 }) => {
   const account = await newAccount("Marlowe");
   await putSession(context, account.session);
-  await openAccount(page);
-  await expectSignedIn(page, "Marlowe");
+  await openProfile(page);
+  await expectProfile(page, "Marlowe");
 
   await startChangingName(page);
   await nameField(page).fill("...");
@@ -85,7 +95,7 @@ test("ACC-2 a name can be changed, and a refused change keeps the old one", asyn
 
   await saveName(page, "<i>Juniper</i>");
   await page.reload();
-  await expectSignedIn(page, "<i>Juniper</i>");
+  await expectProfile(page, "<i>Juniper</i>");
   expect(await storedName(account)).toBe("<i>Juniper</i>");
 });
 
@@ -177,7 +187,7 @@ test("ACC-2 a double tap on Save or Cancel does only that, and doesn't sign out"
       const page = await newPerson({ hasTouch: true, isMobile: true });
       const account = await newAccount("Marlowe");
       await putSession(page.context(), account.session);
-      await openWithClock(page, "/account", signOutButton(page));
+      await openWithClock(page, PROFILE, signOutButton(page));
       const signOutBox = (await signOutButton(page).boundingBox())!;
       await startChangingName(page);
       await nameField(page).fill("Juniper");
@@ -202,7 +212,7 @@ test("ACC-2 a double tap on Save or Cancel does only that, and doesn't sign out"
       await settle(page);
       expect(sent, `forms sent by ${name}, taps ${gap} ms apart`).toBe(name === "Save" ? 1 : 0);
       const displayName = name === "Save" ? "Juniper" : "Marlowe";
-      await expectSignedIn(page, displayName);
+      await expectProfile(page, displayName);
       expect(await storedName(account)).toBe(displayName);
       await page.clock.runFor(1000);
       await signOut(page, "tap");
@@ -224,8 +234,74 @@ test("QUAL-2 signing up works with the keyboard alone, and focus isn't lost", as
   await page.keyboard.press("Enter");
   await expectSignedIn(page, "Marlowe");
   await expect(page.locator("body")).not.toBeFocused();
+  await tabTo(page, toProfile(page));
+  await goToProfile(page, "Enter");
   await tabTo(page, signOutButton(page));
   await signOut(page, "Enter");
+});
+
+const SIGNED_OUT = [
+  "An account is for teams that play a season together. You don't need one for pickup.",
+  "Sign in with Google",
+  "Google will show an address that ends in supabase.co.",
+];
+
+/** Checks that "Your account" is still open, and has these texts in this order. */
+async function expectYourAccount(page: Page, texts: string[]) {
+  await expect(page).toHaveURL(PROFILE);
+  await expect(page).toHaveTitle("Your account | VolleyFlex");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+  const inOrder = texts.map((text) => text.replace(/[.?]/g, "\\$&")).join(".*");
+  await expect(main(page)).toContainText(new RegExp(inOrder));
+}
+
+test("ACC-1 ACC-2 ACC-4 'Your account' stays open after signing out or deleting, and Google leads back to the dashboard", async ({
+  newPerson,
+}) => {
+  await Promise.all(
+    ["Marlowe", "Juniper"].map(async (name) => {
+      const [page, account] = await Promise.all([newPerson(), newAccount(name)]);
+      await openAs(page, account, "/account");
+      await goToProfile(page);
+      await expectYourAccount(page, ["Your account", name, "Change name", "Sign out", "Delete account"]);
+      if (name === "Marlowe") {
+        await signOut(page);
+        await expectYourAccount(page, ["Your account", ...SIGNED_OUT]);
+        await expect(deletedMessage(page)).toHaveCount(0);
+        await expect(main(page)).not.toContainText(name);
+        const back = await page.context().newPage();
+        await back.goto(await returnFromGoogle(await pressGoogle(page), account));
+        await expect(back).toHaveURL("/account");
+        await expectSignedIn(back, name);
+      } else {
+        await (await askToDeleteAccount(page)).click();
+        await expectDeleted(page);
+        await expectYourAccount(page, ["Your account", "Your account is deleted.", ...SIGNED_OUT]);
+        await page.reload();
+        await expectYourAccount(page, ["Your account", ...SIGNED_OUT]);
+        await expect(deletedMessage(page)).toHaveCount(0);
+        await expect(main(page)).not.toContainText(name);
+      }
+    }),
+  );
+});
+
+test("ACC-2 'Your account' sends someone without a name to the dashboard first", async ({
+  page,
+  context,
+}) => {
+  await putSession(context, (await newAccount()).session);
+  await openProfile(page);
+  await expectYourAccount(page, ["To see your account, first finish signing up."]);
+  await expect(nameField(page)).toHaveCount(0);
+  await expect(googleButton(page)).toHaveCount(0);
+  // They can sign out on the dashboard.
+  for (const name of ["Change name", "Sign out", "Delete account"]) {
+    await expect(button(page, name), name).toHaveCount(0);
+  }
+  await main(page).getByRole("link", { name: "finish signing up", exact: true }).click();
+  await expect(page).toHaveURL("/account");
+  await expect(nameField(page)).toHaveValue("");
 });
 
 test("ACC-1 signing out ends the session on this device and not on another one", async ({
@@ -238,8 +314,8 @@ test("ACC-1 signing out ends the session on this device and not on another one",
   const otherSession = await signInAgain(account);
   await putSession(context, account.session);
   await page.goto("/");
-  await openAccount(page);
-  await expectSignedIn(page, "Marlowe");
+  await openProfile(page);
+  await expectProfile(page, "Marlowe");
   await signOutButton(page).click();
   await expectSignedOut(page);
   expect(await sessionCookies(context)).toEqual([]);
@@ -256,6 +332,6 @@ test("ACC-1 signing out ends the session on this device and not on another one",
   await openAccount(page);
   await expectSignedOut(page);
   await putSession(other.context(), expired(otherSession));
-  await openAccount(other);
-  await expectSignedIn(other, "Marlowe");
+  await openProfile(other);
+  await expectProfile(other, "Marlowe");
 });

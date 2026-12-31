@@ -7,6 +7,7 @@ import {
   expectSignedOut,
   flowIdOf,
   goToGoogle,
+  goToProfile,
   GOOGLE_NAME,
   googleButton,
   nameField,
@@ -45,6 +46,7 @@ test("ACC-1 ACC-2 someone signs in with Google, gives a name and signs out", { t
   await saveName(back, "Marlowe");
   expect(await storedName(account)).toBe("Marlowe");
 
+  await goToProfile(back);
   await signOut(back);
   expect(await sessionCookies(context)).toEqual([]);
 });

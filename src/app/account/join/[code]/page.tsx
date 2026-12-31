@@ -6,7 +6,7 @@ import { AccountHeading } from "@/accounts/screens/account-heading";
 import { GoogleButton } from "@/accounts/screens/google-button";
 import { GoogleNote } from "@/accounts/screens/google-note";
 import { InviteDetails, InviteTitle } from "@/accounts/screens/invite";
-import { Profile } from "@/accounts/screens/profile";
+import { SignUp } from "@/accounts/screens/sign-up";
 import { getAccount, isCode } from "@/accounts/session";
 import { isAccountsOn } from "@/accounts/supabase";
 import { inviteState, type Invite } from "@/accounts/teams";
@@ -48,7 +48,7 @@ export default async function InvitePage({ params }: PageProps<"/account/join/[c
   } else if (account.displayName === null) {
     state = "signing up";
     heading = INVITED;
-    content = <Profile key={account.userId} userId={account.userId} displayName={null} />;
+    content = <SignUp userId={account.userId} />;
   } else {
     const { userId, displayName, more: invite } = account;
     state = inviteState(invite);

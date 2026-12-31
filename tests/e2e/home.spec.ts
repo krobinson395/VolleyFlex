@@ -17,6 +17,18 @@ test("PICK-1 home page offers to start a pickup session", async ({ page }) => {
   await expect(startButton(page)).toBeVisible();
 });
 
+// How it looks with accounts on is in accounts-dashboard.spec.ts.
+test("PICK-1 with accounts off, 'Start a pickup session' is the home page's main button", async ({
+  page,
+}) => {
+  await page.goto("/");
+  // Filled with the color of the text.
+  const textColor = await page.locator("body").evaluate((body) => getComputedStyle(body).color);
+  await expect(startButton(page)).toHaveCSS("background-color", textColor);
+  await expect(startButton(page)).toHaveCSS("text-decoration-line", "none");
+  await expect(page.locator("main")).not.toContainText(/Just playing today|Dashboard/);
+});
+
 test("QUAL-1 home page does not scroll sideways", async ({ page }) => {
   await page.goto("/");
   await expect(startButton(page)).toBeVisible();

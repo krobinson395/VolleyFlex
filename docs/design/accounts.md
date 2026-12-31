@@ -13,7 +13,7 @@ The emailed sign-in link in ACC-1 comes later, together with the emails in miles
 
 ## Settings
 
-Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has the button "Dashboard" under "Start a pickup session".
+Accounts are on only when the server has `ACCOUNTS_ON` set to `true` as well as `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`. Otherwise every page below is a 404, and nothing links to it. When they are on, the home page has the button "Dashboard" (see below).
 
 They have been on for the live site since 2026-12-31 (UTC). On 2026-12-30 the owner decided that the privacy policy stays as it is, and that no terms of use, or links to them, are added, because the site is mostly for friends and family. If accounts are ever switched off again, sign-ups and Google also have to go off in the hosted Supabase project, so that nobody can create an account around the site. New projects start with sign-ups and email passwords on.
 
@@ -21,12 +21,21 @@ They have been on for the live site since 2026-12-31 (UTC). On 2026-12-30 the ow
 
 The owner asked for this on 2026-12-31. The page was called "Your account" before, which didn't make clear that it leads to the teams. It is the landing page for everything about teams, and later parts can add to it.
 
-- **On the home page,** the button "Dashboard" is under "Start a pickup session", which stays the main button. It replaces the link "Your account".
+- **On the home page,** "Dashboard" is the main button. Pickup comes second: under a thin line it says "Just playing today? You don't need an account.", with "Start a pickup session" below it, which looks like a link. The owner asked for this on 2026-12-31 and approved a mockup, because teams are what the site is mainly for. While accounts are off, "Start a pickup session" is the main button, and there is no line or question.
 - **Someone who isn't signed in** signs in on this page first. Google leads them back to it. New people then give their name here, as before.
-- **The page has this order:** the heading "Dashboard", an invite that is waiting, "Your teams" with "Create a team", and at the bottom "Your account" with the name, "Change name", "Sign out" and "Delete account".
+- **The page has this order:** the heading "Dashboard", an invite that is waiting, "Your teams" with "Create a team", and at the very bottom, under a thin line, the small link "Your account". Like the other links there, it ignores taps for half a second after something on the page closes.
 - **Each team shows its next game,** under its name, number of players and "Captain": "Next game", the start as a link to the game's page, the location, "vs. Night Owls" if there's an opponent, and the reader's own answer, "You're coming", "You're not coming" or "You haven't answered". It is the first game that hasn't started and isn't cancelled, in the time zone of that team. If the person's teams don't all have the same time zone, each next game also says which one it is, as on the page of a game: "Time zone: …". Without one it says "No games coming up". The owner approved a mockup of this.
-- **Without a team,** it says "You're not on a team yet. Create one, or open the invite link from your captain." and "Create a team" is the page's main button, filled like "Start a pickup session". With teams, it is outlined, right under the list.
+- **Without a team,** it says "You're not on a team yet. Create one, or open the invite link from your captain." and "Create a team" is the page's main button, filled like "Dashboard" on the home page. With teams, it is outlined, right under the list.
 - **Every other account page** has the link "Dashboard" at the top, where "Your account" was. Links that said "Open your account" now say "Open your dashboard".
+
+## Your account: `/account/profile`
+
+The owner asked for this page on 2026-12-31. It's the part of the site that people need the least, so it isn't on the dashboard anymore.
+
+- It has the heading "Your account", the name with "Change name", "Sign out" and "Delete account". They look and work as they did on the dashboard.
+- **After "Sign out", or after deleting the account,** the page stays open and shows what someone sees who isn't signed in: the same text and Google button as on the dashboard. After deleting, it says "Your account is deleted." above that. Google leads back to the dashboard.
+- **Someone who hasn't chosen a name yet** does that on the dashboard, where "Sign out" is below the form. They don't have the link "Your account" yet. If they open the page anyway, it says "To see your account, first finish signing up.", with a link to the dashboard, as on "Create a team". "Sign out" isn't on it then, because the dashboard has it.
+- **If Supabase doesn't answer,** the page says so and still has "Sign out", like the dashboard. The dashboard leaves out the link "Your account" then.
 
 ## Pickup stays separate
 
@@ -64,7 +73,7 @@ Google sign-in uses Supabase's standard way, with `@supabase/ssr` and `@supabase
 
 ## The profile
 
-After the first sign-in, `/account` asks for a display name and the tick "I'm 18 or older". Nothing else works until both are saved, apart from "Sign out", which is always there. The name starts empty: we don't fill in the name from Google, because teammates will see it. Later, `/account` shows the name, lets the person change it without ticking again, and has "Sign out". If the session has ended before a form is sent, the form says "You're not signed in anymore. Sign in again, then save." with a link, and keeps what was typed. A form only saves for the account it was opened for. If someone else has signed in since, nothing is saved, and it says "Someone else has signed in since you opened this page, so nothing was saved." with a link "Open your dashboard".
+After the first sign-in, `/account` asks for a display name and the tick "I'm 18 or older". Nothing else works until both are saved, apart from "Sign out", which is always there. The name starts empty: we don't fill in the name from Google, because teammates will see it. Later, "Your account" shows the name, lets the person change it without ticking again, and has "Sign out". If the session has ended before a form is sent, the form says "You're not signed in anymore. Sign in again, then save." with a link, and keeps what was typed. A form only saves for the account it was opened for. If someone else has signed in since, nothing is saved, and it says "Someone else has signed in since you opened this page, so nothing was saved." with a link "Open your dashboard".
 
 The rules for a name are the same as in pickup: 1 to 40 characters after trimming, no control characters, and at least one letter or number.
 

@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 import { startSession, type ActionResult } from "../actions";
 import { TIME_LIMIT } from "../time-limit";
 import { CONNECTION_PROBLEM, Problem } from "./problem";
-import { mainButtonStyle } from "./styles";
+import { linkButtonStyle, mainButtonStyle } from "./styles";
 
 /** Runs when the browser brings this page back, just as it was. */
 function onBroughtBack(run: () => void, signal: AbortSignal) {
@@ -36,7 +36,12 @@ function openPage(path: string): Promise<boolean> {
   });
 }
 
-export function StartButton() {
+interface Props {
+  /** Whether it looks like a link, because something else is the main button. */
+  looksLikeLink?: boolean;
+}
+
+export function StartButton({ looksLikeLink = false }: Props) {
   /** The host page of a session that was started here, but didn't open. */
   const [readyPath, setReadyPath] = useState<string>();
   useEffect(() => {
@@ -68,7 +73,10 @@ export function StartButton() {
       className="flex flex-col items-start gap-3"
     >
       {/* Not `disabled`, which would make keyboard users lose their place. */}
-      <button aria-disabled={pending} className={mainButtonStyle}>
+      <button
+        aria-disabled={pending}
+        className={looksLikeLink ? linkButtonStyle : mainButtonStyle}
+      >
         Start a pickup session
       </button>
       <Problem message={result.message} isWaiting={pending} />

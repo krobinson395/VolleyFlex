@@ -3,6 +3,7 @@
 import { expect } from "@playwright/test";
 import {
   adultField,
+  expectProfile,
   expectSignedIn,
   expectSignedOut,
   expired,
@@ -11,6 +12,7 @@ import {
   nameField,
   newAccount,
   openAccount,
+  openProfile,
   putSession,
   readSession,
   saveButton,
@@ -64,8 +66,8 @@ test("ACC-1 ACC-2 ACC-4 saving, deleting, signing in and out and coming back fro
       await openAccount(saving, site);
       await nameField(saving).fill("Juniper");
       await adultField(saving).check();
-      await openAccount(leaving, site);
-      await expectSignedIn(leaving, "Marlowe");
+      await openProfile(leaving, site);
+      await expectProfile(leaving, "Marlowe");
       // Signing out would first renew this one.
       await putSession(leaving.context(), expired(finished.session));
 
@@ -87,7 +89,7 @@ test("ACC-1 ACC-2 ACC-4 saving, deleting, signing in and out and coming back fro
       await putSession(entering.context(), expired(finished.session));
 
       await putSession(deleting.context(), aster.session);
-      await openAccount(deleting, site);
+      await openProfile(deleting, site);
       const sendDeletion = await askToDeleteAccount(deleting);
       await expect(sendDeletion).toBeEnabled();
 
