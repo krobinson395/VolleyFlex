@@ -155,7 +155,7 @@ select is(
 -- Choices
 
 select set_eq(
-  $$
+  format($$
     select first_choice, second_choice
     from unnest(array[
       'setter', 'outside', 'middle', 'opposite', 'libero', 'fill', 'Setter', 'bench', '', null
@@ -164,10 +164,9 @@ select set_eq(
       'setter', 'outside', 'middle', 'opposite', 'libero', 'fill', 'Setter', 'bench', '', null
     ]) second_choice
     where pg_temp.save_entry(
-      (select join_code from public.pickup_sessions), pg_temp.device(1), 'Fen',
-      first_choice, second_choice
+      %L, pg_temp.device(1), 'Fen', first_choice, second_choice
     ) = 'ok'
-  $$,
+  $$, :'code'),
   $$
     with positions as (
       select unnest(array['setter', 'outside', 'middle', 'opposite', 'libero']) as name
@@ -194,9 +193,9 @@ select throws_ok(
     $$
       insert into public.pickup_players
         (session_id, name, first_choice, second_choice, willing_to_sub, confirmed_adult_at)
-      select id, 'Fen', %L, %L, false, now() from public.pickup_sessions
+      select id, 'Fen', %L, %L, false, now() from public.pickup_sessions where join_code = %L
     $$,
-    first_choice, second_choice
+    first_choice, second_choice, :'code'
   ),
   '23514', null,
   format('PICK-2: the table refuses %s then %s', first_choice, coalesce(second_choice, 'nothing'))
@@ -366,10 +365,10 @@ select is(
 -- Closing after 7 days
 
 select results_eq(
-  $$
+  format($$
     select distinct closes_at - created_at = interval '168 hours', created_at = now()
-    from public.pickup_sessions
-  $$,
+    from public.pickup_sessions where join_code in (%L, %L)
+  $$, :'code', :'big_code'),
   $$ values (true, true) $$,
   'PICK-6: a new session closes 7 days after it was created'
 );
