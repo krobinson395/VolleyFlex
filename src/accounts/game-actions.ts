@@ -4,7 +4,14 @@ import { refresh } from "next/cache";
 import { readAnswer, type AnswerErrors, type Clearing } from "./answers";
 import { changeAs, type Check, type Problem } from "./change";
 import { gameContent, isDay, readGame, type Game, type GameErrors } from "./games";
-import { ACCOUNTS_OFF, GAME_HAS_MOVED, hasChangedMessage } from "./messages";
+import {
+  ACCOUNTS_OFF,
+  CANT_BE_SAVED,
+  GAME_HAS_MOVED,
+  GAME_HAS_STARTED,
+  GAME_WAS_CANCELLED,
+  hasChangedMessage,
+} from "./messages";
 import { isAccountsOn } from "./supabase";
 import { isId, isKnown } from "./teams";
 
@@ -27,8 +34,6 @@ export interface AddResult extends GameResult {
 
 /** What to answer when the page only has to show how things are now. */
 const HAS_CHANGED = "has changed";
-/** Only if the checks in `readGame` or `readAnswer` ever differ from the database's. */
-const CANT_BE_SAVED = { message: "Something here can't be saved. Change it and try again." };
 const CLEARS_SOMETHING = "clears something";
 const SAVE_REFUSALS = new Map<
   string,
@@ -36,15 +41,9 @@ const SAVE_REFUSALS = new Map<
 >([
   ["team_unavailable", HAS_CHANGED],
   ["game_unavailable", HAS_CHANGED],
-  [
-    "game_started",
-    { message: "This game has started, so it can't be changed anymore.", isOutdated: true },
-  ],
-  [
-    "game_cancelled",
-    { message: "This game was cancelled, so it can't be changed anymore.", isOutdated: true },
-  ],
-  ["invalid_game", CANT_BE_SAVED],
+  ["game_started", { message: GAME_HAS_STARTED, isOutdated: true }],
+  ["game_cancelled", { message: GAME_WAS_CANCELLED, isOutdated: true }],
+  ["invalid_game", { message: CANT_BE_SAVED }],
   [
     "start_in_past",
     { errors: { day: "This has already passed. Choose a time in the future." } },
@@ -177,7 +176,7 @@ const ANSWER_REFUSALS = new Map<string, AnswerResult | typeof HAS_CHANGED>([
   ["game_cancelled", HAS_CHANGED],
   ["answers_closed", { isClosed: true }],
   ["day_changed", { message: GAME_HAS_MOVED, hasMoved: true }],
-  ["invalid_answer", CANT_BE_SAVED],
+  ["invalid_answer", { message: CANT_BE_SAVED }],
 ]);
 
 /**

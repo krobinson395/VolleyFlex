@@ -2,7 +2,13 @@ import { PLACES } from "@/matching/rules";
 import { POSITIONS, type Choice, type Placement } from "@/matching/types";
 import { CHOICE_LABELS } from "@/pickup/entry";
 import { describePlace } from "@/pickup/teams";
-import { describeAnswer, type ComingPlayer, type GameChoices } from "./answers";
+import {
+  describeAnswer,
+  type Answer,
+  type ComingPlayer,
+  type GameChoices,
+} from "./answers";
+import { describeTooFew } from "./lineup-form";
 
 /** Lineups, and what the pages say about them. See docs/design/lineups.md. */
 
@@ -24,7 +30,13 @@ export type Result =
 export type Place = Pick<Placement, "position" | "isSub">;
 
 /** The reader's own place, on the page of a game. */
-export type OwnPlace = Place & GameChoices & { result: Result };
+export type OwnPlace = Place &
+  GameChoices & {
+    result: Result;
+    /** Whether the captain added them, or chose this place for them. */
+    isAdded: boolean;
+    isPlaceChosen: boolean;
+  };
 
 /** A place as everyone sees it. The captain also gets the choices and the result. */
 export type ListedPlace = Place & ComingPlayer & { isOpen: boolean; result?: Result };
@@ -76,10 +88,16 @@ export function describeReason(place: OwnPlace, placeCount: number): string {
   return [reason, shared, ...(place.willingToSub ? ["You offered to be a sub."] : [])].join(" ");
 }
 
+const WAS_ADDED = "Your captain added you to this game.";
+
 function describeResult(
-  { result, firstChoice, secondChoice }: OwnPlace,
+  { result, firstChoice, secondChoice, isAdded, isPlaceChosen }: OwnPlace,
   placeCount: number,
 ): string {
+  if (result !== "first_choice") {
+    if (isAdded && firstChoice === "fill") return WAS_ADDED;
+    if (isPlaceChosen) return "Your captain chose this place for you.";
+  }
   const isMissing = (choice: Choice | null) =>
     choice !== null && choice !== "fill" && placeCount < PLACES[choice].minAttending;
   const missing = POSITIONS.filter(
@@ -111,13 +129,23 @@ function describeResult(
 }
 
 /** Why there is no lineup. Once the game has started, that is how it was. */
-export function describeNoLineup(comingCount: number, hasStarted: boolean): string {
-  const who =
-    comingCount === 0
-      ? "Nobody"
-      : `Only ${comingCount} ${comingCount === 1 ? "player" : "players"}`;
-  const verb = hasStarted ? (comingCount > 1 ? "were" : "was") : comingCount > 1 ? "are" : "is";
-  return `No lineup. ${who} ${verb} coming, and it takes 5.`;
+export const describeNoLineup = (comingCount: number, hasStarted: boolean): string =>
+  `No lineup. ${describeTooFew(comingCount, hasStarted)}`;
+
+/**
+ * For a game that has locked: what the reader is told if the captain changed whether they are
+ * coming. `null` if it's still what they answered.
+ */
+export function describeCaptainsChange({
+  coming,
+  myAnswer,
+}: {
+  coming: ComingPlayer[];
+  myAnswer: Answer | null;
+}): string | null {
+  const isIn = coming.some(({ isYou }) => isYou);
+  if (isIn === (myAnswer?.isComing ?? false)) return null;
+  return isIn ? WAS_ADDED : "Your captain marked you as not coming.";
 }
 
 /** Someone's numbers this season, from the games that have started. */

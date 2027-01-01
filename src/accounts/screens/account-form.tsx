@@ -28,6 +28,8 @@ type Result<Field extends string> = Problem & {
   /** What is wrong, if it isn't only text. */
   details?: ReactNode;
   question?: FormQuestion;
+  /** Whether the form stays, also if nothing is wrong. */
+  staysOpen?: true;
 };
 
 /** Gives the attributes of a field, and what is wrong with it. */

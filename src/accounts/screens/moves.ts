@@ -56,7 +56,7 @@ export function useOpened(box: RefObject<HTMLElement | null>, isOpened = true) {
   useEffect(() => {
     const opened = box.current;
     if (!isOpened || !opened) return;
-    (opened.querySelector("input") ?? opened).focus({ preventScroll: true });
+    (opened.querySelector<HTMLElement>("input, select") ?? opened).focus({ preventScroll: true });
 
     const end = new AbortController();
     const unsubscribe = subscribe(() => {
@@ -64,7 +64,9 @@ export function useOpened(box: RefObject<HTMLElement | null>, isOpened = true) {
       end.abort();
       const { top, bottom } = opened.getBoundingClientRect();
       if (top >= 0 && bottom <= window.innerHeight) return;
-      opened.scrollIntoView({ block: "nearest" });
+      // What doesn't fit on the screen starts at its top.
+      const isTall = bottom - top > window.innerHeight;
+      opened.scrollIntoView({ block: isTall ? "start" : "nearest" });
       pause();
     });
     end.signal.addEventListener("abort", unsubscribe);

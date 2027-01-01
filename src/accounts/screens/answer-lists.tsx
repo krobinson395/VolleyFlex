@@ -1,20 +1,45 @@
-import type { ReactNode } from "react";
-import { describeChoices } from "@/pickup/entry";
 import { PlayerName } from "@/pickup/screens/player-name";
 import { subheadingStyle } from "@/pickup/screens/styles";
-import { hasSubs, type ComingPlayer, type GameChoices } from "../answers";
+import { hasSubs, type ComingPlayer } from "../answers";
 import { takesAnswers, type Game } from "../games";
 import { FORMER_PLAYER, hasLocked } from "../lineups";
+import { Choices } from "./choices";
 
-/**
- * Who is coming to a game and who isn't, for everyone on the team. A lineup takes the place of
- * "Coming". Once a game that has locked starts, "Not coming" goes too.
- */
-export function AnswerLists({ game }: { game: Game }) {
-  const { coming, notComing, noAnswer, playerCount, lineup, hasStarted } = game;
-  const showsComing = !lineup && (coming.length > 0 || !hasLocked(game));
+interface Props {
+  game: Game;
+}
+
+/** Who is coming to a game, for everyone on the team. A lineup takes its place. */
+export function ComingList({ game }: Props) {
+  if (game.lineup || (game.coming.length === 0 && hasLocked(game))) return null;
+  return <PlayerList title="Coming" players={game.coming} game={game} />;
+}
+
+/** Everyone else on the team. Once a game that has locked starts, they aren't shown anymore. */
+export function OtherLists({ game }: Props) {
+  const { notComing, noAnswer, hasStarted } = game;
   const showsNotComing = notComing.length > 0 && !(hasLocked(game) && hasStarted);
-  const list = (title: string, players: ComingPlayer[]) => (
+  return (
+    <>
+      {showsNotComing && <PlayerList title="Not coming" players={notComing} game={game} />}
+      {noAnswer.length > 0 && (
+        <PlayerList
+          title={takesAnswers(game) ? "No answer yet" : "No answer"}
+          players={noAnswer}
+          game={game}
+        />
+      )}
+    </>
+  );
+}
+
+interface ListProps extends Props {
+  title: string;
+  players: ComingPlayer[];
+}
+
+function PlayerList({ title, players, game }: ListProps) {
+  return (
     <section className="flex flex-col gap-2">
       <h2 className={subheadingStyle}>
         {title} ({players.length})
@@ -31,38 +56,11 @@ export function AnswerLists({ game }: { game: Game }) {
                 </div>
                 {player.isYou && <span className="text-muted">You</span>}
               </div>
-              <Choices player={player} showsSubs={hasSubs(playerCount)} />
+              <Choices player={player} showsSubs={hasSubs(game.playerCount)} />
             </li>
           ))}
         </ul>
       )}
     </section>
-  );
-  return (
-    <>
-      {showsComing && list("Coming", coming)}
-      {showsNotComing && list("Not coming", notComing)}
-      {noAnswer.length > 0 && list(takesAnswers(game) ? "No answer yet" : "No answer", noAnswer)}
-    </>
-  );
-}
-
-interface ChoicesProps {
-  player: Partial<GameChoices>;
-  showsSubs: boolean;
-  /** What they got, in a lineup. */
-  children?: ReactNode;
-}
-
-/** What someone chose. The database only gives it to the captain. */
-export function Choices({ player, showsSubs, children }: ChoicesProps) {
-  const { firstChoice, secondChoice = null, willingToSub } = player;
-  if (!firstChoice) return null;
-  return (
-    <div className="text-muted">
-      <p>{describeChoices({ firstChoice, secondChoice })}</p>
-      {showsSubs && willingToSub && <p>Willing to be a sub</p>}
-      {children && <p>{children}</p>}
-    </div>
   );
 }

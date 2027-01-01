@@ -10,14 +10,16 @@ import {
   type Game,
   type ListedGame,
 } from "@/accounts/games";
-import { describeNoLineup } from "@/accounts/lineups";
+import type { LineupDraft } from "@/accounts/lineup-form";
+import { describeCaptainsChange, describeNoLineup } from "@/accounts/lineups";
 import { GAME_UNAVAILABLE, UNREACHABLE } from "@/accounts/messages";
 import { AccountFrame } from "@/accounts/screens/account-frame";
 import { AccountHeading } from "@/accounts/screens/account-heading";
-import { AnswerLists } from "@/accounts/screens/answer-lists";
+import { ComingList, OtherLists } from "@/accounts/screens/answer-lists";
 import { CarefulLink } from "@/accounts/screens/careful-link";
+import { ChangeLineup } from "@/accounts/screens/change-lineup";
 import { GameTools } from "@/accounts/screens/game-tools";
-import { OwnPlace, TeamLineup } from "@/accounts/screens/lineup";
+import { LineupNotes, OwnPlace, TeamLineup } from "@/accounts/screens/lineup";
 import { OwnAnswer } from "@/accounts/screens/own-answer";
 import { SignInHint } from "@/accounts/screens/sign-in-hint";
 import { TeamLink } from "@/accounts/screens/team-link";
@@ -41,11 +43,14 @@ export default async function GamePage({
   const account = await getAccount(async (read) => {
     if (!isId(gameId)) return null;
     const game = await read<Game>("get_game", { p_game_id: gameId });
-    // Only the form for changing the game needs the others.
-    const games = game?.isCaptain
-      ? await read<ListedGame[]>("get_games", { p_team_id: game.teamId })
-      : null;
-    return game && { game, places: placesOf(games ?? []) };
+    if (!game?.isCaptain) return game && { game };
+    const [games, draft] = await Promise.all([
+      // Only the form for changing the game needs the others.
+      read<ListedGame[]>("get_games", { p_team_id: game.teamId }),
+      // Only there while the lineup can be changed.
+      read<LineupDraft>("get_lineup_draft", { p_game_id: gameId }),
+    ]);
+    return { game, places: placesOf(games ?? []), draft };
   });
 
   if (account === "unreachable") {
@@ -56,7 +61,7 @@ export default async function GamePage({
       </AccountFrame>
     );
   }
-  const { game, places = [] } = account?.more ?? {};
+  const { game, places = [], draft } = account?.more ?? {};
   // The same whether the game exists or not, so that nobody can find out.
   if (!account || !game || game.teamId !== teamId.toLowerCase()) {
     return (
@@ -73,6 +78,14 @@ export default async function GamePage({
   const canChange = game.isCaptain && !isCancelled && !hasStarted;
   const isOpen = takesAnswers(game);
   const state = `${canChange ? "can" : "can't"} change, ${isOpen ? "can" : "can't"} answer`;
+  const captainsChange = lineupState === "none" ? describeCaptainsChange(game) : null;
+  const ownPlace = lineup ? (
+    <OwnPlace game={game} lineup={lineup} />
+  ) : (
+    captainsChange && <p className="font-medium">{captainsChange}</p>
+  );
+  const above = lineup ? <TeamLineup game={game} lineup={lineup} /> : <ComingList game={game} />;
+  const below = <OtherLists game={game} />;
   return (
     <AccountFrame title={start}>
       <AccountHeading state={state}>{start}</AccountHeading>
@@ -99,19 +112,21 @@ export default async function GamePage({
           </CarefulLink>
         )}
       </div>
-      {isOpen && <p>Answers close {describeClosing(game, timeZone)}.</p>}
+      {isOpen && (
+        <p>
+          The lineup is generated {describeClosing(game, timeZone)}. You can answer until then.
+        </p>
+      )}
       {lineupState === "waiting" && (
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
-          <p>Answers are closed. The lineup will be here in a few minutes.</p>
+          <p>The lineup is being generated. It will be here in a few minutes.</p>
           {/* The page doesn't update by itself. */}
           <a href={gamePath(game.teamId, game.id)} className="underline">
             Refresh
           </a>
         </div>
       )}
-      {lineupState === "off" && (
-        <p>Answers are closed. Your captain decides who plays where.</p>
-      )}
+      {lineupState === "off" && <p>Your captain makes the lineup for this game.</p>}
       {lineupState === "none" && (
         <p className="font-medium">{describeNoLineup(game.coming.length, hasStarted)}</p>
       )}
@@ -120,10 +135,25 @@ export default async function GamePage({
         key={`answer ${account.userId}`}
         userId={account.userId}
         game={game}
-        place={lineup && <OwnPlace game={game} lineup={lineup} />}
+        place={ownPlace}
       />
-      {lineup && <TeamLineup game={game} lineup={lineup} />}
-      <AnswerLists game={game} />
+      <LineupNotes game={game} />
+      {draft ? (
+        <ChangeLineup
+          // Gives another account a page of its own, instead of this one's open form.
+          key={`lineup ${account.userId}`}
+          userId={account.userId}
+          gameId={game.id}
+          draft={draft}
+          above={above}
+          below={below}
+        />
+      ) : (
+        <>
+          {above}
+          {below}
+        </>
+      )}
       {canChange && (
         <GameTools
           // Gives another account a page of its own, instead of this one's open form.
