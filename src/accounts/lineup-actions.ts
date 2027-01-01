@@ -5,7 +5,13 @@ import { MAX_PLAYERS } from "@/matching/rules";
 import type { Placement } from "@/matching/types";
 import { readChoices, type Choices } from "@/pickup/entry";
 import { changeAs, type Problem } from "./change";
-import { isEnough, type LineupDraft, type SentPlayer } from "./lineup-form";
+import { isDay } from "./games";
+import {
+  describeTooFewByNow,
+  isEnough,
+  type LineupDraft,
+  type SentPlayer,
+} from "./lineup-form";
 import type { Numbers } from "./lineups";
 import { makeLineup, type ReadyPlayer } from "./make-lineup";
 import {
@@ -14,6 +20,9 @@ import {
   GAME_HAS_STARTED,
   GAME_WAS_CANCELLED,
   LINEUP_HAS_CHANGED,
+  LINEUP_NOT_UNDONE,
+  NOTHING_GENERATED,
+  TOO_LATE_TO_UNDO,
 } from "./messages";
 import { isAccountsOn } from "./supabase";
 import { isId } from "./teams";
@@ -163,4 +172,123 @@ function readComing(coming: unknown): Map<string, Choices | null> | null {
     sent.set(playerId, readChoices(new Map(Object.entries(entered))).choices);
   }
   return isEnough(sent.size) ? sent : null;
+}
+
+const TOO_FEW = "too few";
+const CLOSE_REFUSALS = new Map<string, Problem | typeof IS_GONE | typeof TOO_FEW>([
+  ["game_unavailable", IS_GONE],
+  ["game_cancelled", IS_GONE],
+  ["game_started", IS_GONE],
+  ["day_changed", { message: NOTHING_GENERATED, isOutdated: true }],
+  ["too_few_players", TOO_FEW],
+]);
+
+/**
+ * Generates the lineup before its time (LOCK-14), in two steps: closes answers, and then publishes
+ * a lineup. `day` is the one that the page showed. Trying again is safe. Afterwards, or if that
+ * isn't possible anymore, the page shows how things are now.
+ */
+export async function generateLineup(
+  userId: unknown,
+  gameId: unknown,
+  day: unknown,
+): Promise<Problem> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  if (isId(gameId) && isDay(day)) {
+    const args = { p_game_id: gameId, p_day: day };
+    const { refused, details } = await changeAs(userId, "close_answers", args, CLOSE_REFUSALS);
+    if (refused === TOO_FEW) {
+      return { message: describeTooFewByNow(Number(details)), isOutdated: true };
+    }
+    if (refused && refused !== IS_GONE) return refused;
+    const problem = refused ? null : await publishFirst(userId, gameId);
+    if (problem) return problem;
+  }
+  refresh();
+  return {};
+}
+
+const TRY_AGAIN = "try again";
+const FIRST_REFUSALS = new Map<string, typeof IS_GONE | typeof TRY_AGAIN>([
+  ["game_unavailable", IS_GONE],
+  ["game_cancelled", IS_GONE],
+  ["game_started", IS_GONE],
+  // It was undone already.
+  ["answers_open", IS_GONE],
+  // Someone has left the team, or the job in the database was first.
+  ["lineup_changed", TRY_AGAIN],
+  ["lineup_invalid", TRY_AGAIN],
+]);
+
+/**
+ * Makes and publishes the lineup of a game that has none yet, from everyone's answers. Leaves one
+ * that is there as it is. If it can't be published, the game is like any other whose answers have
+ * closed, so that isn't a problem.
+ */
+async function publishFirst(userId: unknown, gameId: string): Promise<Problem | null> {
+  for (let turn = 0; turn < 3; turn += 1) {
+    const args = { p_game_id: gameId };
+    const noRefusals = new Map<string, Problem>();
+    const read = await changeAs(userId, "get_lineup_draft", args, noRefusals);
+    if (read.refused) return read.refused;
+    const draft = read.data as LineupDraft | null;
+    if (!draft || draft.version !== null) return null;
+
+    const players = draft.players.flatMap(({ id, answer, missPoints, subAppearances }) =>
+      answer ? [{ id, ...answer, missPoints, subAppearances }] : [],
+    );
+    const places = makeLineup(gameId, players);
+    const sent = players.map(({ id, missPoints, subAppearances }): SentPlayer => {
+      const place = places.find(({ playerId }) => playerId === id);
+      return {
+        playerId: id,
+        position: place?.position ?? null,
+        isSub: place?.isSub ?? false,
+        isPlaceChosen: false,
+        // The database uses their answer.
+        firstChoice: null,
+        secondChoice: null,
+        missPoints,
+        subAppearances,
+      };
+    });
+    const { refused } = await changeAs(
+      userId,
+      "publish_lineup",
+      { p_game_id: gameId, p_version: null, p_players: sent },
+      FIRST_REFUSALS,
+    );
+    if (!refused || refused === IS_GONE) return null;
+    if (refused !== TRY_AGAIN) return refused;
+  }
+  return null;
+}
+
+const UNDO_REFUSALS = new Map<string, Problem | typeof IS_GONE>([
+  ["game_unavailable", IS_GONE],
+  ["game_cancelled", IS_GONE],
+  ["game_started", IS_GONE],
+  ["too_late", { message: TOO_LATE_TO_UNDO, isOutdated: true }],
+  ["lineup_changed", { message: LINEUP_NOT_UNDONE, isOutdated: true }],
+]);
+
+/**
+ * Undoes `generateLineup`, with every change since (LOCK-15). `version` is the one of the lineup
+ * that the page showed, or `null` without one. Afterwards, or if that isn't possible anymore, the
+ * page shows how things are now.
+ */
+export async function undoLineup(
+  userId: unknown,
+  gameId: unknown,
+  version: unknown,
+): Promise<Problem> {
+  if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
+  if (isId(gameId)) {
+    if (!isVersion(version)) return { message: LINEUP_NOT_UNDONE, isOutdated: true };
+    const args = { p_game_id: gameId, p_version: version };
+    const { refused } = await changeAs(userId, "reopen_answers", args, UNDO_REFUSALS);
+    if (refused && refused !== IS_GONE) return refused;
+  }
+  refresh();
+  return {};
 }

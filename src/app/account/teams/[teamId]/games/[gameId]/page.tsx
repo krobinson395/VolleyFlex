@@ -19,6 +19,7 @@ import { ComingList, OtherLists } from "@/accounts/screens/answer-lists";
 import { CarefulLink } from "@/accounts/screens/careful-link";
 import { ChangeLineup } from "@/accounts/screens/change-lineup";
 import { GameTools } from "@/accounts/screens/game-tools";
+import { GenerateLineup, UndoLineup } from "@/accounts/screens/generate-lineup";
 import { LineupNotes, OwnPlace, TeamLineup } from "@/accounts/screens/lineup";
 import { OwnAnswer } from "@/accounts/screens/own-answer";
 import { SignInHint } from "@/accounts/screens/sign-in-hint";
@@ -114,9 +115,20 @@ export default async function GamePage({
         )}
       </div>
       {isOpen && (
-        <p>
-          The lineup is generated {describeClosing(game, timeZone)}. You can answer until then.
-        </p>
+        <div className="flex flex-col items-start gap-3">
+          <p>
+            The lineup is generated {describeClosing(game, timeZone)}. You can answer until then.
+          </p>
+          {game.isCaptain && (
+            <GenerateLineup
+              // Gives another account a page of its own, instead of this one's open question.
+              key={`generate ${account.userId}`}
+              userId={account.userId}
+              game={game}
+              until={describeClosing(game, timeZone)}
+            />
+          )}
+        </div>
       )}
       {lineupState === "waiting" && (
         <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
@@ -148,6 +160,17 @@ export default async function GamePage({
           draft={draft}
           above={above}
           below={below}
+          beside={
+            game.undoUntil && (
+              <UndoLineup
+                userId={account.userId}
+                gameId={game.id}
+                version={draft.version}
+                hasLineup={lineup !== null}
+                until={describeClosing({ answersCloseAt: game.undoUntil }, timeZone)}
+              />
+            )
+          }
         />
       ) : (
         <>

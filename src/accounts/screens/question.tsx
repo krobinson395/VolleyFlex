@@ -26,9 +26,14 @@ interface Props {
    * says whether an earlier answer got lost, so that it may have worked already.
    */
   confirm: (isRetry: boolean) => Promise<Answer>;
-  /** After a lost answer, the button that says no loads the page again instead. */
+  /**
+   * If the page may be out of date by then, as after a lost answer, the button that says no loads
+   * it again instead.
+   */
   onClose: () => void;
   onLost?: () => void;
+  /** What to say after a lost answer, instead of the usual message. */
+  whenLost?: string;
   labels: { yes: string; waiting: string; no: string };
   /** See `SessionProblem`. */
   todo: string;
@@ -37,8 +42,9 @@ interface Props {
 
 /** Asks before something that can't simply be undone. Goes inside an `Opening`. */
 export function Question(props: Props) {
-  const { children, confirm, onClose, onLost, labels, todo, outcome } = props;
+  const { children, confirm, onClose, onLost, whenLost, labels, todo, outcome } = props;
   const [wasLost, setWasLost] = useState(false);
+  const [isOutdated, setIsOutdated] = useState(false);
   const [result, submit, pending] = useActionState(
     async (): Promise<Answer> => {
       let answer: Answer;
@@ -53,6 +59,7 @@ export function Question(props: Props) {
           onLost?.();
         });
       }
+      if (answer.isOutdated) startTransition(() => setIsOutdated(true));
       if (Object.keys(answer).length === 0) startTransition(onClose);
       return answer;
     },
@@ -64,6 +71,7 @@ export function Question(props: Props) {
   const isPaused = useIsPaused();
   const question = useRef<HTMLFormElement>(null);
   useOpened(question);
+  const message = (result.isLost && whenLost) || result.message;
   return (
     <form
       ref={question}
@@ -76,7 +84,7 @@ export function Question(props: Props) {
     >
       {children}
       <div>
-        <ProblemText message={result.message} isWaiting={pending} />
+        <ProblemText message={message} isWaiting={pending} />
         <div role="alert">{!pending && result.details}</div>
         <SessionProblem
           problem={result.problem}
@@ -95,8 +103,8 @@ export function Question(props: Props) {
           aria-disabled={pending}
           onClick={() => {
             if (pending) return;
-            // The page may be out of date.
-            if (wasLost) window.location.reload();
+            // The page may be out of date, or is.
+            if (wasLost || isOutdated) window.location.reload();
             else onClose();
           }}
           className={otherButtonStyle}

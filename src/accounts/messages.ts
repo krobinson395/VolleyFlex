@@ -21,6 +21,15 @@ export const GAME_WAS_CANCELLED = "This game was cancelled, so it can't be chang
 export const LINEUP_HAS_CHANGED =
   'This lineup has changed since you opened it, so nothing was published. Press "Cancel" to see how it is now.';
 
+export const LINEUP_NOT_UNDONE =
+  'This lineup has changed since you opened it, so nothing was undone. Press "Go back" to see how it is now.';
+
+export const TOO_LATE_TO_UNDO =
+  "It's too late to undo this lineup. You can still change it until the game starts.";
+
+export const NOTHING_GENERATED =
+  "This game has moved to another day, so nothing was generated. Check the new day first.";
+
 export const GAME_HAS_MOVED =
   "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
 
