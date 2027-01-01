@@ -52,7 +52,7 @@ Small fixes such as typos can skip the agents, but not the checks or the owner's
 | `npm run build` | Build the production site |
 | `npm run test:e2e` | Run browser tests in `tests/e2e` against the last build. Needs the local database running |
 
-Browser tests run at phone and desktop widths. On Windows they use the installed Edge. GitHub runs the same checks on every pull request.
+Browser tests run at phone width, and the few tagged `@wide` also at desktop width. On Windows they use the installed Edge. GitHub runs the same checks on every pull request.
 
 The local database starts only the services listed as enabled in `supabase/config.jsonc`, and holds made-up data only. It has a well-known default password, and on Windows other devices on the same network may be able to reach it, so run `npm run db:stop` when you finish. Change the database only through a new file in `supabase/migrations`. Every table needs row level security, and its own tests in `supabase/tests` that include a user who should be refused. Nothing is reachable until a migration grants it, and every grant must also be added to the list in `access_rules.test.sql`.
 

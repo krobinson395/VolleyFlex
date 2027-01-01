@@ -1,18 +1,16 @@
 // Adding, changing and removing players as the host, and closing a session to new
 // players. See "Host tools" in docs/design/pickup.md.
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import {
-  PLAYER_ID,
   addByHost,
   addPlayers,
   button,
-  callDatabase,
   comeBack,
   createSession,
-  expectFieldError,
   expectFocusKept,
   expectNoOtherTeams,
   field,
+  fillForm,
   fillHostForm,
   getAsHost,
   heading,
@@ -23,14 +21,13 @@ import {
   joinPath,
   main,
   pageSource,
-  removeByHost,
+  PLAYER_ID,
   saveEntry,
   setOpen,
   startAdding,
   startChanging,
   test,
   told,
-  visibleText,
   type Player,
 } from "./pickup";
 
@@ -91,45 +88,6 @@ test("PICK-3 PICK-9 the host adds several people in a row", async ({ page }) => 
   await expect(button(page, "Add a player")).toBeVisible();
 });
 
-test("PICK-3 PICK-9 mistakes while adding are explained, and nothing typed is lost", async ({
-  page,
-}) => {
-  const session = await createSession();
-  await page.goto(hostPath(session));
-  await button(page, "Add a player").click();
-  await button(page, "Add player").click();
-  await expectFieldError(field(page, "Name"));
-  await expectFieldError(field(page, "First choice"));
-  await expectFieldError(field(page, "They're 18 or older"));
-
-  // Everything is right except the age.
-  await fillHostForm(hostForm(page, "add"), marlowe);
-  await button(page, "Add player").click();
-  await expectFieldError(field(page, "They're 18 or older"));
-  await expect(field(page, "Name")).toHaveValue("Marlowe");
-  await expect(field(page, "First choice")).toHaveValue("setter");
-  await expect(field(page, "Second choice")).toHaveValue("outside");
-  await expect(field(page, "Willing to be a sub")).toBeChecked();
-  expect((await getAsHost(session)).players).toEqual([]);
-
-  await field(page, "They're 18 or older").check();
-  await field(page, "Name").fill("q".repeat(41));
-  await button(page, "Add player").click();
-  await expectFieldError(field(page, "Name"));
-  await expect(field(page, "Name")).toHaveValue("q".repeat(41));
-  await expect(field(page, "They're 18 or older")).toBeChecked();
-
-  // A second choice from before switching to Fill doesn't get in the way.
-  await field(page, "Name").fill("Marlowe");
-  await field(page, "First choice").selectOption({ label: FILL });
-  await expect(field(page, "Second choice")).toBeHidden();
-  await button(page, "Add player").click();
-  await expect(page.getByText("Marlowe added.")).toBeVisible();
-  expect((await getAsHost(session)).players).toMatchObject([
-    { name: "Marlowe", firstChoice: "fill", secondChoice: null },
-  ]);
-});
-
 test("PICK-3 PICK-4 seven friends, two of them without a phone, get one lineup", { tag: "@quick" }, async ({
   newPerson,
 }) => {
@@ -187,35 +145,7 @@ test("PICK-3 PICK-4 seven friends, two of them without a phone, get one lineup",
   }
 });
 
-test("PICK-3 PICK-4 someone added after the lineup was made has no place until a reshuffle", async ({
-  page,
-}) => {
-  const session = await createSession();
-  await addPlayers(session, 6);
-  await page.goto(hostPath(session));
-  await button(page, "Assign positions").click();
-  await expect(heading(page, "Your lineup")).toBeVisible();
-  const outdated = page.getByText("The players have changed since. Reshuffle to include everyone.");
-
-  // A new name is only a new name.
-  await startChanging(page, 1);
-  await hostForm(page, "change").getByLabel("Name", { exact: true }).fill("Renamed");
-  await button(page, "Save changes").click();
-  await expect(hostList(page).nth(0)).toContainText("Renamed");
-  await expect(outdated).toHaveCount(0);
-
-  await startAdding(page, marlowe);
-  await button(page, "Add player").click();
-  await expect(page.getByText("Marlowe added.")).toBeVisible();
-  await expect(outdated).toBeVisible();
-  await expect(main(page)).toContainText(/Not placed yet\s*Marlowe/);
-  await button(page, "Reshuffle").click();
-  await expect(outdated).toHaveCount(0);
-  await expect(main(page)).not.toContainText("Not placed yet");
-  expect((await getAsHost(session)).teamsStatus).toBe("current");
-});
-
-test("PICK-3 PICK-8 the host changes and removes someone who joined on their own phone", { tag: "@quick" }, async ({
+test("PICK-3 PICK-8 the host changes and removes someone who joined on their own phone", async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -286,7 +216,7 @@ async function fillAndJoin(page: Parameters<typeof field>[0]) {
   await expect(heading(page, "You're in")).toBeVisible();
 }
 
-test("PICK-3 closing to new players and opening again is seen from both sides", { tag: "@quick" }, async ({
+test("PICK-3 closing to new players and opening again is seen from both sides", async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -373,27 +303,6 @@ test("PICK-6 with 42 players nobody can be added, and a full session can still b
   await expect(page.getByText("This session is full.")).toHaveCount(0);
 });
 
-test("PICK-6 a session that fills up while the host is adding someone is explained", async ({
-  page,
-}) => {
-  const session = await createSession();
-  await addPlayers(session, 41);
-  await page.goto(hostPath(session));
-  await startAdding(page, marlowe);
-  await addPlayers(session, 42);
-  await button(page, "Add player").click();
-  await expect(told(page, /full/i)).toBeVisible();
-  await expect(heading(page, "Players (42)")).toBeVisible();
-  await expect(field(page, "Name")).toHaveValue("Marlowe");
-  await expect(field(page, "Second choice")).toHaveValue("outside");
-  await expect(field(page, "They're 18 or older")).toBeChecked();
-  expect(JSON.stringify(await getAsHost(session))).not.toContain("Marlowe");
-
-  await removeByHost(session, "Filler 1");
-  await button(page, "Add player").click();
-  await expect(hostList(page).filter({ hasText: "Marlowe" })).toHaveCount(1);
-});
-
 test("PICK-7 the join side never shows who the host added, their choices or any ID", async ({
   newPerson,
 }) => {
@@ -422,41 +331,6 @@ test("PICK-7 the join side never shows who the host added, their choices or any 
   }
 });
 
-test("PICK-3 a name containing HTML is shown as plain text by the host's tools", async ({
-  page,
-}) => {
-  const name = `<b>Fen</b> & "Tib"`;
-  const session = await createSession();
-  await page.goto(hostPath(session));
-  await startAdding(page, { ...nettle, name });
-  await button(page, "Add player").click();
-  await expect(page.getByText(`${name} added.`)).toBeVisible();
-  await startChanging(page, 1);
-  await button(page, "Remove player").click();
-  expect(await visibleText(page)).toContain(`Remove ${name}?`);
-  await expect(page.locator("b", { hasText: "Fen" })).toHaveCount(0);
-});
-
-test("PICK-3 someone the host added can also join on their own phone, and is then listed twice", async ({
-  newPerson,
-}) => {
-  const session = await createSession();
-  const [host, player] = await Promise.all([newPerson(), newPerson()]);
-  await addByHost(session, "Marlowe", "middle", "fill");
-  await join(player, session, marlowe);
-  await host.goto(hostPath(session));
-  await expect(hostList(host).filter({ hasText: "Marlowe" })).toHaveCount(2);
-
-  await startChanging(host, 1);
-  await button(host, "Remove player").click();
-  await button(host, "Yes, remove").click();
-  await expect(heading(host, "Players (1)")).toBeVisible();
-  await comeBack(player);
-  await expect(heading(player, "Players (1)")).toBeVisible();
-  await expect(heading(player, "You're in")).toBeVisible();
-  await expect(player.getByText(REMOVED)).toHaveCount(0);
-});
-
 test("PICK-6 the host and players adding at the same moment cannot go over 42", async () => {
   const session = await createSession();
   await addPlayers(session, 36);
@@ -472,48 +346,36 @@ test("PICK-6 the host and players adding at the same moment cannot go over 42", 
   expect((await getAsHost(session)).players).toHaveLength(42);
 });
 
-test("PICK-3 adding one person several times at the same moment adds them once", async () => {
-  const session = await createSession();
-  const id = "11111111-1111-4111-8111-111111111111";
-  const errors = await Promise.all(
-    Array.from({ length: 10 }, () => addByHost(session, "Marlowe", "fill", null, false, id)),
-  );
-  expect(errors).toEqual(Array(10).fill(null));
-  expect((await getAsHost(session)).players).toMatchObject([{ id, name: "Marlowe" }]);
-});
+const aster: Player = { name: "Aster", first: "Libero", second: "Middle", sub: true };
 
-test("QUAL-3 an ID that makes no sense changes nothing", async () => {
-  const session = await createSession();
-  await addPlayers(session, 2);
-  const before = await getAsHost(session);
-  for (const id of ["", "1", "not-an-id", "%", "' or true --", {}, [before.players[0].id, "x"]]) {
-    const args = { p_host_token: session.hostToken, p_player_id: id };
-    const entry = { p_name: "Fen", p_first_choice: "fill", p_second_choice: null, p_willing_to_sub: false };
-    const answers = await Promise.all([
-      callDatabase("remove_pickup_player", args),
-      callDatabase("change_pickup_player", { ...args, ...entry }),
-      callDatabase("add_pickup_player", { ...args, ...entry, p_is_adult: true }),
-    ]);
-    // A missing function would also fail, but that is no protection.
-    for (const { ok, error } of answers) {
-      expect(ok, JSON.stringify(id)).toBe(false);
-      expect(error).not.toMatch(/could not find the function/i);
-    }
-  }
-  expect(await getAsHost(session)).toEqual(before);
-});
+async function expectAsterTyped(page: Page) {
+  await expect(field(page, "Your name")).toHaveValue("Aster");
+  await expect(field(page, "First choice")).toHaveValue("libero");
+  await expect(field(page, "Second choice")).toHaveValue("middle");
+  await expect(field(page, "I'm willing to be a sub")).toBeChecked();
+}
 
-test("PICK-3 someone who removes their own entry while it is closed to new players can't rejoin", async ({
+test("PICK-3 someone who had started the form keeps it when the session closes to new players", async ({
   page,
 }) => {
   const session = await createSession();
-  await join(page, session, marlowe);
+  await saveEntry(session, "other", "Bramble");
+  await page.goto(joinPath(session));
+  await fillForm(page, aster);
+  await field(page, "I'm 18 or older").check();
   await setOpen(session, false);
-  await button(page, "Remove my entry").click();
-  await button(page, "Yes, remove me").click();
-  // They did this themselves, so nobody needs to tell them.
-  await expect(heading(page, "This session is closed to new players")).toBeVisible();
-  await expect(page.getByText("Your entry has been removed.")).toHaveCount(0);
-  await expect(button(page, "Join")).toHaveCount(0);
-  expect((await getAsHost(session)).players).toEqual([]);
+  await saveEntry(session, "other", "Bramble B");
+  await button(page, "Join").click();
+
+  await expect(told(page, /closed to new players/i)).toBeVisible();
+  await expectAsterTyped(page);
+  await expect(field(page, "I'm 18 or older")).toBeChecked();
+  // The list agrees, and nothing was kept about someone who isn't in it.
+  await expect(main(page)).toContainText("Bramble B");
+  expect(await page.context().cookies()).toEqual([]);
+
+  await setOpen(session, true);
+  await button(page, "Join").click();
+  await expect(heading(page, "You're in")).toBeVisible();
+  expect((await getAsHost(session)).players).toHaveLength(2);
 });

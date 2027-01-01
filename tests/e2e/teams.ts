@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { callSupabase, expectSignedOut, putSession, type Account } from "./accounts";
-import { button, field, heading, main, pageWorks, runAsOwner, told } from "./pickup";
+import { button, field, heading, main, pageWorks, runAsOwner } from "./pickup";
 
 export const UNAVAILABLE = "This team isn't available";
 export const INVITED = "You're invited to a team";
@@ -73,24 +73,6 @@ export function atTheSameMoment(first: Act, second: Act) {
       "select 1",
     ),
   ]);
-}
-
-/** Runs these one shortly after the other, while something else holds the rows of this query. */
-export async function whileHeld(rows: string, acts: Act[]) {
-  const holding = runAsOwner(`begin; ${rows}; select pg_sleep(2); commit`);
-  const results = await Promise.all(
-    acts.map(async ([who, call], turn) => {
-      await new Promise((resolve) => setTimeout(resolve, 600 * (turn + 1)));
-      try {
-        await runAs(who, `select public.${call}`);
-        return "done";
-      } catch (error) {
-        return /ERROR: +(.+)/.exec(String(error))?.[1];
-      }
-    }),
-  );
-  await holding;
-  return results;
 }
 
 /** What runs one of the captain's functions for the player with this name. */
@@ -166,12 +148,6 @@ export async function expectPlayers(page: Page, players: [name: string, ...marks
 export const manageTeam = (page: Page) =>
   main(page).getByRole("link", { name: "Manage team", exact: true });
 
-/** Leads the captain of an incomplete team to the invite link. */
-export const invitePlayers = (page: Page) => {
-  const name = { name: "Invite players", exact: true };
-  return main(page).getByRole("link", name).or(main(page).getByRole("button", name));
-};
-
 /** The way back to the players. It has the name of the team, as it is now. */
 export const linkToTeam = (page: Page, name: string) =>
   main(page).getByRole("link", { name, exact: true });
@@ -240,15 +216,6 @@ export async function askToReset(page: Page) {
   await expect(main(page)).toContainText(
     "The old link will stop working. Everyone who has joined stays on the team.",
   );
-}
-
-/** Checks what the form for a new team says when nobody can know whether it worked. */
-export async function expectMaybeCreated(page: Page, typed: string, options?: { timeout: number }) {
-  await expect(
-    told(page, /Your team may have been created\. Check .Your teams. before you try again\./),
-  ).toBeVisible(options);
-  await expect(teamForm(page).locator('a[href="/account"]')).toBeVisible();
-  await expect(field(page, "Team name")).toHaveValue(typed);
 }
 
 /** Checks that the page hides a link that may not work, and shows the one that does after reloading. */
@@ -327,7 +294,7 @@ export async function askToLeave(page: Page, team: string) {
 export const wordField = (page: Page) =>
   page.getByRole("textbox", { name: /^Type .delete. to confirm$/ });
 /** The button in the form, which says the same as the one that opens it. */
-export const sendDeletion = (page: Page, name = "Delete team") =>
+const sendDeletion = (page: Page, name = "Delete team") =>
   page.locator("form").filter({ has: wordField(page) }).getByRole("button", { name, exact: true });
 
 /** Opens the form for deleting a team, and types something in it. */

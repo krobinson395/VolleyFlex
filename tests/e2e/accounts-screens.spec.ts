@@ -1,4 +1,4 @@
-// How the dashboard and "Your account" look in each of their states, at both sizes.
+// How the dashboard and "Your account" look in each of their states.
 import { expect } from "@playwright/test";
 import {
   expectProfile,

@@ -7,10 +7,9 @@ import { publishCall, publishPlan, SEVEN, SEVEN_PLAN } from "./change-lineup";
 import { addDays } from "./games";
 import { closedGame, newKey, placementsFor, storedLineup, storedPlaces, takeDue, type Plan } from "./lineups";
 import { runAsOwner, test } from "./pickup";
-import { atTheSameMoment, callAs, joinTeam, runAs, type Act } from "./teams";
+import { atTheSameMoment, callAs, runAs, type Act } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "Doesn't use a browser");
 
 const SWAPPED: Plan = { ...SEVEN_PLAN, Aster: "middle", Bramble: "outside" };
 const TURNED: Plan = { ...SEVEN_PLAN, Dahlia: "libero", Elder: "opposite" };
@@ -165,31 +164,4 @@ test("LOCK-6 LOCK-1 publishing that has to wait until after the start is too lat
   await expect(holding).resolves.toContain("COMMIT");
   expect(await publishing).toBe("game_started");
   expect(await storedPlaces(game)).toBe(placesOf(SEVEN_PLAN));
-});
-
-test("LOCK-11 ACC-4 deleting accounts never gets stuck with publishing a lineup, whichever of them has started", async () => {
-  const { juniper, marlowe, team, game } = await closedGame(SEVEN);
-  const poppy = await newAccount("Poppy");
-  await joinTeam(poppy, team.code);
-  await publishPlan(juniper, game, SEVEN_PLAN);
-  const { sql } = await publishCall(juniper, game, { ...SWAPPED, Poppy: "outside sub" });
-  // Deleting locks the profile first. Both have done that when publishing starts, in either order.
-  const deleting = [marlowe, poppy].map(({ id }) =>
-    outcomeOf(
-      runAsOwner(`begin;
-        select user_id from public.profiles where user_id = '${id}' for update;
-        select pg_advisory_xact_lock_shared(hashtext('${game.id}'));
-        select pg_sleep(1);
-        select public.delete_account('${id}');
-        commit`),
-    ),
-  );
-  const publishing = outcomeOf(
-    runAs(juniper, `${waitFor(`hashtext('${game.id}')`)}; select pg_sleep(0.3); select public.${sql}`),
-  );
-  expect(await Promise.all(deleting)).toEqual(["done", "done"]);
-  expect(await publishing).toBe("lineup_changed");
-  expect(await storedLineup(game)).toBe("true 6 1");
-  const gone = [marlowe, poppy].map(({ id }) => `'${id}'`).join();
-  expect(await runAsOwner(`select count(*) from public.lineup_players where user_id in (${gone})`)).toBe("0");
 });

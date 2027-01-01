@@ -11,8 +11,6 @@ export const HAS_STARTED = "This game has started, so it can't be changed anymor
 export const WAS_CANCELLED = "This game was cancelled, so it can't be changed anymore.";
 export const GAME_CHANGED =
   'This game has changed since you opened it, so nothing was saved. Press "Cancel" to see how it is now.';
-export const ADDED_AND_CHANGED =
-  "This game was already added, and has changed since. Nothing was saved. Check the team's games.";
 /** What a player is told when the game isn't on the day anymore that their answer was for. */
 export const HAS_MOVED =
   "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
@@ -26,10 +24,10 @@ export const MAYBE_ADDED =
 /** The clocks never change in Phoenix, so a time there is always one moment. */
 export const PHOENIX = "America/Phoenix";
 /** Where the teams of `newTeam` are. */
-export const DENVER = "America/Denver";
+const DENVER = "America/Denver";
 
 /** A day such as "2027-01-14" and a time such as "19:00", on the clock where the team is. */
-export type Clock = { day: string; time: string };
+type Clock = { day: string; time: string };
 export type Details = Clock & { location: string; opponent?: string; notes?: string };
 export type Game = Details & { id: string };
 
@@ -60,13 +58,13 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Such as "Thu, Jan 14", and with the year if that isn't the current one where the team is. */
-export function shownDay(day: string, zone = DENVER) {
+function shownDay(day: string, zone = DENVER) {
   const [year, month, date] = day.split("-").map(Number);
   const text = `${WEEKDAYS[new Date(day).getUTCDay()]}, ${MONTHS[month - 1]} ${date}`;
   return day.slice(0, 4) === clockIn(zone).day.slice(0, 4) ? text : `${text}, ${year}`;
 }
 /** Such as "7:00 PM". */
-export function shownTime(time: string) {
+function shownTime(time: string) {
   const [hour, minute] = time.split(":");
   return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}`;
 }
@@ -401,7 +399,7 @@ export async function answer(page: Page, answer: Answer) {
 }
 
 /** What a saved answer says, such as "Setter, then Fill (any position)". */
-export const describeChoices = ({ first, second }: Answer) => (second ? `${first}, then ${second}` : first!);
+const describeChoices = ({ first, second }: Answer) => (second ? `${first}, then ${second}` : first!);
 /** Checks that the page shows someone's own answer, instead of the form. */
 export async function expectOwnAnswer(page: Page, answer: Answer) {
   await expect(answerForm(page)).toHaveCount(0);

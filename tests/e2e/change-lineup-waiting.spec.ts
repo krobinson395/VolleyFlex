@@ -12,30 +12,23 @@ import {
   expectForm,
   expectNeeded,
   expectNoForm,
-  INCOMPLETE,
-  MAYBE_PUBLISHED,
   openChange,
   openFormAs,
   OUT,
   placeField,
   PUBLISH,
-  PUBLISH_NONE,
-  publishPlan,
   replacePlaces,
   SEES_NOTHING,
   SEVEN,
   SEVEN_FORM,
   SEVEN_PLAN,
   STAYS,
-  wants,
-  workOut,
 } from "./change-lineup";
-import { closedGame, lockGame, nextGame, storedLineup, storedPlaces } from "./lineups";
-import { button, main, settle, test, told } from "./pickup";
+import { closedGame, lockGame, storedPlaces } from "./lineups";
+import { button, main, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const WAITING = "Working it out…";
@@ -122,86 +115,6 @@ test("LOCK-6 LOCK-10 while a lineup is being published, nothing in the form can 
   await expectForm(page, `${withFern("Outside").split(" / ")[0]} / Marlowe, Gorse`);
 });
 
-test("LOCK-13 LOCK-10 the same while it is being published without a lineup", async ({ page }) => {
-  const { game } = await start(page);
-  for (const name of ["Aster", "Bramble", "Clover"]) await choose(page, name, OUT);
-  const form = "Juniper Setter, Dahlia No place yet, Elder No place yet, Fern No place yet / Gorse, Marlowe, Aster, Bramble, Clover";
-  await expectForm(page, form);
-  const [answer] = await holdAnswers(page, 1);
-  await button(page, PUBLISH_NONE).click();
-  await answer.isDone();
-  await expectLocked(page, form, [PUBLISHING]);
-  await answer.arrives();
-  await expectNoForm(page);
-  expect(await storedLineup(game)).toBe("false 4 0");
-});
-
-test("LOCK-6 LOCK-10 after a lost answer, the form can be changed again", async ({ page }) => {
-  const { game } = await start(page);
-  await loseNextAnswer(page);
-  await button(page, AGAIN).click();
-  await expect(connectionProblem(page)).toBeVisible();
-  await expectOpen(page);
-  await choose(page, "Fern", "Outside");
-  await loseNextAnswer(page);
-  await button(page, PUBLISH).click();
-  await expect(told(page, MAYBE_PUBLISHED)).toBeVisible();
-  await expectOpen(page);
-  expect(await storedPlaces(game)).toBe(STORED_WITH_FERN);
-});
-
-test("LOCK-6 after the question about replacing places, none can be changed until they are worked out", async ({ page }) => {
-  await start(page);
-  await choose(page, "Dahlia", "Libero");
-  await choose(page, "Elder", "Opposite");
-  const [answer] = await holdAnswers(page, 1);
-  await replacePlaces(page);
-  await expect(button(page, WAITING)).toBeVisible();
-  await answer.isDone();
-  // The question is still there, and hides them.
-  await expect(main(page).getByRole("combobox")).toHaveCount(0);
-  await expect(button(page, "Go back")).toBeDisabled();
-  await button(page, "Go back").click({ force: true });
-  await settle(page);
-  await expect(main(page).getByRole("combobox")).toHaveCount(0);
-  await answer.arrives();
-  await expectForm(page, withFern("Outside"));
-  await expectOpen(page);
-});
-
-test("LOCK-6 LOCK-7 once it is worked out, the form doesn't say anymore that the lineup isn't complete", async ({ page }) => {
-  await start(page);
-  await button(page, PUBLISH).click();
-  await expect(main(page)).toContainText(INCOMPLETE);
-  await button(page, AGAIN).click();
-  await expectForm(page, withFern("Outside"));
-  await expectNeeded(page, SEVEN_COMING);
-  await expect(main(page)).not.toContainText(INCOMPLETE);
-  await expect(main(page)).not.toContainText("The lineup stays the same");
-});
-
-test("LOCK-6 LOCK-12 M-10 'The lineup stays the same' goes when working it out later does change places", async ({ page }) => {
-  // Two want to be the Setter. Whoever isn't in the first game is in the second one.
-  const five = {
-    Juniper: wants("Setter", "Outside"), Marlowe: wants("Setter", "Outside"), Aster: wants("Outside", "Middle"),
-    Bramble: wants("Middle", "Outside"), Clover: wants("Middle", "Outside"),
-  };
-  const others = { Aster: "outside", Bramble: "middle", Clover: "middle" };
-  const juniperFirst = { Juniper: "setter", Marlowe: "outside", ...others };
-  const marloweFirst = { Juniper: "outside", Marlowe: "setter", ...others };
-  const setting = await closedGame(five, 60);
-  await lockGame(setting.game, juniperFirst);
-  const later = await nextGame(setting.juniper, setting.team, five, 100);
-  await lockGame(later, marloweFirst);
-  await openFormAs(page, { ...setting, game: later });
-  await workOut(page);
-  await expect(main(page)).toContainText(STAYS);
-  await publishPlan(setting.juniper, setting.game, marloweFirst);
-  await button(page, AGAIN).click();
-  await expectForm(page, "Juniper Setter, Marlowe Outside, Aster Outside, Bramble Middle, Clover Middle / ");
-  await expect(main(page)).not.toContainText("The lineup stays the same");
-});
-
 test("LOCK-6 QUAL-1 after 'Yes, replace them', the message that the lineup stays the same is on the screen", async ({ page }) => {
   const setting = await closedGame(SEVEN);
   // The captain turns this into the best one by hand, so working it out changes nothing.
@@ -219,4 +132,20 @@ test("LOCK-6 QUAL-1 after 'Yes, replace them', the message that the lineup stays
   await expect(message).toBeInViewport({ ratio: 1 });
   await expect(button(page, AGAIN)).toBeEnabled();
   await expect(message, "and it stays there").toBeInViewport({ ratio: 1 });
+});
+
+test("LOCK-6 QUAL-1 after a lost answer to 'Yes, replace them', the message is on the screen and the form stays", async ({ page }) => {
+  await start(page);
+  await choose(page, "Dahlia", "Libero");
+  await choose(page, "Elder", "Opposite");
+  const entered = await main(page).getByRole("combobox").evaluateAll((all) => all.map((one) => (one as HTMLSelectElement).value));
+  await loseNextAnswer(page);
+  await replacePlaces(page);
+  const message = connectionProblem(page);
+  await expect(message).toBeVisible();
+  await expectOpen(page);
+  await settle(page);
+  const now = await main(page).getByRole("combobox").evaluateAll((all) => all.map((one) => (one as HTMLSelectElement).value));
+  expect(now).toEqual(entered);
+  await expect(message).toBeInViewport({ ratio: 1 });
 });

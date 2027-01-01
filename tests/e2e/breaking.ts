@@ -1,4 +1,4 @@
-// Ways to break things on purpose, for the pickup browser tests.
+// Ways to break things on purpose, for the browser tests.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -6,13 +6,7 @@ import { expect, type APIResponse, type Locator, type Page, type Route } from "@
 import { button, settle } from "./pickup";
 import { databaseUrl, pickupSettings } from "./sites";
 
-type Link =
-  | "up"
-  | "down"
-  | "sign-in is down"
-  | "never answers"
-  | "loses saving answers"
-  | "refuses new sessions";
+type Link = "up" | "down" | "sign-in is down" | "never answers";
 
 /** Runs before each call is passed on, with the name of the database function. */
 type Hook = (name: string, path: string) => Promise<unknown> | void;
@@ -74,12 +68,6 @@ export async function withBreakableDatabase(
     if (state === "sign-in is down" && request.url!.startsWith("/auth/")) {
       return void request.socket.destroy();
     }
-    if (state === "refuses new sessions" && name === "create_pickup_session") {
-      // The real limit is for the whole database, so reaching it would stop every
-      // other test. pickup_limits.test.sql shows that the database answers this.
-      const refusal = { code: "P0001", details: null, hint: null, message: "too_many_sessions" };
-      return void response.writeHead(400).end(JSON.stringify(refusal));
-    }
     const { apikey, authorization } = request.headers as Record<string, string | undefined>;
     const answer = await fetch(databaseUrl + request.url, {
       method: request.method,
@@ -90,8 +78,6 @@ export async function withBreakableDatabase(
       },
       body: chunks.length > 0 ? Buffer.concat(chunks) : undefined,
     });
-    const isSaving = /\/(save_pickup_entry|add_pickup_player)$/.test(request.url!);
-    if (state === "loses saving answers" && isSaving) return;
     response.writeHead(answer.status).end(await answer.text());
   });
   await new Promise<void>((resolve) => link.listen(0, "127.0.0.1", resolve));
@@ -185,12 +171,11 @@ export async function holdAnswers(page: Page, ...numbers: number[]) {
 }
 
 /**
- * Lets the answer to the first form a page sends start to arrive, and then stop.
+ * Lets the answer to the first form a page sends arrive almost whole, and then stop.
  * The connection stays open, as it does when a phone loses its signal.
  */
 export async function withCutAnswer(
   page: Page,
-  stops: "after its headers" | "just before its end",
   steps: (isCut: () => Promise<void>) => Promise<void>,
 ) {
   // The headers are a name, its value, the next name and so on, because an answer can set
@@ -201,8 +186,7 @@ export async function withCutAnswer(
   const server = createServer((_request, response) => {
     const { status, headers, body } = answer!;
     response.writeHead(status, headers);
-    response.flushHeaders();
-    if (stops === "just before its end") response.write(body.subarray(0, -20));
+    response.write(body.subarray(0, -20));
     isCut = true;
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));

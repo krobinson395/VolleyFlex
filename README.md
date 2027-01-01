@@ -14,7 +14,7 @@ npm run db:start
 npm run dev
 ```
 
-The first `db:start` downloads the database, which takes a few minutes. Then open http://localhost:3000. Run `npm run check` before opening a pull request.
+The first `db:start` downloads the database, which takes a few minutes. Then open http://localhost:3000. Before opening a pull request, run the tests for what you changed, and `npm run typecheck`, `npm run lint` and `npm run build`. GitHub runs every check on the pull request.
 
 Pickup mode is off until the site knows where its database is, and the home page says "Coming soon". To turn it on, copy the example settings and restart `npm run dev`:
 

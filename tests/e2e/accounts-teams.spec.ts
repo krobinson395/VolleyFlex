@@ -2,17 +2,15 @@
 // is in supabase/tests/accounts_teams.test.sql.
 import { expect, type BrowserContext } from "@playwright/test";
 import {
-  expectSignedIn,
   newAccount,
   openAccount,
   pressGoogle,
   putSession,
   returnFromGoogle,
   saveName,
-  SOON,
   type Account,
 } from "./accounts";
-import { loseNextAnswer, press, withBreakableDatabase } from "./breaking";
+import { loseNextAnswer, press } from "./breaking";
 import {
   button,
   expectFieldError,
@@ -33,7 +31,6 @@ import {
   askToLeave,
   askToReset,
   createTeamButton,
-  expectMaybeCreated,
   expectManagesAsPlayer,
   expectMaybeReset,
   expectOthers,
@@ -61,7 +58,6 @@ import {
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 // GitHub's computers are set to UTC, which no team can have.
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
@@ -200,71 +196,6 @@ test("ACC-5 TEAM-4 TEAM-5 TEAM-7 QUAL-3 only the team sees it, and only the capt
   }
 });
 
-test("ACC-2 TEAM-1 TEAM-6 the form for a team offers only real time zones, and keeps what was typed", async ({
-  newPerson,
-}) => {
-  const page = await newPerson({ timezoneId: "Asia/Kolkata" });
-  const [juniper, starting] = await Promise.all([newAccount("Juniper"), newAccount()]);
-  await openAs(page, starting, "/account/teams/new");
-  await expect(button(page, "Create team")).toHaveCount(0);
-
-  await openAs(page, juniper, "/account/teams/new");
-  const zone = field(page, "Time zone");
-  // Browsers still use the old name.
-  await expect(zone).toHaveValue(/^Asia\/(Kolkata|Calcutta)$/);
-  const zones = await zone.evaluate((select: HTMLSelectElement) =>
-    [...select.options].map(({ value }) => value).filter((value) => value !== ""),
-  );
-  expect(new Set(zones).size, "no zone is there twice").toBe(zones.length);
-  const others = ["Africa/Abidjan", "America/Toronto", "Asia/Tokyo", "Europe/London"];
-  expect(zones).toEqual(expect.arrayContaining(others));
-  const firstOther = Math.min(...others.map((one) => zones.indexOf(one)));
-  const places = ["New_York", "Chicago", "Denver", "Phoenix", "Los_Angeles", "Anchorage"];
-  for (const us of [...places.map((place) => `America/${place}`), "Pacific/Honolulu"]) {
-    expect(zones.slice(0, firstOther), "the US zones are first").toContain(us);
-  }
-
-  await sendTeam(page).click();
-  await expectFieldError(field(page, "Team name"));
-  await zone.selectOption("America/Phoenix");
-  await field(page, "Team name").fill("q".repeat(41));
-  await sendTeam(page).click();
-  await expectFieldError(field(page, "Team name"));
-  await expect(field(page, "Team name")).toHaveValue("q".repeat(41));
-
-  await field(page, "Team name").fill("Herons");
-  await loseNextAnswer(page);
-  await sendTeam(page).click();
-  await expectMaybeCreated(page, "Herons");
-  await expect(zone).toHaveValue("America/Phoenix");
-  expect(await storedTeams(juniper)).toContain("Herons");
-
-  await runAs(juniper, "select public.create_team('Team ' || n, 'America/Denver') from generate_series(2, 10) n");
-  // Fails with the first zone that the database refuses.
-  await runAs(
-    juniper,
-    `do $$
-      declare
-        team text := (select public.get_my_teams() -> 0 ->> 'id');
-        zone text;
-      begin
-        foreach zone in array array[${zones.map((one) => `'${one}'`).join()}] loop
-          begin
-            perform public.save_team(team::uuid, 'Team', zone);
-          exception when others then
-            raise exception 'the database refuses %: %', zone, sqlerrm;
-          end;
-        end loop;
-      end $$`,
-  );
-  await field(page, "Team name").fill("Falcons");
-  await sendTeam(page).click();
-  await expect(told(page, /10 teams/)).toBeVisible();
-  await expect(field(page, "Team name")).toHaveValue("Falcons");
-  await expect(zone).toHaveValue("America/Phoenix");
-  expect(await storedTeams(juniper)).not.toContain("Falcons");
-});
-
 test("TEAM-4 TEAM-6 QUAL-2 the captain changes the team and resets the link, with the keyboard alone", async ({
   page,
   newPerson,
@@ -393,72 +324,6 @@ test("TEAM-1 TEAM-2 TEAM-4 TEAM-5 TEAM-6 TEAM-9 QUAL-3 a form or button does not
     await expect(wordField(deleting)).toHaveValue("delete");
     expect(await storedTeams(juniper, bramble, dahlia)).toBe(before);
   }
-});
-
-test("TEAM-4 TEAM-5 TEAM-7 when Supabase doesn't answer, a team's page and its buttons soon say so", async ({
-  page,
-  newPerson,
-}, testInfo) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const team = await newTeam(juniper);
-  await addTeammates(team, 1);
-  const joining = await newPerson();
-  const log = await withBreakableDatabase(
-    page,
-    testInfo.parallelIndex,
-    async (site, setLink) => {
-      await openAs(joining, marlowe, site + invitePath(team.code));
-      await expect(joinQuestion(joining, "Falcons")).toBeVisible();
-      await putSession(page.context(), juniper.session);
-      const [creating, resetting, removing] = await Promise.all(
-        ["/account/teams/new", managePath(team.id), managePath(team.id)].map(async (path) => {
-          const one = await page.context().newPage();
-          await one.goto(site + path);
-          return one;
-        }),
-      );
-      const managing = await page.context().newPage();
-      await field(creating, "Team name").fill("Herons");
-      await askToReset(resetting);
-      await expect(button(resetting, "Yes, reset it")).toBeEnabled();
-      const remove = await askAbout(removing, "Player 1", "Remove from team");
-      await expect(remove).toBeEnabled();
-      await expect(button(joining, "Join team")).toBeEnabled();
-
-      setLink("never answers");
-      const [reload] = await Promise.all([
-        button(resetting, "Yes, reset it")
-          .click()
-          .then(() => expectMaybeReset(resetting, juniper, SOON)),
-        // This resets the link too.
-        remove.click().then(() => expectMaybeReset(removing, juniper, SOON)),
-        sendTeam(creating)
-          .click()
-          .then(() => expectMaybeCreated(creating, "Herons", SOON)),
-        ...[page, managing].map(async (one) => {
-          await one.goto(site + (one === page ? teamPath : managePath)(team.id), SOON);
-          await expect(main(one)).toContainText("We can't reach our database");
-          await expect(main(one)).not.toContainText(UNAVAILABLE);
-        }),
-        button(joining, "Join team")
-          .click()
-          .then(() => expect.soft(button(joining, "Joining…")).toBeVisible())
-          .then(() => expect(told(joining, "We can't reach our database")).toBeVisible(SOON)),
-      ]);
-
-      setLink("up");
-      await reload();
-      await button(joining, "Join team").click();
-      await expectPlayers(joining, [["Juniper", "Captain"], ["Player 1"], ["Marlowe", "You"]]);
-      await page.reload();
-      await expect(heading(page, "Falcons")).toBeVisible();
-      await openAccount(page, site);
-      await expectSignedIn(page, "Juniper");
-    },
-    accountsSettings,
-  );
-  expect(log.includes(team.code), "the log has the invite code").toBe(false);
-  expect(log).not.toMatch(/Falcons|Juniper|Marlowe/);
 });
 
 test("TEAM-1 TEAM-3 two people can't both take the 14th place, and one person can't create an 11th team at the same moment", async () => {

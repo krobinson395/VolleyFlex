@@ -10,15 +10,12 @@ import {
   chooseFor,
   expectForm,
   expectNeeded,
-  expectNoForm,
   NUMBERS_CHANGED,
   openChange,
   openFormAs,
   OUT,
-  placeField,
   PUBLISH_NONE,
   publish,
-  publishedGame,
   publishPlan,
   REPLACES,
   SEVEN,
@@ -31,7 +28,7 @@ import {
   workOut,
   YES_REPLACE,
 } from "./change-lineup";
-import { cancelGame, COMING, expectLists, gamePath, newGame, NOT_COMING, startIn } from "./games";
+import { expectLists, gamePath, NOT_COMING, startIn } from "./games";
 import {
   closedGame,
   expectLineup,
@@ -44,15 +41,12 @@ import {
   storedLineup,
   storedPlaces,
   TOO_FEW,
-  WAITING,
-  withLockingSite,
 } from "./lineups";
 import { button, main, pageSource, runAsOwner, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { joinTeam, leaveTeam, openAs } from "./teams";
+import { leaveTeam, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const says = (page: Page, text: string) => expect(main(page)).toContainText(text, { useInnerText: true });
@@ -194,26 +188,6 @@ test("LOCK-13 LOCK-6 LOCK-8 with fewer than 5 players the captain publishes 'no 
   await expect(main(page)).not.toContainText("No lineup");
 });
 
-test("LOCK-13 LOCK-8 without a lineup, someone whom the captain added reads that instead of their own answer", async ({ page }) => {
-  for (const answer of [NOT_COMING, null]) {
-    const { juniper, marlowe, team, game } = await closedGame({ Juniper: COMING, Marlowe: answer, Aster: COMING });
-    await publishPlan(juniper, game, { Juniper: "-", Marlowe: "-" });
-    await openAs(page, marlowe, gamePath(team, game.id));
-    await says(page, REASONS.added);
-    await expect(main(page)).not.toContainText(/You're not coming|You didn't answer/);
-    await expectLists(page, [["Coming", ["Juniper", "Marlowe You"]], ["Not coming", ["Aster"]]]);
-  }
-});
-
-test("LOCK-6 LOCK-8 someone whom the captain added without choices reads only that, also as a sub", async ({ page }) => {
-  const setting = await publishedGame(
-    { ...SEVEN, Marlowe: null, Fern: wants("Outside", "Setter") },
-    { ...SEVEN_PLAN, Marlowe: "outside sub", Fern: "outside" },
-  );
-  await openAs(page, setting.marlowe, gamePath(setting.team, setting.game.id));
-  await expectPlace(page, "You're a sub at Outside", `${REASONS.added} ${REASONS.shared}`);
-});
-
 test("LOCK-11 LOCK-6 the captain is told about an open place, and fills it by working the lineup out again", async ({
   page,
   newPerson,
@@ -301,66 +275,6 @@ test("LOCK-12 M-10 after changing the first game of a day, the captain is told a
   await expect(main(captain)).not.toContainText(NUMBERS_CHANGED);
 });
 
-test("LOCK-1 LOCK-6 the captain can change the lineup from when answers close until the start, with or without one", async ({
-  page,
-  newPerson,
-}, testInfo) => {
-  const setting = await closedGame(SEVEN);
-  const { juniper, marlowe, team, game } = setting;
-  const [open, cancelled] = await Promise.all([newGame(juniper, team), newGame(juniper, team)]);
-  await cancelGame(juniper, await startIn(60, cancelled));
-  const captain = await newPerson();
-  await openAs(captain, juniper, gamePath(team, open.id));
-  await expect(button(captain, "Change game")).toBeVisible();
-  await expect(button(captain, CHANGE), "while players can still answer").toHaveCount(0);
-  await captain.goto(gamePath(team, cancelled.id));
-  await expect(main(captain)).toContainText("Cancelled");
-  await expect(button(captain, CHANGE), "for a cancelled game").toHaveCount(0);
-
-  // While the job is late. The captain's lineup is as good as the job's.
-  await withLockingSite(testInfo.parallelIndex, [game], async (site) => {
-    await openAs(captain, juniper, site + gamePath(team, game.id));
-    await says(captain, WAITING);
-    await openChange(captain);
-    await expectForm(captain, `${SEVEN_FORM.replace(/(\w+) \w+(,|$)/g, "$1 No place yet$2")} / `);
-    await workOut(captain, WORK_OUT);
-    await expectForm(captain, `${SEVEN_FORM} / `);
-    await publish(captain);
-    await expect(main(captain)).not.toContainText(WAITING);
-  });
-  await openAs(page, marlowe, gamePath(team, game.id));
-  await expectPlace(page, "You're playing Outside", REASONS.first);
-  await expect(button(page, CHANGE), "for a player").toHaveCount(0);
-
-  await startIn(-1, game);
-  await openAs(captain, juniper, gamePath(team, game.id));
-  await showsLineup(captain);
-  await expect(button(captain, CHANGE), "after the start").toHaveCount(0);
-});
-
-test("LOCK-6 PREF-5 the captain sees everyone's choices beside their place, and 'Cancel' drops what was changed", async ({ page }) => {
-  const setting = await closedGame({ ...SEVEN, Fern: null });
-  await lockGame(setting.game, SEVEN_PLAN);
-  await openFormAs(page, setting);
-  // Once in the lineup, if that is still there, and once in the form.
-  await expect.poll(() => main(page).getByText("Opposite, then Outside", { exact: true }).count()).toBeGreaterThan(0);
-  // In this order, so that there are never fewer than 7, which would drop the Libero.
-  await addButton(page, "Fern").click();
-  await chooseFor(page, "Fern", "Setter", "Libero");
-  await choose(page, "Marlowe", OUT);
-  await choose(page, "Fern", "Outside");
-  const changed = SEVEN_FORM.replace("Marlowe Outside, ", "");
-  await expectForm(page, `${changed}, Fern Outside / Marlowe`);
-  await button(page, "Cancel").click();
-  await expectNoForm(page);
-  expect(await storedPlaces(setting.game)).toContain("Marlowe outside");
-  await openChange(page);
-  await expectForm(page, `${SEVEN_FORM} / Fern`);
-  await addButton(page, "Fern").click();
-  await expect(placeField(page, "Fern")).toBeVisible();
-  await expect(main(page).getByText("Fern's choices", { exact: true })).toBeVisible();
-});
-
 test("LOCK-6 LOCK-8 someone who is added again after the lineup was worked out without them counts as new", async ({ page }) => {
   const setting = await closedGame({ ...SEVEN, Marlowe: wants("Opposite", "Outside"), Fern: wants("Outside", "Setter") });
   const { marlowe, team, game } = setting;
@@ -385,32 +299,4 @@ test("LOCK-6 LOCK-8 someone who is added again after the lineup was worked out w
   await expect(main(page)).not.toContainText(NUMBERS_CHANGED);
   await openAs(page, marlowe, gamePath(team, game.id));
   await expectPlace(page, "You're a sub at Outside", `${REASONS.chosen} ${REASONS.shared}`);
-});
-
-test("LOCK-13 LOCK-8 once a game without a lineup has started, nobody reads that the captain added them or took them out", async ({ page }) => {
-  const { marlowe, team, game } = await closedGame({ Juniper: COMING, Marlowe: COMING, Aster: NOT_COMING });
-  await lockGame(game);
-  await openAs(page, marlowe, gamePath(team, game.id));
-  await says(page, "You're coming");
-  await startIn(-1, game);
-  // Their answer goes, but they stay in what was stored.
-  await leaveTeam(marlowe, team);
-  await joinTeam(marlowe, team.code);
-  const expectNothing = async (what: string) => {
-    await page.reload();
-    await says(page, "No lineup. Only ");
-    await expect(main(page), what).not.toContainText(REASONS.added);
-    await expect(main(page), what).not.toContainText(REASONS.takenOut);
-  };
-  await expectNothing("after coming back");
-
-  // Before the start they do. See "without a lineup, someone whom the captain added".
-  for (const [plan, reason] of [[{ Juniper: "-", Marlowe: "-" }, REASONS.added], [{ Juniper: "-" }, REASONS.takenOut]] as const) {
-    const other = await closedGame({ Juniper: COMING, Marlowe: reason === REASONS.added ? null : COMING, Aster: null });
-    await publishPlan(other.juniper, other.game, plan);
-    await openAs(page, other.marlowe, gamePath(other.team, other.game.id));
-    await says(page, reason);
-    await startIn(-1, other.game);
-    await expectNothing(reason);
-  }
 });

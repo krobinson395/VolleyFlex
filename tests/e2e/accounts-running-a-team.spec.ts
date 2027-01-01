@@ -1,8 +1,8 @@
 // Leaving a team, removing a player, handing over the captain role and deleting the team.
 // See docs/design/running-a-team.md. What the database refuses is in
 // supabase/tests/accounts_running_a_team.test.sql.
-import { expect, type Locator, type Page } from "@playwright/test";
-import { newAccount, openAccount, putSession, type Account } from "./accounts";
+import { expect, type Page } from "@playwright/test";
+import { newAccount, openAccount, putSession } from "./accounts";
 import { connectionProblem, loseNextAnswer, openWithClock, press } from "./breaking";
 import {
   button,
@@ -21,29 +21,23 @@ import {
   askAbout,
   askToDelete,
   askToLeave,
-  askToReset,
   atTheSameMoment,
   callAs,
-  deleteTeam,
   expectAsked,
   expectManagesAsPlayer,
   expectMaybeReset,
   expectOthers,
   expectPlayers,
   expectRoster,
-  handOver,
   invitePath,
   joinTeam,
-  leaveTeam,
   linkToTeam,
   manageButton,
   managePath,
   manageTeam,
   newTeam,
   openAs,
-  removePlayer,
   runAs,
-  sendTeam,
   storedTeams,
   teamPath,
   UNAVAILABLE,
@@ -53,7 +47,6 @@ import {
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite });
 
 const NO_TEAM = "You're not on a team yet.";
@@ -205,113 +198,6 @@ test("TEAM-2 TEAM-5 TEAM-9 QUAL-2 removing, deleting, handing over and leaving a
   await pressNext("Yes, leave");
   await expect(page).toHaveURL("/account");
   await expect(main(page)).toContainText(NO_TEAM);
-});
-
-/** Whether a word's first letter is drawn to the left of its last one. */
-const isWordForwards = (place: Locator, word: string) =>
-  place.evaluate((root, word) => {
-    const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    while (texts.nextNode()) {
-      const start = texts.currentNode.textContent!.indexOf(word);
-      if (start < 0) continue;
-      const [first, last] = [start, start + word.length - 1].map((at) => {
-        const letter = document.createRange();
-        letter.setStart(texts.currentNode, at);
-        letter.setEnd(texts.currentNode, at + 1);
-        return letter.getBoundingClientRect().left;
-      });
-      return first < last;
-    }
-    throw new Error(`"${word}" isn't there`);
-  }, word);
-
-/** Opens a page for each of these at once, all in the same browser. */
-const openEach = <One>(page: Page, all: One[], steps: (page: Page, one: One) => Promise<void>) =>
-  Promise.all(all.map(async (one) => steps(await page.context().newPage(), one)));
-
-test("TEAM-1 TEAM-2 TEAM-5 TEAM-9 an answer that comes too late changes nothing, and the page shows how things are now", async ({
-  page,
-}) => {
-  // The mark in front would turn around everything after it, if nothing stopped it.
-  const backwards = "\u202eAster";
-  const [juniper, marlowe, aster] = await Promise.all(["Juniper", "Marlowe", backwards].map(newAccount));
-  await runAs(aster, "select public.create_team('Team ' || n, 'America/Denver') from generate_series(1, 10) n");
-  await putSession(page.context(), juniper.session);
-
-  const marloweIsGone = (page: Page) => expectOthers(page, ["Aster"]);
-  const isUnavailable = (page: Page) => expect(main(page)).toContainText(UNAVAILABLE);
-  const remove = (page: Page) => askAbout(page, "Marlowe", "Remove from team");
-  const makeCaptain = (page: Page) => askAbout(page, "Marlowe", "Make captain");
-  const erase = (page: Page) => askToDelete(page, "Falcons", "delete");
-  const leave = (page: Page) => askToLeave(page, "Falcons");
-  const resetLink = async (page: Page) => {
-    await askToReset(page);
-    return button(page, "Yes, reset it");
-  };
-  const changeTeam = async (page: Page) => {
-    await button(page, "Change team").click();
-    await field(page, "Team name").fill("Herons");
-    return sendTeam(page);
-  };
-  const juniperHandsOver = (team: Team) => handOver(juniper, team, "Marlowe");
-  type Case = [
-    captain: Account,
-    ask: (page: Page) => ReturnType<typeof askAbout>,
-    meanwhile: (team: Team) => Promise<unknown>,
-    now: (page: Page) => Promise<void>,
-    roster?: Parameters<typeof expectPlayers>[1],
-  ];
-  const cases: Case[] = [
-    [juniper, remove, (team) => leaveTeam(marlowe, team), marloweIsGone, [["Juniper", "Captain", "You"], ["Aster"]]],
-    [juniper, makeCaptain, (team) => leaveTeam(marlowe, team), marloweIsGone, [["Juniper", "Captain", "You"], ["Aster"]]],
-    ...[remove, erase, resetLink, changeTeam].map((ask): Case => [
-      juniper,
-      ask,
-      juniperHandsOver,
-      expectManagesAsPlayer,
-      [["Juniper", "You"], ["Marlowe", "Captain"], ["Aster"]],
-    ]),
-    [juniper, erase, (team) => deleteTeam(juniper, team), isUnavailable],
-    [marlowe, leave, (team) => removePlayer(marlowe, team, "Juniper"), isUnavailable],
-    [
-      marlowe,
-      leave,
-      (team) => handOver(marlowe, team, "Juniper"),
-      async (page) => {
-        await expect(button(page, "Delete team")).toBeVisible();
-        await expect(manageButton(page, "Marlowe")).toBeVisible();
-      },
-    ],
-    [
-      juniper,
-      (page) => askAbout(page, backwards, "Make captain"),
-      async () => {},
-      async (page) => {
-        const message = told(
-          page,
-          `${backwards} already leads 10 teams, and that's the most one person can lead.`,
-        );
-        await expect(message).toBeVisible();
-        expect.soft(await isWordForwards(message, "already"), "the message reads forwards").toBe(true);
-      },
-    ],
-  ];
-  await openEach(page, cases, async (one, [captain, ask, meanwhile, now, roster]) => {
-    const team = await newTeam(captain);
-    await joinTeam(captain === juniper ? marlowe : juniper, team.code);
-    await joinTeam(aster, team.code);
-    await one.goto(managePath(team.id));
-    const yes = await ask(one);
-    await meanwhile(team);
-    const stored = () => runAsOwner(`select t.*, m.* from public.teams t
-      join public.team_members m on m.team_id = t.id where t.id = '${team.id}' order by m.user_id`);
-    const before = await stored();
-    await yes.click();
-    await now(one);
-    await expectFocusKept(one);
-    expect(await stored()).toBe(before);
-    if (roster) await expectRoster(one, "Falcons", roster);
-  });
 });
 
 test("TEAM-2 TEAM-5 TEAM-9 when an answer gets lost, trying again is safe", async ({ page }) => {

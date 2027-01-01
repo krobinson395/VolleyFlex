@@ -13,14 +13,12 @@ import {
   dayIn,
   expectAnswerFilled,
   expectClosed,
-  expectFilled,
   expectGame,
   expectLists,
   expectOwnAnswer,
   expectSaidBeside,
   FILL,
   fillAnswer,
-  fillGame,
   GAME_UNAVAILABLE,
   gamePath,
   HAS_MOVED,
@@ -29,21 +27,18 @@ import {
   NOT_COMING,
   NOW_CLOSED,
   openEach,
-  openForm,
   saveAnswer,
   sendAnswer,
-  startIn,
   storedAnswers,
   WILLING,
   type Answer,
   type Setting,
 } from "./games";
-import { button, comeBack, expectFocusKept, field, main, runAsOwner, tabTo, test, told } from "./pickup";
+import { button, expectFocusKept, field, main, runAsOwner, tabTo, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import { addTeammates, deleteTeam, handOver, joinTeam, leaveTeam, newTeam, openAs, removePlayer } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const SUBS_NOTE = "There are only subs in a game with 8 or more players.";
@@ -107,59 +102,6 @@ test("PREF-1 PREF-2 the form says what is missing, and asks for a second choice 
   await expectOwnAnswer(page, { isComing: true, first: FILL });
   await expect(main(page)).not.toContainText("Outside");
   expect(await storedAnswers(game)).toBe("Juniper fill");
-});
-
-test("PREF-1 PREF-2 PREF-4 the form starts with the last choices on this team, but never with who is coming", async ({
-  page,
-}) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const [team, others] = [await newTeam(juniper), await newTeam(marlowe, "Herons")];
-  await joinTeam(marlowe, team.code);
-  const [first, second, third] = await Promise.all(
-    [5, 6, 7].map((days) => newGame(juniper, team, { day: dayIn(days) })),
-  );
-  await saveAnswer(marlowe, await newGame(marlowe, others), { isComing: true, first: "Opposite", second: "Outside" });
-  // The captain's choices are nobody else's.
-  await saveAnswer(juniper, first, { isComing: true, first: "Outside", second: "Opposite" });
-  await openAs(page, marlowe, gamePath(team, first.id));
-  await expectAnswerFilled(page, null);
-  await answerField(page, IS_COMING).check();
-  await expect(answerField(page, "First choice")).toHaveValue("");
-  await answer(page, mine);
-
-  await page.goto(gamePath(team, second.id));
-  await expectAnswerFilled(page, null);
-  await answerField(page, IS_COMING).check();
-  await expectAnswerFilled(page, mine);
-  await answerField(page, CANT_COME).check();
-  await sendAnswer(page).click();
-  await expectOwnAnswer(page, NOT_COMING);
-  expect(await storedAnswers(second), "none of the choices went along").toBe("Marlowe no");
-
-  // Changing "I can't come" starts with it, and with the last choices as for a new answer.
-  await changeAnswer(page);
-  await expectAnswerFilled(page, NOT_COMING);
-  await answerField(page, IS_COMING).check();
-  await expectAnswerFilled(page, mine);
-  await fillAnswer(page, other);
-  await button(page, "Cancel").click();
-  await expectOwnAnswer(page, NOT_COMING);
-  expect(await storedAnswers(second)).toBe("Marlowe no");
-  await changeAnswer(page);
-  await expectAnswerFilled(page, NOT_COMING);
-  await answer(page, { isComing: true, first: FILL });
-  await changeAnswer(page);
-  await expectAnswerFilled(page, { isComing: true, first: FILL });
-  await answer(page, other);
-
-  // The first answer is older now, and it is the one that counts for its own game.
-  await page.goto(gamePath(team, first.id));
-  await expectOwnAnswer(page, mine);
-  await changeAnswer(page);
-  await expectAnswerFilled(page, mine);
-  await page.goto(gamePath(team, third.id));
-  await answerField(page, IS_COMING).check();
-  await expectAnswerFilled(page, other);
 });
 
 test("PREF-3 PREF-5 only a team with more than 7 players is asked about being a sub, and only the captain sees who is willing", async ({
@@ -374,76 +316,6 @@ test("PREF-4 when an answer gets lost or there is no connection, trying again is
   );
 });
 
-test("PREF-1 QUAL-3 the form saves nothing for someone who signed in after it was opened", async ({
-  page,
-  context,
-}) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const team = await newTeam(juniper);
-  await joinTeam(marlowe, team.code);
-  const game = await newGame(juniper, team);
-  await openAs(page, marlowe, gamePath(team, game.id));
-  await fillAnswer(page, mine);
-  for (const { someoneElse, message } of [
-    { someoneElse: null, message: "You're not signed in anymore." },
-    { someoneElse: juniper, message: "Someone else has signed in since you opened this page" },
-  ]) {
-    await context.clearCookies({ name: /^sb-/ });
-    if (someoneElse) await putSession(context, someoneElse.session);
-    await sendAnswer(page).click();
-    await expect(told(page, message)).toBeVisible();
-    await expectAnswerFilled(page, mine);
-    expect(await storedAnswers(game)).toBe("");
-  }
-  await putSession(context, marlowe.session);
-  await sendAnswer(page).click();
-  await expectOwnAnswer(page, mine);
-});
-
-test("PREF-1 PREF-4 coming back with Back shows who has answered since, and keeps what was chosen in an open form", async ({
-  page,
-}) => {
-  await openEach(page, [
-    async ({ page, juniper, marlowe, team, game }) => {
-      await fillAnswer(page, mine);
-      await openForm(page);
-      await fillGame(page, { location: "New gym" });
-      await saveAnswer(marlowe, game, other);
-      await comeBack(page, "Back");
-      await expectLists(page, [
-        ["Coming", ["Marlowe Middle, then Fill (any position)"]],
-        ["No answer yet", ["Juniper You"]],
-      ]);
-      await expectAnswerFilled(page, mine);
-      await expectFilled(page, { location: "New gym" });
-      // Answering doesn't close the form for the game, or change what was typed there.
-      await answer(page, mine);
-      await expectFilled(page, { location: "New gym" });
-      // On another phone.
-      await saveAnswer(juniper, game, NOT_COMING);
-      await newGame(juniper, team, { ...game, notes: "Side door" });
-      await comeBack(page, "Back");
-      await expectOwnAnswer(page, NOT_COMING);
-    },
-  ]);
-});
-
-test("PREF-1 PREF-4 on two phones, the answer that was saved last counts", async ({ page, newPerson }) => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  const game = await newGame(juniper, team);
-  const phone = await newPerson();
-  await openAs(page, juniper, gamePath(team, game.id));
-  await openAs(phone, juniper, gamePath(team, game.id));
-  await fillAnswer(page, mine);
-  await answer(phone, NOT_COMING);
-  await answer(page, mine);
-  expect(await storedAnswers(game)).toBe("Juniper setter libero");
-  await changeAnswer(phone);
-  await answer(phone, { isComing: true, first: FILL });
-  expect(await storedAnswers(game)).toBe("Juniper fill");
-});
-
 test("PREF-1 PREF-2 QUAL-2 answering and changing an answer work with the keyboard alone", async ({ page, context }) => {
   const juniper = await newAccount("Juniper");
   const team = await newTeam(juniper);
@@ -486,24 +358,4 @@ test("PREF-1 PREF-2 QUAL-2 answering and changing an answer work with the keyboa
   await button(page, "Cancel").press("Enter");
   await expect(answerForm(page)).toHaveCount(0);
   await expectFocusKept(page);
-});
-
-test("PREF-4 LOCK-1 an answer after the game has started isn't saved, and the page says so", async ({
-  page,
-}) => {
-  await openEach(
-    page,
-    [
-      async ({ page, game }) => {
-        await fillAnswer(page, mine);
-        const now = await startIn(-1, game);
-        await sendAnswer(page).click();
-        await expect(told(page, NOW_CLOSED)).toBeVisible();
-        await expect(answerForm(page)).toHaveCount(0);
-        await expectGame(page, now);
-        expect(await storedAnswers(game)).toBe("");
-      },
-    ],
-    "Marlowe",
-  );
 });

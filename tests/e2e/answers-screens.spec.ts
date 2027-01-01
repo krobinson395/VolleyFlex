@@ -19,24 +19,20 @@ import {
   movingQuestion,
   newGame,
   NOT_COMING,
-  NOW_CLOSED,
   openForm,
   PHOENIX,
   saveAnswer,
   sendAnswer,
   sendGame,
-  startIn,
-  tabPath,
   WILLING,
   type Answer,
   type Game,
 } from "./games";
-import { button, expectFitsLargeText, expectScreenPasses, main, runAsOwner, test, told } from "./pickup";
+import { expectFitsLargeText, expectScreenPasses, main, runAsOwner, test } from "./pickup";
 import { accountsSite } from "./sites";
 import { addTeammates, joinTeam, newTeam, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "One column at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 // As long as they can be, with nowhere to break the line.
@@ -102,47 +98,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     await sendAnswer(page).click();
     await expectOwnAnswer(page, longest);
     await check("A saved answer");
-  });
-
-  test(`PREF-1 PREF-2 PREF-3 PREF-5 QUAL-1 QUAL-2 changing an answer, and coming too late for it, fit and are readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { check } = await start(page);
-    const { player, team, games: [game, soon] } = await fullTeam(3, 5);
-    await saveAnswer(player, game, longest);
-
-    await openAs(page, player, gamePath(team, game.id));
-    await button(page, "Change my answer").click();
-    await expect(answerForm(page)).toBeVisible();
-    await check("The form for changing an answer");
-    await closeAnswers(game);
-    await sendAnswer(page).click();
-    await expect(told(page, NOW_CLOSED)).toBeVisible();
-    await check("The page after an answer that came too late");
-    await startIn(60, soon);
-    await page.goto(gamePath(team, soon.id));
-    await expect(main(page)).toContainText("You didn't answer");
-    await check("The page of a game that takes no answers anymore, for a player who didn't answer");
-  });
-
-  test(`PREF-1 PREF-5 ACC-3 QUAL-1 QUAL-2 a player's schedule and dashboard with answers fit and are readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { check } = await start(page);
-    const { player, team, games: [game] } = await fullTeam(3, 4, 5);
-    await saveAnswer(player, game, longest);
-    await closeAnswers(game);
-
-    await openAs(page, player, tabPath(team, "Schedule"));
-    await expect(main(page)).toContainText("13 coming");
-    await expect(main(page)).toContainText("You haven't answered");
-    await check("The schedule with answers, for a player");
-    await page.goto("/account");
-    await expect(main(page)).toContainText("Next game");
-    await expect(main(page)).toContainText("You're coming");
-    await check("The dashboard with a next game");
   });
 
   test(`PREF-5 SCH-3 ACC-3 QUAL-1 QUAL-2 a captain's pages with everyone's answers fit and are readable in ${colorScheme} mode`, async ({

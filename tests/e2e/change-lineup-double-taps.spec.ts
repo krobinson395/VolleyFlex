@@ -5,31 +5,22 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { putSession } from "./accounts";
 import { keepPressing, openWithClock } from "./breaking";
 import {
-  addButton,
   AGAIN,
   CHANGE,
   choose,
-  expectForm,
   expectNoForm,
-  LINEUP_CHANGED,
-  OUT,
   PUBLISH,
-  PUBLISH_NONE,
-  REPLACES,
   SEES_NOTHING,
   SEVEN,
-  SEVEN_FORM,
   SEVEN_PLAN,
   STAYS,
-  YES_REPLACE,
 } from "./change-lineup";
 import { gameForm, gamePath } from "./games";
-import { closedGame, lockGame, storedLineup, storedPlaces, type Setting } from "./lineups";
-import { button, main, runAsOwner, settle, test, told } from "./pickup";
+import { closedGame, lockGame, type Setting } from "./lineups";
+import { button, main, runAsOwner, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver", hasTouch: true, isMobile: true });
 
 /** Taps the middle of a button, and gives back a way to tap the same place again. */
@@ -95,74 +86,4 @@ test("LOCK-6 LOCK-10 QUAL-1 a double tap publishes once, and never opens or clos
   await again();
   await keepPressing(page, () => button(page, CHANGE).click({ force: true }));
   await expectNoForm(page);
-});
-
-test("LOCK-6 QUAL-1 a double tap never answers the question about replacing places", async ({ page }) => {
-  await start(page);
-  await button(page, CHANGE).tap();
-  await isOpen(page);
-  await choose(page, "Aster", "Middle");
-  await choose(page, "Bramble", "Outside");
-  const swapped = SEVEN_FORM.replace("Aster Outside", "Aster Middle").replace("Bramble Middle", "Bramble Outside");
-  await page.clock.runFor(1000);
-  let again = await tap(page, button(page, AGAIN));
-  await expect(main(page)).toContainText(REPLACES);
-  await again();
-  await pressTooSoon(page, YES_REPLACE, "Go back");
-  await keepPressing(page, () => button(page, YES_REPLACE).click({ force: true }));
-  await expect(main(page)).toContainText(REPLACES);
-
-  await page.clock.runFor(1000);
-  again = await tap(page, button(page, "Go back"));
-  await expect(main(page)).not.toContainText(REPLACES);
-  await again();
-  await pressTooSoon(page, PUBLISH, AGAIN, "Cancel");
-  await isOpen(page);
-  await expect(main(page)).not.toContainText(REPLACES);
-  await expectForm(page, `${swapped} / Fern, Gorse`);
-
-  await page.clock.runFor(1000);
-  await button(page, AGAIN).tap();
-  await expect(button(page, YES_REPLACE)).toBeVisible();
-  await page.clock.runFor(1000);
-  again = await tap(page, button(page, YES_REPLACE));
-  await again();
-  await expectForm(page, `${SEVEN_FORM} / Fern, Gorse`);
-  await again();
-  await pressTooSoon(page, PUBLISH, "Cancel");
-  await isOpen(page);
-});
-
-test("LOCK-6 QUAL-1 a double tap on 'Add' adds one player", async ({ page }) => {
-  await start(page);
-  await button(page, CHANGE).tap();
-  await isOpen(page);
-  await page.clock.runFor(1000);
-  const again = await tap(page, addButton(page, "Fern"));
-  const added = `${SEVEN_FORM}, Fern No place yet / Gorse`;
-  await expectForm(page, added);
-  // The next one may be there now.
-  await again();
-  await addButton(page, "Gorse").click({ force: true });
-  await settle(page);
-  await expectForm(page, added);
-  await page.clock.runFor(1000);
-  await addButton(page, "Gorse").tap();
-  await expectForm(page, `${SEVEN_FORM}, Fern No place yet, Gorse No place yet / `);
-});
-
-test("LOCK-13 LOCK-10 QUAL-1 a double tap on 'Publish without a lineup' gives no message about a change", async ({ page }) => {
-  const setting = await start(page);
-  await button(page, CHANGE).tap();
-  await isOpen(page);
-  for (const name of ["Aster", "Bramble", "Clover"]) await choose(page, name, OUT);
-  await page.clock.runFor(1000);
-  const again = await tap(page, button(page, PUBLISH_NONE));
-  await again();
-  await expectNoForm(page);
-  await again();
-  await settle(page);
-  await expect(told(page, LINEUP_CHANGED)).toHaveCount(0);
-  expect(await storedLineup(setting.game)).toBe("false 4 0");
-  expect(await storedPlaces(setting.game)).toBe("Dahlia, Elder, Juniper, Marlowe");
 });

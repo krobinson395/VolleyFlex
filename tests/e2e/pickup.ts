@@ -14,7 +14,7 @@ import {
 import { databaseUrl } from "./sites";
 
 export { databaseUrl };
-export const databaseContainer = "supabase_db_volleyflex";
+const databaseContainer = "supabase_db_volleyflex";
 
 /** The random ID that only the host is told, and never the table's own number. */
 export const PLAYER_ID = expect.stringMatching(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);

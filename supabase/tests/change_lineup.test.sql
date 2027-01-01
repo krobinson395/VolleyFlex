@@ -970,22 +970,27 @@ select is(pg_temp.change(:'aster', :'crowded', :plan), 'ok', 'LOCK-6: the right 
 select is(pg_temp.too_many(:'aster', :'crowded'), 'nothing changed', 'LOCK-7 QUAL-3: more than 14 entries are never a lineup, and the one that is there stays');
 
 -- Each number has 131,072 digits when it is written out. Reading 5,000 of those can use up the
--- database's memory, so this only tries if a list that is just too long isn't read either.
+-- database's memory, so this only tries if a list that is just too long isn't read either. The list is
+-- made before, because that takes time too.
+create temp table huge_list as
+  select jsonb_agg(jsonb_build_object('playerId', 1e131071::numeric)) as list from generate_series(1, 5000);
+grant select on huge_list to public;
 create function pg_temp.huge(account uuid, captain uuid, game text) returns text language plpgsql as $$
 declare
-  call constant text := 'publish_lineup(p_game_id => %L, p_version => %L, p_players => (
-    select jsonb_agg(jsonb_build_object(''playerId'', %s)) from generate_series(1, %s)))';
+  call constant text := 'publish_lineup(p_game_id => %L, p_version => %L, p_players => (%s))';
   version text := pg_temp.version_of(game);
   start timestamptz;
   answer text;
 begin
-  answer := pg_temp.run(captain, format(call, game, version, 'gen_random_uuid()', 15));
+  answer := pg_temp.run(captain, format(
+    call, game, version, $list$select jsonb_agg(jsonb_build_object('playerId', gen_random_uuid())) from generate_series(1, 15)$list$
+  ));
   if answer is distinct from 'ERROR lineup_invalid' then
     return 'not tried, because 15 entries give ' || coalesce(answer, 'null');
   end if;
   start := clock_timestamp();
-  answer := pg_temp.run(account, format(call, game, version, '1e131071::numeric', 5000));
-  return answer || case when clock_timestamp() - start < interval '1 second' then ', within a second' else ', too slow' end;
+  answer := pg_temp.run(account, format(call, game, version, 'select list from pg_temp.huge_list'));
+  return answer || case when clock_timestamp() - start < interval '1 second' then ', within a second' else ', too slow: ' || (clock_timestamp() - start) end;
 end $$;
 select is(
   pg_temp.huge(pg_temp.account(who), :'aster', :'crowded'), 'ERROR ' || refusal || ', within a second',

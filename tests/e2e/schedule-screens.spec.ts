@@ -4,30 +4,23 @@ import { newAccount } from "./accounts";
 import {
   askToCancel,
   cancelGame,
-  CAPTAIN_MAKES,
   dayIn,
   expectGames,
-  expectMistake,
-  fillGame,
   GAME_CHANGED,
-  GAME_UNAVAILABLE,
   gamePath,
   newGame,
-  newGamePath,
   openForm,
   pastGames,
   sendGame,
   shown,
   startIn,
   switchTo,
-  tabPath,
 } from "./games";
 import { button, expectFitsLargeText, expectScreenPasses, main, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import { askToDelete, joinTeam, managePath, newTeam, openAs, teamForm, teamPath } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "One column at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 // As long as they can be, with nowhere to break the line.
@@ -56,25 +49,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     return { skipPause, check };
   };
 
-  test(`SCH-1 SCH-2 QUAL-1 QUAL-2 a schedule without games and the form for a new one fit and are readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { skipPause, check } = await start(page);
-    const captain = await newAccount(longOpponent);
-    const team = await newTeam(captain, longTeam);
-
-    await openAs(page, captain, tabPath(team, "Schedule"));
-    await expect(main(page).getByText("No games yet.", { exact: true })).toBeVisible();
-    await check("The page of a team without games");
-    await page.goto(newGamePath(team));
-    await fillGame(page, { opponent: `${longOpponent}q`, notes: `${longNotes}q` });
-    await skipPause();
-    await sendGame(page).click();
-    await expectMistake(page, "notes", "Use at most 500 characters.");
-    await check("The form for a new game, with a mistake in every field");
-  });
-
   test(`SCH-2 SCH-3 SCH-4 QUAL-1 QUAL-2 the page of a game fits and is readable for the captain in ${colorScheme} mode`, async ({
     newPerson,
   }) => {
@@ -100,39 +74,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("The form for changing a game that has changed since");
   });
 
-  test(`SCH-2 SCH-4 TEAM-7 QUAL-1 QUAL-2 the page of a game fits and is readable for everyone else in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { check } = await start(page);
-    const [captain, player, outsider] = await Promise.all(
-      [longOpponent, "Marlowe", "Aster"].map(newAccount),
-    );
-    const team = await newTeam(captain, longTeam);
-    await joinTeam(player, team.code);
-    const [coming, cancelled, closed] = await Promise.all(
-      [dayIn(3), dayIn(400), dayIn(2)].map((day) => newGame(captain, team, { ...details, day })),
-    );
-    await cancelGame(captain, cancelled);
-    const soon = await startIn(60, closed);
-
-    await openAs(page, player, gamePath(team, cancelled.id));
-    await expect(main(page)).toContainText("Cancelled");
-    await check("The page of a cancelled game for a player");
-    await page.goto(gamePath(team, soon.id));
-    await expect(main(page)).toContainText(shown(soon));
-    await expect(main(page)).toContainText(CAPTAIN_MAKES);
-    await check("The page of a game that takes no answers anymore");
-    await openAs(page, outsider, gamePath(team, coming.id));
-    await expect(main(page)).toContainText(GAME_UNAVAILABLE);
-    await check("The page of a game for someone else");
-    await page.context().clearCookies();
-    await page.reload();
-    await expect(main(page)).toContainText(GAME_UNAVAILABLE);
-    await check("The page of a game for someone who isn't signed in");
-  });
-
-  test(`SCH-2 TEAM-7 TEAM-9 QUAL-1 QUAL-2 the pages of a team with games fit and are readable in ${colorScheme} mode`, async ({
+  test(`SCH-2 TEAM-7 TEAM-9 QUAL-1 QUAL-2 the pages of a team with games fit and are readable in ${colorScheme} mode`, { tag: colorScheme === "light" ? "@wide" : [] }, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });

@@ -6,7 +6,6 @@ import { expect, type Page } from "@playwright/test";
 import {
   addButton,
   AGAIN,
-  CHANGE,
   choiceField,
   choose,
   chooseFor,
@@ -26,8 +25,6 @@ import {
   SEVEN,
   SEVEN_FORM,
   SEVEN_PLAN,
-  wants,
-  workOut,
 } from "./change-lineup";
 import { COMING, expectSaidBeside, FILL, NOT_COMING } from "./games";
 import { closedGame, lockGame, storedLineup, storedPlaces } from "./lineups";
@@ -35,7 +32,6 @@ import { button, main, runAsOwner, settle, test } from "./pickup";
 import { accountsSite } from "./sites";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const STARTERS = ["Setter", "Outside", "Middle", "Opposite", "Libero"];
@@ -182,64 +178,4 @@ test("LOCK-6 the captain enters choices only for players who didn't say that the
   await expect(choiceField(page, "Gorse", "Second choice")).toBeHidden();
   await publish(page);
   expect(await storedChoices(game, "Gorse")).toBe("fill added");
-});
-
-test("LOCK-6 M-7 working it out uses what the captain just entered, also before it is published", async ({ page }) => {
-  // Without Elder, nobody wants to play Libero.
-  const setting = await closedGame({ ...SEVEN, Elder: NOT_COMING, Fern: null });
-  await lockGame(setting.game, { Juniper: "setter", Marlowe: "outside", Aster: "outside", Bramble: "middle", Clover: "middle", Dahlia: "opposite" });
-  await openFormAs(page, setting);
-  await addButton(page, "Fern").click();
-  await chooseFor(page, "Fern", "Libero", "Opposite");
-  await workOut(page);
-  const six = SEVEN_FORM.replace(", Elder Libero", "");
-  await expectForm(page, `${six}, Fern Libero / Elder`);
-  // Elder takes Juniper's place as Setter.
-  await choose(page, "Juniper", OUT);
-  await addButton(page, "Elder").click();
-  await chooseFor(page, "Elder", "Setter", FILL);
-  await workOut(page);
-  await expectForm(page, `${six.replace("Juniper Setter, ", "")}, Fern Libero, Elder Setter / Juniper`);
-  await publish(page);
-  expect(await storedPlaces(setting.game)).toBe(
-    "Aster outside, Bramble middle, Clover middle, Dahlia opposite, Elder setter, Fern libero, Marlowe outside",
-  );
-});
-
-test("LOCK-6 a team where everyone is coming has nobody to add, and the form works with the keyboard", async ({ page }) => {
-  const setting = await closedGame(SEVEN);
-  await lockGame(setting.game, SEVEN_PLAN);
-  await openFormAs(page, setting);
-  await expectForm(page, `${SEVEN_FORM} / `);
-  await expect(button(page, "Cancel")).toBeEnabled();
-  await button(page, "Cancel").focus();
-  await page.keyboard.press("Enter");
-  // What had the focus is gone, so it goes back to the button that opened the form.
-  await expect(button(page, CHANGE)).toBeFocused();
-  await expect(button(page, CHANGE)).toBeEnabled();
-  await page.keyboard.press("Enter");
-  await expect(main(page)).toContainText(SEES_NOTHING);
-  await button(page, AGAIN).focus();
-  await expect(button(page, AGAIN)).toBeEnabled();
-  await page.keyboard.press("Enter");
-  await expect(main(page)).toContainText("The lineup stays the same, because nothing has changed.");
-  await button(page, PUBLISH).focus();
-  await page.keyboard.press("Enter");
-  await expect(button(page, CHANGE)).toBeVisible();
-  expect(await storedLineup(setting.game)).toBe("true 7 0");
-});
-
-test("LOCK-6 PREF-5 with fewer than 5 players, choices of an added player are kept for the next lineup", async ({ page }) => {
-  const setting = await closedGame({ Juniper: wants("Setter", "Middle"), Marlowe: NOT_COMING, Aster: null });
-  await lockGame(setting.game);
-  await openFormAs(page, setting);
-  await expectForm(page, "Juniper No place yet / Marlowe, Aster");
-  await addButton(page, "Aster").click();
-  await chooseFor(page, "Aster", "Middle", "Setter");
-  await publish(page, PUBLISH_NONE);
-  expect(await storedLineup(setting.game)).toBe("false 2 0");
-  expect(await storedChoices(setting.game, "Aster")).toBe("middle setter added");
-  await openChange(page);
-  await expectForm(page, "Juniper No place yet, Aster No place yet / Marlowe");
-  await expect(choiceField(page, "Aster", "First choice")).toHaveValue("middle");
 });

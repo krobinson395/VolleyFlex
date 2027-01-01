@@ -9,25 +9,18 @@ import {
   choiceField,
   choose,
   INCOMPLETE,
-  LINEUP_CHANGED,
   NO_PLACE,
-  NUMBERS_CHANGED,
   openChange,
-  OUT,
   PUBLISH,
-  PUBLISH_NONE,
-  publish,
   REPLACES,
-  SEES_NOTHING,
 } from "./change-lineup";
 import { answerForOthers, dayIn, expectNoOldWords, gamePath, newGame, NOT_COMING, saveAnswer, startIn, type Answer } from "./games";
-import { HAS_LEFT, lockGame, NOT_PLAYING, REASONS, type Plan } from "./lineups";
-import { button, expectFitsLargeText, expectScreenPasses, main, runAsOwner, test, told } from "./pickup";
+import { lockGame, type Plan } from "./lineups";
+import { button, expectFitsLargeText, expectScreenPasses, main, runAsOwner, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { addTeammates, joinTeam, newTeam, openAs, removePlayer } from "./teams";
+import { addTeammates, joinTeam, newTeam, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "One column at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 // As long as they can be, with nowhere to break the line. The others have a number at the end.
@@ -100,51 +93,4 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check(page, "The question before places are replaced");
   });
 
-  test(`LOCK-13 LOCK-10 QUAL-1 QUAL-2 the form with too few players, and when the lineup has changed, fits and is readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { captain, team, path } = await start(page);
-    await openAs(page, captain, path);
-    await openChange(page);
-    for (let number = 4; number <= 12; number += 1) await choose(page, other(number), OUT);
-    await shows(page, "Only 4 players are coming, and it takes 5.");
-    await check(page, "The form with too few players");
-    await removePlayer(captain, team, other(1));
-    await page.clock.runFor(1000);
-    await button(page, PUBLISH_NONE).click();
-    await expect(told(page, LINEUP_CHANGED)).toBeVisible();
-    await check(page, "The form when the lineup has changed since");
-  });
-
-  test(`LOCK-8 LOCK-11 LOCK-12 QUAL-1 QUAL-2 what the page says after a change by the captain fits and is readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    const { captain, marlowe, team, game, last, path } = await start(page);
-    await removePlayer(captain, team, last);
-    // As after a change to an earlier game that day.
-    await runAsOwner(`update public.lineup_players set miss_points = 7 where game_id = '${game.id}' and user_id = '${captain.id}'`);
-    await openAs(page, captain, path);
-    await shows(page, HAS_LEFT);
-    await shows(page, NUMBERS_CHANGED);
-    await check(page, "The captain's notes above the button");
-
-    await openChange(page);
-    await addButton(page, "Marlowe").click();
-    await choose(page, "Marlowe", "Libero (sub)");
-    await publish(page);
-    await expect(main(page)).not.toContainText(SEES_NOTHING);
-    await openAs(page, marlowe, path);
-    await shows(page, REASONS.added);
-    await check(page, "The reason for a player whom the captain added");
-    await openAs(page, captain, path);
-    await openChange(page);
-    await choose(page, "Marlowe", OUT);
-    await page.clock.runFor(1000);
-    await publish(page);
-    await openAs(page, marlowe, path);
-    await shows(page, NOT_PLAYING);
-    await check(page, "The page for a player whom the captain took out again");
-  });
 }

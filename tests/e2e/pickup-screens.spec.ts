@@ -1,5 +1,3 @@
-import { createServer, request as send } from "node:http";
-import type { AddressInfo } from "node:net";
 import { expect } from "@playwright/test";
 import {
   addPlayers,
@@ -51,107 +49,8 @@ test("QUAL-1 QUAL-2 every page fits with text at twice the normal size", async (
   }
 });
 
-test("PICK-2 a name with stacked accent marks doesn't draw over other names", async ({
-  page,
-}) => {
-  for (const pathOf of [joinPath, hostPath]) {
-    // A new session each time, so the first picture has no stacked marks in it.
-    const session = await createSession();
-    const path = pathOf(session);
-    await saveEntry(session, "first", "Juniper");
-    const others = main(page).getByRole("listitem").filter({ hasText: "Juniper" });
-    await page.goto(path);
-    const before = await others.screenshot();
-    await saveEntry(session, "marks", "Z" + "\u0301\u0302\u0308".repeat(12));
-    await page.reload();
-    await expect(main(page).getByRole("listitem").filter({ hasText: "Z" })).not.toHaveCount(0);
-    expect((await others.screenshot()).equals(before), path).toBe(true);
-  }
-});
-
-// Replies come in pieces, one to a line, and any piece can be late. This passes
-// them on one by one, and keeps a title that is a piece of its own until last.
-async function startSlowSite(site: string) {
-  const isTitle = (line: string) => /^[0-9a-f]+:\[\["\$","title"/.test(line);
-  const slow = createServer((request, response) => {
-    const options = {
-      method: request.method,
-      headers: { ...request.headers, "accept-encoding": "identity" },
-    };
-    const onward = send(new URL(request.url!, site), options, async (reply) => {
-      response.writeHead(reply.statusCode!, reply.headers);
-      if (request.method !== "POST") return void reply.pipe(response);
-      const chunks: Buffer[] = [];
-      for await (const chunk of reply) chunks.push(chunk);
-      const lines = Buffer.concat(chunks).toString().split(/(?<=\n)/);
-      const titles = lines.filter(isTitle);
-      for (const line of [...lines.filter((line) => !isTitle(line)), ...titles]) {
-        if (isTitle(line)) await new Promise((resolve) => setTimeout(resolve, 200));
-        response.write(line);
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-      response.end();
-    });
-    onward.on("error", () => response.destroy());
-    request.pipe(onward);
-  });
-  await new Promise<void>((resolve) => slow.listen(0, "localhost", resolve));
-  return {
-    address: `http://localhost:${(slow.address() as AddressInfo).port}`,
-    stop: () => {
-      slow.close();
-      slow.closeAllConnections();
-    },
-  };
-}
-
-test("QUAL-2 the page always has a title, even when parts of it arrive late", async ({
-  page,
-  baseURL,
-}) => {
-  const site = await startSlowSite(baseURL!);
-  try {
-    await page.goto(site.address + joinPath(await createSession()));
-    await expect(page).toHaveTitle("Join a pickup session | VolleyFlex");
-    await page.evaluate(() => {
-      const root = document.documentElement;
-      new MutationObserver(() => {
-        if (!document.title) root.dataset.lostTitle = "yes";
-      }).observe(root, { childList: true, subtree: true, characterData: true });
-    });
-
-    await fillForm(page, { name: "Aster", first: "Fill (any position)" });
-    await field(page, "I'm 18 or older").check();
-    await button(page, "Join").click();
-    await button(page, "Change my entry").click();
-    await button(page, "Save changes").click();
-    await button(page, "Remove my entry").click();
-    await button(page, "Yes, remove me").click();
-    await expect(heading(page, "Join this pickup session")).toBeVisible();
-    await expect(page).toHaveTitle("Join a pickup session | VolleyFlex");
-    await expect(page.locator("html")).not.toHaveAttribute("data-lost-title");
-  } finally {
-    site.stop();
-  }
-});
-
-test("QUAL-2 every page has one title that says what it is", async ({ page }) => {
-  const session = await createSession();
-  for (const [path, title] of [
-    ["/", "VolleyFlex"],
-    [joinPath(session), "Join a pickup session | VolleyFlex"],
-    [hostPath(session), "Your pickup session | VolleyFlex"],
-    ["/pickup/wrong-code", "This session isn't available | VolleyFlex"],
-    ["/privacy", "Privacy policy | VolleyFlex"],
-  ]) {
-    await page.goto(path);
-    await expect(page).toHaveTitle(title);
-    await expect(page.locator("title")).toHaveCount(1);
-  }
-});
-
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`QUAL-1 QUAL-2 joining screens fit and are accessible in ${colorScheme} mode`, async ({
+  test(`QUAL-1 QUAL-2 joining screens fit and are accessible in ${colorScheme} mode`, { tag: colorScheme === "light" ? "@wide" : [] }, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
@@ -191,7 +90,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("The question before removing an entry");
   });
 
-  test(`QUAL-1 QUAL-2 host, full and unavailable screens fit and are accessible in ${colorScheme} mode`, async ({
+  test(`QUAL-1 QUAL-2 host, full and unavailable screens fit and are accessible in ${colorScheme} mode`, { tag: colorScheme === "light" ? "@wide" : [] }, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });

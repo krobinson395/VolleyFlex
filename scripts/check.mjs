@@ -1,5 +1,5 @@
 // Runs every automated check. Independent checks run side by side. With --quick,
-// it runs only the browser tests tagged @quick, at phone width.
+// it runs only the browser tests tagged @quick: one main story for each area, at phone width.
 import { spawn } from "node:child_process";
 import { delimiter, dirname } from "node:path";
 import { fileURLToPath } from "node:url";

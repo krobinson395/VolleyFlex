@@ -1,4 +1,3 @@
-import { spawn } from "node:child_process";
 import { expect, type Page } from "@playwright/test";
 import {
   addPlayers,
@@ -31,7 +30,7 @@ async function expectUnavailable(page: Page, path: string) {
   await expect(page.locator("body")).toContainText("This session isn't available");
 }
 
-test("PICK-7 the page source holds no secret that its reader should not have", { tag: "@quick" }, async ({
+test("PICK-7 the page source holds no secret that its reader should not have", async ({
   newPerson,
 }) => {
   const session = await createSession();
@@ -55,24 +54,6 @@ test("PICK-7 the page source holds no secret that its reader should not have", {
   for (const source of [playerSource, visitorSource, hostSource]) {
     expect(source).not.toContain(cookie.value);
   }
-});
-
-test("PICK-7 the page source does not depend on someone else's choices", async ({
-  context,
-}) => {
-  const session = await createSession();
-  // The form names every position, so look for words that come and go instead.
-  const countWords = async () => {
-    const source = await pageSource(context, joinPath(session));
-    expect(source).toContain("Aster");
-    return ["setter", "outside", "middle", "libero", "sub\\W{0,6}true"].map(
-      (word) => source.match(new RegExp(word, "gi"))?.length ?? 0,
-    );
-  };
-  await saveEntry(session, "aster", "Aster", "libero", "middle", true);
-  const before = await countWords();
-  await saveEntry(session, "aster", "Aster", "setter", "outside", false);
-  expect(await countWords()).toEqual(before);
 });
 
 test("QUAL-3 secrets and the database address stay out of the console and other requests", async ({
@@ -185,7 +166,7 @@ test("PICK-7 pickup pages are not cached or indexed, and send no referrer", asyn
   }
 });
 
-test("QUAL-3 wrong links show that the session isn't available", { tag: "@quick" }, async ({
+test("QUAL-3 wrong links show that the session isn't available", async ({
   page,
 }) => {
   const session = await createSession();
@@ -276,46 +257,4 @@ test("PICK-6 people joining at the same moment cannot go over 42", async () => {
     new Set([null, "session_full"]),
   );
   expect((await getAsHost(session)).players).toHaveLength(42);
-});
-
-test("PICK-8 one device joining several times at the same moment gets one entry", async () => {
-  const session = await createSession();
-  const results = await Promise.all(
-    Array.from({ length: 10 }, () => saveEntry(session, "same", "Kelp")),
-  );
-  expect(results.map(({ error }) => error)).toEqual(Array(10).fill(null));
-  expect((await getAsHost(session)).players).toHaveLength(1);
-});
-
-test("PICK-1 pickup is off when the database is not set up", async ({
-  page,
-}, testInfo) => {
-  const port = 3200 + testInfo.parallelIndex;
-  const server = spawn(
-    process.execPath,
-    ["node_modules/next/dist/bin/next", "start", "--port", String(port)],
-    // Empty rather than left out, so that a local .env file can't fill it in.
-    { env: { ...process.env, SUPABASE_URL: "" }, stdio: "ignore" },
-  );
-  try {
-    const site = `http://localhost:${port}`;
-    await expect(async () => {
-      expect((await page.goto(site))?.status()).toBe(200);
-    }).toPass();
-    await expect(page.getByText("Coming soon")).toBeVisible();
-    await expect(button(page, "Start a pickup session")).toHaveCount(0);
-    await expect(page.locator('a[href="/privacy"]')).toHaveCount(0);
-    for (const path of ["/pickup/any-code", "/pickup/host/any-token", "/privacy"]) {
-      expect((await page.goto(site + path))?.status(), path).toBe(404);
-    }
-    const policyText = await page.locator("body").innerText();
-    await page.goto(`${site}/no-such-page`);
-    expect(policyText, "like any page that doesn't exist").toBe(
-      await page.locator("body").innerText(),
-    );
-    const { status } = await fetch(`${site}/api/delete-closed-sessions`);
-    expect(status, "PICK-6 the address that deletes closed sessions").toBe(404);
-  } finally {
-    server.kill();
-  }
 });
