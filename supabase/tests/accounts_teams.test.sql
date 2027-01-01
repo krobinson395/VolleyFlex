@@ -171,7 +171,7 @@ select is(pg_temp.team(:'bramble', :'falcons'), null, 'TEAM-7: looking at an inv
 select is(pg_temp.join_team(:'bramble', :'code'), :'falcons', 'TEAM-4: joining gives back the team''s ID');
 select is(pg_temp.join_team(:'clover', :'code'), :'falcons', 'TEAM-4: the same code works for the next person');
 select is(
-  pg_temp.team(:'bramble', :'falcons') - 'id' - 'lineupTime',
+  pg_temp.team(:'bramble', :'falcons') - 'id',
   '{"name": "Falcons", "timeZone": "America/Denver", "isCaptain": false, "players": [
     {"name": "Aster", "isCaptain": true, "isYou": false},
     {"name": "Bramble", "isCaptain": false, "isYou": true},

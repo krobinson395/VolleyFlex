@@ -42,8 +42,8 @@ const askAbout = ({ answerCount, hasLineup }: Clearing): FormQuestion => ({
 interface Timing {
   timeZone: string;
   teamLineupTime: LineupTime;
-  /** The saved day of a game that has locked already. */
-  lockedDay?: string;
+  /** The game as it is saved, unless it is a new one. */
+  saved?: Game;
 }
 
 interface AddProps {
@@ -128,7 +128,7 @@ export function ChangeGameForm({ userId, game, places, onClose }: ChangeProps) {
   const timing = {
     timeZone: game.timeZone,
     teamLineupTime: game.teamLineupTime!,
-    lockedDay: game.areAnswersClosed ? game.day : undefined,
+    saved: game,
   };
   return (
     <AccountForm<Field>
@@ -209,7 +209,7 @@ function GameFields({ about, start, timing, places }: FieldsProps) {
 
 /** The fields that decide when the lineup is generated. Only these change while typing in them. */
 function TimeFields({ about, start, timing }: TimeProps) {
-  const { timeZone, teamLineupTime, lockedDay } = timing;
+  const { timeZone, teamLineupTime, saved } = timing;
   const fields = useRef<HTMLDivElement>(null);
   const [filled, setFilled] = useState({
     day: start.day ?? "",
@@ -229,10 +229,13 @@ function TimeFields({ about, start, timing }: TimeProps) {
   // Only in the browser, so that its clock and the server's can't disagree about the first page.
   const text = useBrowserValue(() => {
     const lineupTime = filled.lineupTime ?? teamLineupTime;
+    const now = new Date();
+    // The page can be from before the game locked.
+    const isLocked =
+      saved && (saved.areAnswersClosed || Date.parse(saved.answersCloseAt) <= now.getTime());
+    const lockedDay = isLocked ? saved.day : undefined;
     try {
-      return (
-        describeLineupTime(filled, { timeZone, lineupTime, now: new Date(), lockedDay }) ?? ""
-      );
+      return describeLineupTime(filled, { timeZone, lineupTime, now, lockedDay }) ?? "";
     } catch {
       // An old browser may not know the time zone. The form works without the text.
       return "";
