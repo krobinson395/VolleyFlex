@@ -275,7 +275,7 @@ select is(
 
 select is(pg_temp.hand_over(:'aster', :'falcons', :'clover_id'), 'ok', 'TEAM-2: the captain can hand the role to a player');
 select is(
-  pg_temp.team(:'aster', :'falcons') - 'id' - 'timeZone',
+  pg_temp.team(:'aster', :'falcons') - 'id' - 'timeZone' - 'lineupTime',
   '{"name": "Falcons", "isCaptain": false, "players": [
     {"name": "Aster", "isCaptain": false, "isYou": true},
     {"name": "Clover", "isCaptain": true, "isYou": false},

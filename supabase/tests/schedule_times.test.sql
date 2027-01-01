@@ -1,5 +1,6 @@
 -- When answers close, and what moving a game or changing the team's time zone does to its
--- times (LOCK-1, SCH-3, TEAM-6). See docs/design/schedule.md.
+-- times (LOCK-1, SCH-3, TEAM-6). See docs/design/schedule.md. Here every team has the time that it
+-- starts with, 8:00 AM on the day of the game. The other times are in lineup_times.test.sql.
 begin;
 set local role postgres;
 create extension if not exists pgtap with schema extensions;
@@ -69,7 +70,8 @@ $$;
 -- All times below are in UTC, such as '2026-01-14 15:00:00'.
 create function pg_temp.closes(day text, start_time text, zone text, at_moment text) returns text language sql as $$
   select pg_temp.as_owner(format(
-    'select to_char(public.answers_close_at(p_day => %L, p_start_time => %L, p_time_zone => %L, p_now => %L)
+    'select to_char(public.answers_close_at(p_day => %L, p_start_time => %L, p_time_zone => %L, p_now => %L,
+         p_lineup_when => ''day'', p_lineup_time => ''08:00'', p_lineup_hours => null)
        at time zone ''UTC'', ''YYYY-MM-DD HH24:MI:SS'')',
     day, start_time, zone, at_moment || '+00'
   ))
