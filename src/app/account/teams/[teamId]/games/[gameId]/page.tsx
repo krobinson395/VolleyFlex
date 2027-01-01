@@ -78,7 +78,8 @@ export default async function GamePage({
   const canChange = game.isCaptain && !isCancelled && !hasStarted;
   const isOpen = takesAnswers(game);
   const state = `${canChange ? "can" : "can't"} change, ${isOpen ? "can" : "can't"} answer`;
-  const captainsChange = lineupState === "none" ? describeCaptainsChange(game) : null;
+  const captainsChange =
+    lineupState === "none" && !hasStarted ? describeCaptainsChange(game) : null;
   const ownPlace = lineup ? (
     <OwnPlace game={game} lineup={lineup} />
   ) : (

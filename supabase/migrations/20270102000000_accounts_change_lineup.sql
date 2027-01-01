@@ -46,6 +46,33 @@ as $$
     and g.answers_close_at <= now() and g.starts_at > now() and g.cancelled_at is null
 $$;
 
+-- Only publish_lineup runs these two. They read one part of what was sent, which can be anything. A
+-- few bytes of numbers can be very long once they are text, so only a text is ever read as text.
+
+-- Null if it's missing. Empty for what isn't a text, which is never a right value.
+create function public.sent_text(p_entry jsonb, p_key text) returns text
+language sql immutable set search_path = ''
+as $$
+  select case coalesce(jsonb_typeof(p_entry -> p_key), 'null')
+    when 'string' then p_entry ->> p_key
+    when 'null' then null
+    else ''
+  end
+$$;
+
+-- Null for anything but a whole number from 0 to 1,000,000.
+create function public.sent_number(p_entry jsonb, p_key text) returns integer
+language sql immutable set search_path = ''
+as $$
+  select case when jsonb_typeof(p_entry -> p_key) = 'number' then
+    case when (p_entry -> p_key)::numeric between 0 and 1000000 then
+      case when (p_entry -> p_key)::numeric = trunc((p_entry -> p_key)::numeric) then
+        (p_entry -> p_key)::integer
+      end
+    end
+  end
+$$;
+
 -- Publishes a lineup, or "no lineup" with fewer than 5 players (LOCK-6, LOCK-10). `p_version` is
 -- the one that the captain's form started with.
 create function public.publish_lineup(p_game_id uuid, p_version uuid, p_players jsonb) returns void
@@ -54,11 +81,12 @@ as $$
 declare
   v_user_id uuid := public.require_profile();
   v_game public.games;
-  -- Anything can be sent, so what isn't a list counts as an empty one until it is refused.
-  v_sent jsonb := case when jsonb_typeof(p_players) = 'array' then p_players else '[]' end;
-  v_size integer := jsonb_array_length(v_sent);
-  v_ids text[] := array(select one ->> 'playerId' from jsonb_array_elements(v_sent) one);
-  v_is_readable boolean;
+  -- What was sent, with only what is needed from it. It stays empty for something that is never
+  -- read, and then that is refused.
+  v_sent jsonb := '[]';
+  v_is_readable boolean := false;
+  v_size integer;
+  v_ids text[];
   v_players public.lineup_players[];
 begin
   -- The team's row first, like everything that changes its games or players, so that they take
@@ -70,6 +98,51 @@ begin
     raise exception 'game_unavailable';
   end if;
   select * into v_game from public.games where id = p_game_id;
+
+  -- Only for the captain, and first the length, which takes no time. A team has at most 14
+  -- players. In steps, because Postgres can look at both sides of an `and` in any order.
+  if jsonb_typeof(p_players) = 'array' then
+    if jsonb_array_length(p_players) <= 14 then
+      select
+        coalesce(
+          jsonb_agg(
+            jsonb_build_object(
+              'playerId', public.sent_text(one, 'playerId'),
+              'position', public.sent_text(one, 'position'),
+              'isSub', is_sub,
+              'isPlaceChosen', is_place_chosen,
+              'firstChoice', public.sent_text(one, 'firstChoice'),
+              'secondChoice', public.sent_text(one, 'secondChoice'),
+              'missPoints', miss_points,
+              'subAppearances', sub_appearances
+            )
+          ),
+          '[]'
+        ),
+        -- Whether everything that can't be missing is there. Whether it is a lineup comes later.
+        coalesce(
+          bool_and(
+            num_nulls(is_sub, is_place_chosen, miss_points, sub_appearances) = 0
+          ),
+          true
+        )
+      into v_sent, v_is_readable
+      from jsonb_array_elements(p_players) one
+      cross join lateral (
+        select
+          case when jsonb_typeof(one -> 'isSub') = 'boolean' then
+            (one -> 'isSub')::boolean
+          end as is_sub,
+          case when jsonb_typeof(one -> 'isPlaceChosen') = 'boolean' then
+            (one -> 'isPlaceChosen')::boolean
+          end as is_place_chosen,
+          public.sent_number(one, 'missPoints') as miss_points,
+          public.sent_number(one, 'subAppearances') as sub_appearances
+      ) needed;
+    end if;
+  end if;
+  v_size := jsonb_array_length(v_sent);
+  v_ids := array(select one ->> 'playerId' from jsonb_array_elements(v_sent) one);
 
   -- Then the profiles of everyone who is sent, and only after that this reads who is on the team.
   -- See save_locked_lineup. Here, a deletion can also be busy with someone who isn't sent, and
@@ -94,17 +167,6 @@ begin
     raise exception 'answers_open';
   end if;
 
-  -- Whether everything in it has the right type. Whether it is a lineup comes further down.
-  v_is_readable := jsonb_typeof(p_players) is not distinct from 'array' and not exists (
-    select from jsonb_array_elements(v_sent) one
-    where jsonb_typeof(one -> 'isSub') is distinct from 'boolean'
-      or jsonb_typeof(one -> 'isPlaceChosen') is distinct from 'boolean'
-      or jsonb_typeof(one -> 'missPoints') is distinct from 'number'
-      or jsonb_typeof(one -> 'subAppearances') is distinct from 'number'
-      -- Whole numbers from 0 to 1,000,000.
-      or (one ->> 'missPoints') !~ '^([0-9]{1,6}|1000000)$'
-      or (one ->> 'subAppearances') !~ '^([0-9]{1,6}|1000000)$'
-  );
   if v_is_readable then
     -- What would be stored, in the order of the table's columns. Whoever answered that they're
     -- coming has their own choices, whatever is sent. The others were added by the captain.

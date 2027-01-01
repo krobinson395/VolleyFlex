@@ -21,7 +21,7 @@ import {
   subheadingStyle,
   warningStyle,
 } from "@/pickup/screens/styles";
-import { publishLineup, workOutLineup, type WorkedOut } from "../lineup-actions";
+import { publishLineup, workOutLineup, type WorkOutResult } from "../lineup-actions";
 import {
   describeNeeded,
   dropMissingPlaces,
@@ -102,13 +102,17 @@ const readEntered = ({ entered }: FormPlayer) =>
 const fieldOf = (player: FormPlayer, field: keyof Entered) => `${player.id}-${field}`;
 
 /** What to show until something in the form changes. */
-type Notice = "incomplete" | "same" | "same with new numbers";
+interface Notice {
+  text: string;
+  /** Whether it's at the start of the form, and not beside "Work it out again". */
+  isOnTop: boolean;
+}
 
 const INCOMPLETE = "This lineup isn't complete yet.";
-const NOTICES = {
-  same: "The lineup stays the same, because nothing has changed.",
-  "same with new numbers": "The lineup stays the same, also with the new miss points.",
-};
+const STAYS = "The lineup stays the same, because nothing has changed.";
+const STAYS_WITH_NEW = "The lineup stays the same, also with the new miss points.";
+
+type Worked = NonNullable<WorkOutResult["workedOut"]>;
 
 /** The names of the buttons, which say what to do. "Publish" has none. */
 const WORKS_OUT = "worksOut";
@@ -134,9 +138,10 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
   const [others, setOthers] = useState(() =>
     players.filter(({ isComing }) => !isComing).map(openWith),
   );
-  // An object, so that the same one can come twice.
-  const [notice, setNotice] = useState<{ is: Notice } | null>(null);
-  const [isWorkingOut, setIsWorkingOut] = useOptimistic(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  /** What waits for an answer. Until then nothing can be changed, so that nothing gets lost. */
+  const [waiting, setWaiting] = useOptimistic<"publishing" | "working out" | null>(null);
+  const isWaiting = waiting !== null;
 
   // Counts what moves the buttons, so that a second tap can't press another one.
   const [moves, setMoves] = useState(0);
@@ -153,7 +158,7 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
   /** What is needed, far above the button that was pressed. */
   const needed = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (notice?.is === "incomplete") needed.current?.focus();
+    if (notice?.text === INCOMPLETE) needed.current?.focus();
   }, [notice]);
 
   const change = (next: FormPlayer[]) => {
@@ -175,7 +180,6 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
     setMoves(moves + 1);
     focusNext.current = focusId((coming[index + 1] ?? coming[index - 1] ?? player).id);
   };
-  const say = (is: Notice) => startTransition(() => setNotice({ is }));
 
   const problems = findProblems(coming);
   const canPlay = isEnough(coming.length);
@@ -196,12 +200,13 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
     const errors = findErrors();
     if (errors) return { errors };
     if (!isSure && coming.some(isChosen)) return { question: askToReplace };
-    setIsWorkingOut(true);
+    setWaiting("working out");
     const sent = coming.map((player) => ({ playerId: player.id, ...readEntered(player).choices }));
     try {
-      const { places, ...problem } = await workOutLineup(userId, gameId, version, sent);
-      if (!places) return problem;
-      fillIn(places);
+      const { workedOut, ...problem } = await workOutLineup(userId, gameId, version, sent);
+      if (!workedOut) return problem;
+      // After the question, the form is shown from its start.
+      fillIn(workedOut, isSure);
       return { staysOpen: true } as const;
     } catch {
       // Not as a lost answer, because nothing was going to be published.
@@ -209,43 +214,40 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
     }
   };
 
-  const fillIn = (places: WorkedOut[]) => {
-    const found = new Map(places.map((place) => [place.playerId, place]));
-    const isSame = coming.every(({ id, place }) => isSamePlace(place, found.get(id) ?? null));
-    const hasNewNumbers = coming.some(({ id, numbers }) => {
-      const now = found.get(id);
-      return (
-        now?.missPoints !== numbers.missPoints || now.subAppearances !== numbers.subAppearances
-      );
+  const fillIn = ({ places, numbers }: Worked, isOnTop: boolean) => {
+    const next = coming.map((player): FormPlayer => {
+      const { position, isSub } = places.find(({ playerId }) => playerId === player.id)!;
+      const place = { position, isSub };
+      return { ...player, place, start: { place, isChosen: false }, numbers: numbers[player.id] };
     });
-    if (isSame) say(hasNewNumbers ? "same with new numbers" : "same");
+    const isSame = next.every(({ place }, index) => isSamePlace(place, coming[index].place));
+    const hasNewNumbers = next.some(({ numbers: now }, index) => {
+      const before = coming[index].numbers;
+      return now.missPoints !== before.missPoints || now.subAppearances !== before.subAppearances;
+    });
     startTransition(() => {
-      // Otherwise nothing above the buttons changes.
-      if (!isSame) setMoves((count) => count + 1);
-      // The captain can have changed who is coming in the meantime.
-      setComing((now) =>
-        dropMissingPlaces(
-          now.map((player) => {
-            const worked = found.get(player.id);
-            if (!worked) return player;
-            const { position, isSub, missPoints, subAppearances } = worked;
-            const place = { position, isSub };
-            return {
-              ...player,
-              place,
-              start: { place, isChosen: false },
-              numbers: { missPoints, subAppearances },
-            };
-          }),
-        ),
+      setComing(next);
+      // Whoever isn't coming now is new when they are added later.
+      setOthers(
+        others.map((player) => ({
+          ...player,
+          start: { place: null, isChosen: false },
+          // They can have left the team.
+          numbers: numbers[player.id] ?? player.numbers,
+        })),
       );
+      setNotice(isSame ? { text: hasNewNumbers ? STAYS_WITH_NEW : STAYS, isOnTop } : null);
+      // Otherwise nothing above the buttons changes.
+      if (!isSame) setMoves(moves + 1);
     });
   };
 
   const publish = async () => {
     if (problems.length > 0) {
-      say("incomplete");
-      startTransition(() => setMoves((count) => count + 1));
+      startTransition(() => {
+        setNotice({ text: INCOMPLETE, isOnTop: true });
+        setMoves(moves + 1);
+      });
       return { staysOpen: true } as const;
     }
     const errors = findErrors();
@@ -264,6 +266,7 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
         ...player.numbers,
       };
     });
+    setWaiting("publishing");
     return publishLineup(userId, gameId, version, sent);
   };
 
@@ -278,7 +281,7 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
       isRisky
       isRiskyToCancel
       label={label}
-      waitingLabel={isWorkingOut ? label : "Publishing…"}
+      waitingLabel={waiting === "working out" ? label : "Publishing…"}
       todo="try again"
       outcome="nothing was published"
       whenLost={
@@ -291,9 +294,12 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
         <>
           <h2 className={subheadingStyle}>Change lineup</h2>
           <div ref={needed} tabIndex={-1} className="flex scroll-mt-4 flex-col gap-3">
-            {notice?.is === "incomplete" && (
-              <p role="alert" className="font-medium text-danger">
-                {INCOMPLETE}
+            {notice?.isOnTop && (
+              <p
+                role="alert"
+                className={`font-medium ${notice.text === INCOMPLETE ? "text-danger" : ""}`}
+              >
+                {notice.text}
               </p>
             )}
             <p>{describeNeeded(coming.length)}</p>
@@ -318,6 +324,7 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
                       player={player}
                       comingCount={coming.length}
                       showsSubs={players.length > FULL_LINEUP}
+                      isWaiting={isWaiting}
                       onChange={(place) => update(player, { place })}
                       onTakeOut={() => takeOut(player)}
                     />
@@ -325,6 +332,7 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
                       <ChoicesBox
                         about={about}
                         player={player}
+                        isWaiting={isWaiting}
                         onChange={(entered) => update(player, { entered })}
                       />
                     )}
@@ -346,9 +354,9 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
                       id={focusId(player.id)}
                       type="button"
                       // Not `disabled`, which would make keyboard users lose their place.
-                      aria-disabled={isPaused}
+                      aria-disabled={isWaiting || isPaused}
                       onClick={() => {
-                        if (!isTooSoon()) add(player);
+                        if (!isWaiting && !isTooSoon()) add(player);
                       }}
                       className={otherButtonStyle}
                     >
@@ -363,18 +371,18 @@ function ChangeLineupForm({ userId, gameId, draft, onClose }: FormProps) {
             <div className="flex flex-col items-start gap-3">
               <button
                 name={WORKS_OUT}
-                aria-disabled={isWorkingOut || isPaused}
+                aria-disabled={isWaiting || isPaused}
                 className={otherButtonStyle}
               >
-                {isWorkingOut
+                {waiting === "working out"
                   ? askToReplace.labels.waiting
                   : startsEmpty
                     ? "Work it out"
                     : "Work it out again"}
               </button>
-              {notice && notice.is !== "incomplete" && (
+              {notice && !notice.isOnTop && (
                 <p role="alert" className="font-medium">
-                  {NOTICES[notice.is]}
+                  {notice.text}
                 </p>
               )}
             </div>
@@ -391,6 +399,7 @@ interface PlaceProps {
   player: FormPlayer;
   comingCount: number;
   showsSubs: boolean;
+  isWaiting: boolean;
   onChange: (place: Place | null) => void;
   onTakeOut: () => void;
 }
@@ -400,7 +409,8 @@ const valueOf = (place: Place | null) =>
   place ? `${place.position}${place.isSub ? " sub" : ""}` : "";
 
 /** A player who is coming, with the list of places. */
-function PlaceField({ id, player, comingCount, showsSubs, onChange, onTakeOut }: PlaceProps) {
+function PlaceField(props: PlaceProps) {
+  const { id, player, comingCount, showsSubs, isWaiting, onChange, onTakeOut } = props;
   const places = placesFor(comingCount);
   return (
     // Beside each other, or below each other when the text is large.
@@ -418,6 +428,7 @@ function PlaceField({ id, player, comingCount, showsSubs, onChange, onTakeOut }:
         <select
           id={id}
           value={valueOf(player.place)}
+          disabled={isWaiting}
           onChange={({ target: { value } }) => {
             if (value === NOT_COMING) onTakeOut();
             else onChange(places.find((place) => valueOf(place) === value) ?? null);
@@ -441,11 +452,12 @@ function PlaceField({ id, player, comingCount, showsSubs, onChange, onTakeOut }:
 interface BoxProps {
   about: About<string>;
   player: FormPlayer;
+  isWaiting: boolean;
   onChange: (entered: Entered) => void;
 }
 
 /** What a player whom the captain added would like to play. */
-function ChoicesBox({ about, player, onChange }: BoxProps) {
+function ChoicesBox({ about, player, isWaiting, onChange }: BoxProps) {
   // The fields keep what is chosen by themselves, until the player is taken out.
   const [start] = useState(player.entered);
   const { name, entered } = player;
@@ -470,7 +482,10 @@ function ChoicesBox({ about, player, onChange }: BoxProps) {
         You added <bdi>{name}</bdi>. Choose what they&apos;d like to play, or leave Fill.
       </p>
       <ChoiceFields
-        about={(field) => about(fieldOf(player, field))}
+        about={(field) => {
+          const { attributes, error } = about(fieldOf(player, field));
+          return { attributes: { ...attributes, disabled: isWaiting }, error };
+        }}
         start={start}
       />
     </section>

@@ -1,10 +1,12 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { MAX_PLAYERS } from "@/matching/rules";
+import type { Placement } from "@/matching/types";
 import { readChoices, type Choices } from "@/pickup/entry";
 import { changeAs, type Problem } from "./change";
-import { isEnough, type LineupDraft } from "./lineup-form";
-import type { Numbers, Place } from "./lineups";
+import { isEnough, type LineupDraft, type SentPlayer } from "./lineup-form";
+import type { Numbers } from "./lineups";
 import { makeLineup, type ReadyPlayer } from "./make-lineup";
 import {
   ACCOUNTS_OFF,
@@ -36,6 +38,39 @@ const PUBLISH_REFUSALS = new Map<string, Problem | typeof IS_GONE>([
 /** The version of a lineup, as the form got it. */
 const isVersion = (version: unknown) => version === null || isId(version);
 
+/** The parts of each entry in a list that can be a team's players, and `null` for any other. */
+function readList<Key extends string>(
+  list: unknown,
+  keys: readonly Key[],
+): Record<Key, unknown>[] | null {
+  if (!Array.isArray(list) || list.length > MAX_PLAYERS) return null;
+  return (list as unknown[]).map((one) => {
+    const entry = Object(one) as Record<Key, unknown>;
+    return Object.fromEntries(keys.map((key) => [key, entry[key]])) as Record<Key, unknown>;
+  });
+}
+
+const SENT_KEYS = [
+  "playerId",
+  "position",
+  "isSub",
+  "isPlaceChosen",
+  "firstChoice",
+  "secondChoice",
+  "missPoints",
+  "subAppearances",
+] as const satisfies (keyof SentPlayer)[];
+
+/**
+ * Whether it's something short and simple. A small request can hold lists inside lists, or the same
+ * long text many times, that only get huge once they are sent on.
+ */
+const isSmall = (value: unknown) =>
+  value === null ||
+  ["boolean", "number"].includes(typeof value) ||
+  // An ID is the longest text.
+  (typeof value === "string" && value.length <= 36);
+
 /**
  * Publishes what is in the captain's form (LOCK-10). `players` are `SentPlayer`s, and the database
  * checks everything about them. Afterwards, or if this person can't change the lineup anymore, the
@@ -50,7 +85,11 @@ export async function publishLineup(
   if (!isAccountsOn()) return { message: ACCOUNTS_OFF };
   if (isId(gameId)) {
     if (!isVersion(version)) return HAS_CHANGED;
-    const args = { p_game_id: gameId, p_version: version, p_players: players ?? null };
+    const sent = readList(players, SENT_KEYS);
+    if (!sent?.every((player) => Object.values(player).every(isSmall))) {
+      return { message: CANT_BE_SAVED };
+    }
+    const args = { p_game_id: gameId, p_version: version, p_players: sent };
     const { refused } = await changeAs(userId, "publish_lineup", args, PUBLISH_REFUSALS);
     if (refused && refused !== IS_GONE) return refused;
   }
@@ -58,12 +97,13 @@ export async function publishLineup(
   return {};
 }
 
-/** Where someone plays, and the numbers that decided it. */
-export type WorkedOut = Place & Numbers & { playerId: string };
-
 /** Empty when the page only has to show how things are now. */
 export interface WorkOutResult extends Problem {
-  places?: WorkedOut[];
+  workedOut?: {
+    places: Placement[];
+    /** What everyone on the team has now, by their ID. */
+    numbers: Record<string, Numbers>;
+  };
 }
 
 /**
@@ -104,13 +144,10 @@ export async function workOutLineup(
     if (!choices) return { message: CANT_BE_SAVED };
     players.push({ id, ...choices, missPoints, subAppearances });
   }
-  const numbers = new Map(players.map((player) => [player.id, player]));
-  return {
-    places: makeLineup(gameId, players).map((place) => {
-      const { missPoints, subAppearances } = numbers.get(place.playerId)!;
-      return { ...place, missPoints, subAppearances };
-    }),
-  };
+  const numbers = Object.fromEntries(
+    draft.players.map(({ id, missPoints, subAppearances }) => [id, { missPoints, subAppearances }]),
+  );
+  return { workedOut: { places: makeLineup(gameId, players), numbers } };
 }
 
 /**
@@ -118,13 +155,12 @@ export async function workOutLineup(
  * allowed. `null` for something that isn't a list of enough players.
  */
 function readComing(coming: unknown): Map<string, Choices | null> | null {
-  if (!Array.isArray(coming)) return null;
+  const list = readList(coming, ["playerId", "firstChoice", "secondChoice"]);
+  if (!list) return null;
   const sent = new Map<string, Choices | null>();
-  for (const one of coming as unknown[]) {
-    const entered = new Map(Object.entries(Object(one)));
-    const id = entered.get("playerId");
-    if (!isId(id)) return null;
-    sent.set(id, readChoices(entered).choices);
+  for (const { playerId, ...entered } of list) {
+    if (!isId(playerId)) return null;
+    sent.set(playerId, readChoices(new Map(Object.entries(entered))).choices);
   }
   return isEnough(sent.size) ? sent : null;
 }
