@@ -201,7 +201,11 @@ Everything that changes a lineup locks the team's row first, as before. Deleting
 ## Going live
 
 1. For each part, the new migration is loaded into the hosted database before the merge, with the owner's approval, and all database tests run there. It switches on the two extensions, which the hosted database offers but doesn't use yet.
-2. After part 2 is live, the owner approves setting the site's address. From then on, games lock by themselves. Games that are already closed but haven't started get their lineup within a minute.
+2. After part 2 is live, the owner approves setting the site's address. From then on, games lock by themselves. Games that are already closed but haven't started get their lineup within a minute. Before that:
+   - The API settings of the hosted database must not list the schemas `net` and `cron`. The requests that wait there contain the key, and the extension lets every database role read them.
+   - The address is the final one, with `https://` and without a redirect.
+
+   After the first real lineup, the key must not be in any log, and no request may be left waiting.
 3. The owner and a few friends try it with a real game that starts in about 3 hours, so that it locks an hour later.
 
 To switch it off, the address is emptied. Captains can then still make lineups themselves.
