@@ -55,6 +55,11 @@ export interface Game extends GameSummary, LineupSummary {
    * changed since it was made. Never after the start.
    */
   haveNumbersChanged?: boolean;
+  /**
+   * Only for the captain: the exact moment until which they can undo generating the lineup early.
+   * `null` if they can't.
+   */
+  undoUntil?: string | null;
 }
 
 /** Whether players can still answer. The database decides it again when they do. */

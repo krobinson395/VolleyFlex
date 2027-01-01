@@ -48,14 +48,30 @@ export interface SentPlayer extends Numbers {
 /** Whether there can be a lineup with this many players. */
 export const isEnough = (comingCount: number) => comingCount >= MIN_PLAYERS;
 
-/** Such as "Only 4 players are coming, and it takes 5." */
-export function describeTooFew(comingCount: number, isOver = false): string {
+/** Such as "Only 4 players are coming". */
+function describeFew(comingCount: number, isOver = false): string {
   const who =
     comingCount === 0
       ? "Nobody"
       : `Only ${comingCount} ${comingCount === 1 ? "player" : "players"}`;
   const verb = isOver ? (comingCount > 1 ? "were" : "was") : comingCount > 1 ? "are" : "is";
-  return `${who} ${verb} coming, and it takes ${MIN_PLAYERS}.`;
+  return `${who} ${verb} coming`;
+}
+
+/** Such as "Only 4 players are coming, and it takes 5." */
+export const describeTooFew = (comingCount: number, isOver = false) =>
+  `${describeFew(comingCount, isOver)}, and it takes ${MIN_PLAYERS}.`;
+
+/** When others changed their answers before the captain said yes to generating the lineup. */
+export const describeTooFewByNow = (comingCount: number) =>
+  `${describeFew(comingCount)} by now, and it takes ${MIN_PLAYERS}. Nothing was generated.`;
+
+/** Who the lineup is for if it's generated now. Only for enough players. */
+export function describeTurnout(comingCount: number, noAnswerCount: number): string {
+  const coming = `${comingCount} players are coming.`;
+  if (noAnswerCount === 0) return coming;
+  const verbs = noAnswerCount === 1 ? ["hasn't", "counts"] : ["haven't", "count"];
+  return `${coming} ${noAnswerCount} ${verbs[0]} answered, and ${verbs[1]} as not coming.`;
 }
 
 /** The positions that a lineup with this many players has. With too few, those for 5. */

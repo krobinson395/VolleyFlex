@@ -176,8 +176,8 @@ select is(
       '{"name": "Clover", "isYou": false}'::jsonb, '{"name": "Elder", "isYou": false}'::jsonb,
       '{"name": "Fern", "isYou": false}'::jsonb
     )
-    -- Only the captain gets this one. See "Part 2" in docs/design/lineups.md.
-  ) || case when account = :'aster' then '{"haveNumbersChanged": false}'::jsonb else '{}' end,
+    -- Only the captain gets these. See lineups.md and locking.md in docs/design.
+  ) || case when account = :'aster' then '{"haveNumbersChanged": false, "undoUntil": null}'::jsonb else '{}' end,
   format('PREF-1 PREF-5: without answers, %s sees everyone under "No answer yet", in the order of the roster', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -209,7 +209,7 @@ select is(
     ],
     "notComing": [{"name": "Clover", "isYou": false}],
     "noAnswer": [{"name": "Elder", "isYou": false}],
-    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false
+    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null
   }',
   'PREF-5: the captain sees the three lists, and the choices of everyone who is coming'
 );
@@ -501,7 +501,7 @@ select is(
       {"name": "Aster", "isYou": true}, {"name": "Bramble", "isYou": false}, {"name": "Clover", "isYou": false},
       {"name": "Elder", "isYou": false}, {"name": "Gorse", "isYou": false}
     ],
-    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false
+    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null
   }',
   'SCH-3: then nobody has answered'
 );

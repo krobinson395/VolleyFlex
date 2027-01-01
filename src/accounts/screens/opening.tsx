@@ -12,10 +12,12 @@ interface Props {
   /** What is above and below the button while it's there, and goes when it opens. */
   above?: ReactNode;
   below?: ReactNode;
+  /** The same for what is beside the button. */
+  beside?: ReactNode;
 }
 
 /** A button that opens a form or question in its own place. */
-export function Opening({ label, children, above, below }: Props) {
+export function Opening({ label, children, above, below, beside }: Props) {
   const isPaused = useIsPaused();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -42,11 +44,14 @@ export function Opening({ label, children, above, below }: Props) {
       {label}
     </button>
   );
-  if (!above && !below) return closed;
+  if (!above && !below && !beside) return closed;
   return (
     <>
       {above}
-      <div>{closed}</div>
+      <div className="flex flex-wrap gap-3">
+        {closed}
+        {beside}
+      </div>
       {below}
     </>
   );

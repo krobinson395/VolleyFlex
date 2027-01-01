@@ -96,16 +96,24 @@ export async function nextGame(juniper: Account, team: Team, answers: Answers, m
 }
 
 /**
- * A team with a game whose answers have closed. Juniper is the captain and joined first, then
- * Marlowe. Those two can sign in, and the others are made up, in the order of `answers`.
+ * A team with a game in 20 days, which still takes answers. Juniper is the captain and joined first,
+ * then Marlowe. Those two can sign in, and the others are made up, in the order of `answers`.
  */
-export async function closedGame(answers: Answers, minutes?: number): Promise<Setting> {
+export async function openGame(answers: Answers): Promise<Setting> {
   const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
   const team = await newTeam(juniper);
   await joinTeam(marlowe, team.code);
   const others = Object.keys(answers).filter((name) => name !== "Juniper" && name !== "Marlowe");
   await addNamed(team, others);
-  return { juniper, marlowe, team, game: await nextGame(juniper, team, answers, minutes) };
+  const game = await newGame(juniper, team);
+  await answersBy(game, answers);
+  return { juniper, marlowe, team, game };
+}
+
+/** The same with a game that starts in this many minutes, whose answers have closed. */
+export async function closedGame(answers: Answers, minutes = 60): Promise<Setting> {
+  const setting = await openGame(answers);
+  return { ...setting, game: await startIn(minutes, setting.game) };
 }
 
 // Locking

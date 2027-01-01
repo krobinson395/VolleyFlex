@@ -46,12 +46,14 @@ interface Props {
   /** What the button is between, and the form takes the place of. */
   above: ReactNode;
   below: ReactNode;
+  /** The other button for a lineup, if there is one. */
+  beside: ReactNode;
 }
 
 /** The button with which the captain changes the lineup, and its form (LOCK-6). */
-export function ChangeLineup({ above, below, ...props }: Props) {
+export function ChangeLineup({ above, below, beside, ...props }: Props) {
   return (
-    <Opening label="Change lineup" above={above} below={below}>
+    <Opening label="Change lineup" above={above} below={below} beside={beside}>
       {(close) => <ChangeLineupForm {...props} onClose={close} />}
     </Opening>
   );
@@ -123,7 +125,7 @@ const askToReplace: FormQuestion = {
   labels: { yes: "Yes, replace them", waiting: "Working it out…", no: "Go back" },
 };
 
-interface FormProps extends Omit<Props, "above" | "below"> {
+interface FormProps extends Omit<Props, "above" | "below" | "beside"> {
   onClose: () => void;
 }
 
