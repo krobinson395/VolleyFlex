@@ -26,7 +26,7 @@ it("SCH-1: the next game is a week later, unless that has passed where the team 
 
 function read(fields: Record<string, string>) {
   const form = new FormData();
-  const good = { day: "2027-01-14", startTime: "19:00", location: "Main gym" };
+  const good = { day: "2027-01-14", startTime: "19:00", location: "Main gym", lineupWhen: "team" };
   for (const [name, value] of Object.entries({ ...good, ...fields })) form.set(name, value);
   return readGame(form);
 }

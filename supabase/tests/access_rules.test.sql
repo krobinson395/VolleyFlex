@@ -106,7 +106,7 @@ select set_eq(
     'authenticated EXECUTE get_team(uuid)',
     'authenticated EXECUTE get_invite(text)',
     'authenticated EXECUTE join_team(text)',
-    'authenticated EXECUTE save_team(uuid,text,text)',
+    'authenticated EXECUTE save_team(uuid,text,text,text,time without time zone,integer)',
     'authenticated EXECUTE reset_invite(uuid)',
     'authenticated EXECUTE leave_team(uuid)',
     'authenticated EXECUTE remove_player(uuid,uuid)',
@@ -115,7 +115,8 @@ select set_eq(
     'authenticated EXECUTE delete_my_account()',
     'authenticated EXECUTE get_games(uuid)',
     'authenticated EXECUTE get_game(uuid)',
-    'authenticated EXECUTE save_game(uuid,uuid,date,time without time zone,text,text,text,boolean)',
+    'authenticated EXECUTE save_game(uuid,uuid,date,time without time zone,text,text,text,boolean,'
+      'text,time without time zone,integer)',
     'authenticated EXECUTE cancel_game(uuid)',
     'authenticated EXECUTE save_answer(uuid,date,boolean,text,text,boolean)',
     'authenticated EXECUTE get_lineup_draft(uuid)',

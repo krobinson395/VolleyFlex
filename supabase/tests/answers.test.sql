@@ -177,7 +177,8 @@ select is(
       '{"name": "Fern", "isYou": false}'::jsonb
     )
     -- Only the captain gets these. See lineups.md and locking.md in docs/design.
-  ) || case when account = :'aster' then '{"haveNumbersChanged": false, "undoUntil": null}'::jsonb else '{}' end,
+  ) || case when account = :'aster' then '{"haveNumbersChanged": false, "undoUntil": null,
+    "lineupTime": null, "teamLineupTime": {"when": "day", "time": "08:00", "hours": null}}'::jsonb else '{}' end,
   format('PREF-1 PREF-5: without answers, %s sees everyone under "No answer yet", in the order of the roster', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -209,7 +210,8 @@ select is(
     ],
     "notComing": [{"name": "Clover", "isYou": false}],
     "noAnswer": [{"name": "Elder", "isYou": false}],
-    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null
+    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null,
+    "lineupTime": null, "teamLineupTime": {"when": "day", "time": "08:00", "hours": null}
   }',
   'PREF-5: the captain sees the three lists, and the choices of everyone who is coming'
 );
@@ -501,7 +503,8 @@ select is(
       {"name": "Aster", "isYou": true}, {"name": "Bramble", "isYou": false}, {"name": "Clover", "isYou": false},
       {"name": "Elder", "isYou": false}, {"name": "Gorse", "isYou": false}
     ],
-    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null
+    "lineupState": null, "myPlace": null, "lineup": null, "haveNumbersChanged": false, "undoUntil": null,
+    "lineupTime": null, "teamLineupTime": {"when": "day", "time": "08:00", "hours": null}
   }',
   'SCH-3: then nobody has answered'
 );

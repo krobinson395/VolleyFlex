@@ -40,6 +40,7 @@ import {
   tabPath,
   toForm,
 } from "./games";
+import { asSet, expectNote, notAsSet } from "./lineup-times";
 import { button, expectFocusKept, field, main, pageSource, tabTo, test } from "./pickup";
 import { accountsSite } from "./sites";
 import {
@@ -80,10 +81,8 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   const first = { day: dayIn(10), time: "19:00", location: "Main gym", opponent: "Night Owls", notes: "Side door" };
   await toForm(page, "Add a game").click();
   await expect(page).toHaveURL(newGamePath(team));
-  await expect(main(page)).toContainText(
-    "The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then.",
-  );
   await fillGame(page, first);
+  await expectNote(page, asSet({ day: first.day, time: "08:00" }));
   await sendGame(page).dblclick();
   await expect(page).toHaveURL(/\/games\/[\da-f-]{36}$/);
   await expectGame(page, first);
@@ -108,6 +107,7 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   await openForm(page);
   await expectFilled(page, first);
   await fillGame(page, { day: moved.day, time: moved.time });
+  await expectNote(page, notAsSet({ day: moved.day, time: "07:30" }));
   await sendGame(page).click();
   await expect(gameForm(page)).toHaveCount(0);
   await expectGame(page, moved);

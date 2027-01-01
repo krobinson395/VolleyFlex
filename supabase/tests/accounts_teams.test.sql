@@ -150,9 +150,9 @@ select pg_temp.team(:'aster', :'falcons') ->> 'inviteCode' as code \gset
 \endif
 select is(
   pg_temp.team(:'aster', :'falcons') - 'id' - 'inviteCode',
-  '{"name": "Falcons", "timeZone": "America/Denver", "isCaptain": true,
+  '{"name": "Falcons", "timeZone": "America/Denver", "isCaptain": true, "lineupTime": {"when": "day", "time": "08:00"},
     "players": [{"name": "Aster", "isCaptain": true, "isYou": true}]}',
-  'TEAM-1 TEAM-6: they are its captain and first player, and it has the name and time zone they gave'
+  'TEAM-1 TEAM-6 LOCK-1: they are its captain and first player, and it has the name and time zone they gave, and 8:00 AM that day'
 );
 select matches(
   :'code'::text, '^[A-Za-z0-9_-]{20,}$',
@@ -231,7 +231,8 @@ select is(
 select is(
   pg_temp.team(:'aster', :'falcons') - 'id' - 'players',
   jsonb_build_object(
-    'name', 'Night Owls', 'timeZone', 'Europe/London', 'isCaptain', true, 'inviteCode', :'code'::text
+    'name', 'Night Owls', 'timeZone', 'Europe/London', 'isCaptain', true, 'inviteCode', :'code'::text,
+    'lineupTime', '{"when": "day", "time": "08:00"}'::jsonb
   ),
   'TEAM-6: the new name and time zone are stored, and the invite code stays'
 );

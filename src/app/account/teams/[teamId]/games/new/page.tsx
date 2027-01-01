@@ -86,6 +86,8 @@ export default async function NewGamePage({
         userId={account.userId}
         teamId={team.id}
         start={start}
+        // The captain always gets it.
+        timing={{ timeZone: team.timeZone, teamLineupTime: team.lineupTime! }}
         places={placesOf(games ?? [])}
       />
     </AccountFrame>

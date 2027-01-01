@@ -151,8 +151,9 @@ select is(
 select is(
   pg_temp.keys(pg_temp.game(account, :'first')),
   'answersCloseAt, areAnswersClosed, coming, day, hasStarted, ' || case when account = :'aster' then 'haveNumbersChanged, ' else '' end
-    || 'id, isCancelled, isCaptain, lastChoices, lineup, lineupState, location, '
-    'myAnswer, myPlace, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, teamName, timeZone'
+    || 'id, isCancelled, isCaptain, lastChoices, lineup, lineupState, ' || case when account = :'aster' then 'lineupTime, ' else '' end || 'location, '
+    'myAnswer, myPlace, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, '
+    || case when account = :'aster' then 'teamLineupTime, ' else '' end || 'teamName, timeZone'
     || case when account = :'aster' then ', undoUntil' else '' end,
   format('SCH-2 ACC-5: a game has exactly these parts for %s', who)
 )
@@ -168,7 +169,8 @@ select is(
     'playerCount', 3, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb,
     'lineupState', null, 'myPlace', null, 'lineup', null
     -- Only the captain gets these. See lineups.md and locking.md in docs/design.
-  ) || case when account = :'aster' then '{"haveNumbersChanged": false, "undoUntil": null}'::jsonb else '{}' end,
+  ) || case when account = :'aster' then '{"haveNumbersChanged": false, "undoUntil": null,
+    "lineupTime": null, "teamLineupTime": {"when": "day", "time": "08:00", "hours": null}}'::jsonb else '{}' end,
   format('SCH-1 SCH-2: %s sees everything about the game, without the spaces around it', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -371,7 +373,8 @@ select is(
 from calls;
 select is(
   pg_temp.visit(
-    'select public.answers_close_at(p_day => current_date, p_start_time => ''19:00'', p_time_zone => ''America/Denver'', p_now => now())',
+    'select public.answers_close_at(p_day => current_date, p_start_time => ''19:00'', p_time_zone => ''America/Denver'', p_now => now(), '
+      'p_lineup_when => ''day'', p_lineup_time => ''08:00'', p_lineup_hours => null)',
     as_role, case as_role when 'authenticated' then :'aster'::uuid end
   ),
   'ERROR permission denied for function answers_close_at', format('QUAL-3: %s can''t run answers_close_at', who)

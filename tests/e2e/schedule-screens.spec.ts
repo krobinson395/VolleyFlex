@@ -16,6 +16,7 @@ import {
   startIn,
   switchTo,
 } from "./games";
+import { asSet, chooseTime, expectNote, TEAM_NOTE } from "./lineup-times";
 import { button, expectFitsLargeText, expectScreenPasses, main, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import { askToDelete, joinTeam, managePath, newTeam, openAs, teamForm, teamPath } from "./teams";
@@ -67,6 +68,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await button(page, "Keep the game").click();
     await skipPause();
     await openForm(page);
+    await chooseTime(page, "The day before", "8:00 PM");
+    await expectNote(page, asSet({ day: dayIn(2), time: "20:00" }));
     await check("The form for changing a game");
     await newGame(captain, team, { ...coming, notes: "Side door" });
     await sendGame(page).click();
@@ -102,6 +105,8 @@ for (const colorScheme of ["light", "dark"] as const) {
     await page.goto(managePath(team.id));
     await button(page, "Change team").click();
     await expect(teamForm(page)).toContainText("Games that haven't started keep their clock time.");
+    await chooseTime(page, "Hours before the start", "12 hours");
+    await expect(teamForm(page)).toContainText(TEAM_NOTE);
     await check("The page for managing a team with games, and the form for changing it");
     await page.reload();
     await skipPause();

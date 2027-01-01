@@ -70,7 +70,9 @@ test("SCH-1 SCH-3 SCH-4 TEAM-2 TEAM-6 TEAM-9 two things at the same moment never
               location || case when cancelled_at is null then '' else ' (cancelled)' end, ', ' order by starts_at
             ) end,
             count(*) filter (where starts_at <> (day + start_time) at time zone time_zone
-              or answers_close_at <> public.answers_close_at(day, start_time, time_zone, now()))
+              or answers_close_at <> public.answers_close_at(p_day => day, p_start_time => start_time,
+                p_time_zone => time_zone, p_now => now(), p_lineup_when => t.lineup_when, p_lineup_time => t.lineup_time,
+                p_lineup_hours => t.lineup_hours))
           from public.games g left join public.teams t on t.id = g.team_id where g.team_id = '${id}'`)
       ).split("|");
       expect.soft(stored, what).toBe(after);

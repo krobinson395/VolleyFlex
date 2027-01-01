@@ -1,5 +1,6 @@
 import { nameError } from "@/pickup/entry";
 import type { NextGame } from "./games";
+import { lineupTimeContent, readLineupTime, type LineupTime } from "./lineup-times";
 import type { Numbers } from "./lineups";
 import { isPlace } from "./time-zones";
 
@@ -22,6 +23,8 @@ export interface Team {
   isCaptain: boolean;
   /** Only the captain gets it. */
   inviteCode: string | null;
+  /** When lineups are generated. Only the captain gets it. */
+  lineupTime: LineupTime | null;
   /** In the order they joined. */
   players: Player[];
 }
@@ -54,8 +57,12 @@ export function inviteState(invite: Invite | null) {
 }
 
 /** What the captain can change about a team, as text, to compare it with how it was. */
-export const teamContent = ({ name, timeZone }: Pick<Team, "name" | "timeZone">) =>
-  JSON.stringify([name, timeZone]);
+export const teamContent = ({
+  name,
+  timeZone,
+  lineupTime,
+}: Pick<Team, "name" | "timeZone" | "lineupTime">) =>
+  JSON.stringify([name, timeZone, lineupTimeContent(lineupTime)]);
 
 /**
  * Whether a form may replace what a game or team says now: the form asks for the same, or
@@ -69,7 +76,10 @@ export interface TeamErrors {
   timeZone?: string;
 }
 
-/** Reads the form for a team. Anyone can send anything here. The database checks it again. */
+/**
+ * Reads the form for a team. Only the one for changing it has the time for lineups. Anyone can send
+ * anything here. The database checks it again.
+ */
 export function readTeam(form: FormData) {
   const text = (field: string) => {
     const value = form.get(field);
@@ -77,13 +87,14 @@ export function readTeam(form: FormData) {
   };
   const name = text("name").trim();
   const timeZone = text("timeZone");
+  const { args: lineupArgs, lineupTime } = readLineupTime(form);
   const errors: TeamErrors = {
     name: nameError(name, false),
     timeZone: isPlace(timeZone) ? undefined : "Choose a time zone.",
   };
   return {
-    args: { p_name: name, p_time_zone: timeZone },
-    content: teamContent({ name, timeZone }),
+    args: { p_name: name, p_time_zone: timeZone, ...lineupArgs },
+    content: teamContent({ name, timeZone, lineupTime }),
     errors: errors.name || errors.timeZone ? errors : null,
   };
 }

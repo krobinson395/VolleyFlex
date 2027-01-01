@@ -1,6 +1,6 @@
 # When lineups are generated
 
-**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is built. Until part 3b is live, every game locks at the fixed time in [schedule.md](schedule.md).
+**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is live, and part 3b is built.
 
 Part 3 of milestone 6. It adds to [lineups.md](lineups.md) and [schedule.md](schedule.md), whose rules still apply. It needs "Change lineup" (part 2), because that lets the site make and publish a lineup for the captain.
 
@@ -76,7 +76,9 @@ Players see nothing new. The time on a game's page is the real one for that game
 | The game starts too early for it, or the time has passed | "That time doesn't work for this game, so its lineup is generated Sat, Jan 16, 5:00 PM. Players can answer until then." |
 | Not even 2 hours before the start is left | "There's no time left for answers, so the lineup is generated as soon as you save." |
 | The game has locked already | "This game has its lineup already. The time only counts if you undo that or move the game to another day." |
-| No date or start time yet | Nothing |
+| No date or start time yet, or a start that has passed | Nothing |
+
+With "1 hour", that time counts as long as it hasn't passed, also with less than 2 hours to go. The sentence for a game that has locked is for its saved day, also if it ended without a lineup.
 
 It takes the place of the sentence about 8:00 AM under "Start time".
 
@@ -92,7 +94,7 @@ It takes the place of the sentence about 8:00 AM under "Start time".
 - **After "Generate lineup now", changes to the game still count for undoing.** A new time, start or time zone moves the moment until which it can be undone. If that moment has passed by then, it can't be undone anymore, also after another change that would make it later. Another day clears the answers and the lineup, as before, and answers are open again.
 - **Hours before the start are real hours,** also in a night when the clocks change. Full hours are on the clock in the team's time zone.
 - **The database decides,** by its own clock. If an answer and "Generate lineup now" arrive together, one comes first, and the lineup always fits the answers that were saved.
-- **Old pages** never undo something newer. Generating sends along the day that the page showed, and undoing sends the version of the lineup. The forms for a team and a game also compare the new fields.
+- **Old pages** never undo something newer. Generating sends along the day that the page showed, and undoing sends the version of the lineup. The forms for a team and a game also compare the new fields. A new default of the team doesn't count as a change to its games.
 - **Double taps and keyboard** work as for the other questions.
 - **Emails** about a lineup that was generated early or undone are settled in milestone 7.
 
@@ -127,11 +129,11 @@ Signed-in users can run these, and they only work for the captain.
 |---|---|---|
 | `close_answers(p_game_id uuid, p_day date)` | 3a | Closes answers now and keeps the old time in `would_close_at`. Does nothing if answers are closed already |
 | `reopen_answers(p_game_id uuid, p_version uuid)` | 3a | Removes the lineup and opens answers until `would_close_at`. Does nothing if answers are open. `lock_tries` starts at 0 again |
-| `save_team`, `save_game` | 3b | Also take the time. Without it, nothing about the time changes, so the site that is live keeps working while the migration is loaded first |
+| `save_team`, `save_game` | 3b | Also take the time. Without it, nothing about the time changes, so the site that is live keeps working while the migration is loaded first. For a game, `team` means "as usual for the team". A time that LOCK-1 doesn't allow is `invalid_lineup_time` for a team and `invalid_game` for a game |
 
 - **Refusals of `close_answers`,** in this order: `game_unavailable`, `game_cancelled`, `game_started`, `day_changed`, `too_few_players`. It does nothing for a game that is closed already, which is checked before `too_few_players`. How many are coming is in the error's detail, as for `clears_answers`.
 - **Refusals of `reopen_answers`,** in this order: `game_unavailable`, `game_cancelled`, `game_started`, `too_late`, `lineup_changed`. `too_late` is also for a game that closed at its normal time.
-- **`get_game`** gives the captain `undoUntil`, the moment until which the lineup can be undone, or null. From 3b it also gives `lineupTime` (the game's own, or null) and `teamLineupTime`, as `{ when, time, hours }`. `get_team` gives `lineupTime`.
+- **`get_game`** gives the captain `undoUntil`, the moment until which the lineup can be undone, or null. From 3b it also gives `lineupTime` (the game's own, or null) and `teamLineupTime`, as `{ when, time, hours }`. `get_team` gives the captain `lineupTime`. Each has all three keys, such as `{ "when": "day", "time": "08:00", "hours": null }`.
 - **The rule for the closing time** stays in one function in the database. The text under the field needs it in the browser too, and a test compares the two for many games, also around the nights when the clocks change.
 - Both new functions are added to the list in `access_rules.test.sql`.
 

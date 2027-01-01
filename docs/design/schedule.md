@@ -59,7 +59,7 @@ This page has the heading "Manage team", a link with the team's name that goes b
 
 ### Adding and changing a game
 
-`/account/teams/[teamId]/games/new` has "Date", "Start time", "Location", "Opponent (optional)" and "Notes (optional)". The button is "Add game". From part 2, it says under the time: "The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then."
+`/account/teams/[teamId]/games/new` has "Date", "Start time", "Location", "Opponent (optional)" and "Notes (optional)". The button is "Add game". It also has "Generate lineup", with the text about when that is (see [locking.md](locking.md)).
 
 Only the captain gets this form. A player sees "Only the captain can add games.", and anyone else sees what they would see on the team's page.
 
@@ -132,7 +132,7 @@ A game that is cancelled, has started or no longer takes answers has no form. It
 
 ## Rules
 
-- **When answers close (LOCK-1):** at 8:00 AM on the day of the game, or 2 hours before the start if it starts before 10:00 AM. If that has already come when a game is added or moved, it's 2 hours before the start. If that has passed too, answers are closed from the beginning. A game at 1:00 AM therefore closes at 11:00 PM the evening before.
+- **When answers close (LOCK-1):** at the time that the team or the game has set (see [locking.md](locking.md)). A team starts with 8:00 AM on the day of the game, or 2 hours before the start if it starts before 10:00 AM. The rest of this is for that time. If that has already come when a game is added or moved, it's 2 hours before the start. If that has passed too, answers are closed from the beginning. A game at 1:00 AM therefore closes at 11:00 PM the evening before.
 - **The database decides (PREF-4).** It refuses an answer from the closing time on, by its own clock, whatever the page shows. If the answer had to wait for another change to the team, the time after waiting counts. The page then says "It's too late to answer for this game." and shows the last saved answer.
 - **Moving a game (SCH-3):** another day clears the answers and sets a new closing time, also when answers were already closed. Another time on the same day keeps the answers. It sets a new closing time only if answers haven't closed yet.
 - **Changing the team's time zone (TEAM-6):** games that haven't started keep their clock time, so 7:00 PM stays 7:00 PM. The rest is as for a new time on the same day. Once there are games, "Change team" says under the time zone: "Games that haven't started keep their clock time." A game can count as started because of this. Games that have started don't change.
@@ -180,7 +180,7 @@ Only signed-in users can run these. Each finds the person from their session. An
 | `save_game(p_team_id uuid, p_game_id uuid, p_day date, p_start_time time, p_location text, p_opponent text, p_notes text)` | Adds the game with this ID, or changes it if the team has it. Gives back nothing. Captain only |
 | `cancel_game(p_game_id uuid)` | Cancels a game. Captain only. Cancelling it twice changes nothing |
 | `save_team(p_team_id, p_name, p_time_zone)` | As before, and also works out the times of the games that haven't started when the time zone changes |
-| `answers_close_at(p_day date, p_start_time time, p_time_zone text, p_now timestamptz)` | The rule in LOCK-1, as an exact moment. Nobody can run it from outside |
+| `answers_close_at(p_day date, p_start_time time, p_time_zone text, p_now timestamptz, …)` | The rule in LOCK-1, as an exact moment. Nobody can run it from outside. It also takes the lineup time, as do `save_game` and `save_team` (see [locking.md](locking.md)) |
 
 - `day` is like `2027-01-14` and `startTime` like `19:00`, both as on the clock in the team's place. The moments are in UTC.
 - An empty opponent or empty notes become null. Spaces around all three are removed. Notes can have several lines. Apart from that, no control characters are allowed, and a location or opponent needs a letter or number. A start time is from 00:00 to 23:59, and seconds are cut off.
