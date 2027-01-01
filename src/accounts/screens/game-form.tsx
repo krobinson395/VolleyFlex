@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { startTransition, useId, useRef, useState, type ComponentProps } from "react";
 import { inputStyle } from "@/pickup/screens/styles";
-import { describeClearing } from "../answers";
+import { describeClearing, type Clearing } from "../answers";
 import { addGame, changeGame } from "../game-actions";
 import {
   CLEARS_ANSWERS,
@@ -21,9 +21,9 @@ const contentOf = (data: FormData) => readGame(data).content;
 /** What the fields start with. */
 type Start = Partial<Pick<Game, Field>>;
 
-/** What to ask before a move clears this many answers. */
-const askAbout = (answerCount: number): FormQuestion => ({
-  text: describeClearing(answerCount),
+/** What to ask before a move clears something. */
+const askAbout = ({ answerCount, hasLineup }: Clearing): FormQuestion => ({
+  text: describeClearing(answerCount, hasLineup),
   name: CLEARS_ANSWERS,
   labels: { yes: "Yes, move it", waiting: "Moving…", no: "Go back" },
 });

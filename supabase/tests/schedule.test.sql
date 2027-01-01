@@ -150,8 +150,8 @@ select is(
 );
 select is(
   pg_temp.keys(pg_temp.game(account, :'first')),
-  'answersCloseAt, areAnswersClosed, coming, day, hasStarted, id, isCancelled, isCaptain, lastChoices, location, '
-    'myAnswer, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, teamName, timeZone',
+  'answersCloseAt, areAnswersClosed, coming, day, hasStarted, id, isCancelled, isCaptain, lastChoices, lineup, lineupState, location, '
+    'myAnswer, myPlace, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, teamName, timeZone',
   format('SCH-2 ACC-5: a game has exactly these parts for %s', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -163,14 +163,16 @@ select is(
     'isCaptain', account = :'aster', 'day', to_char(current_date + 30, 'YYYY-MM-DD'), 'startTime', '19:05',
     'areAnswersClosed', false, 'location', 'Main gym', 'opponent', 'Night Owls',
     'notes', E'Bring both shirts.\n\nThe side door is open.', 'isCancelled', false, 'hasStarted', false,
-    'playerCount', 3, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb
+    'playerCount', 3, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb,
+    'lineupState', null, 'myPlace', null, 'lineup', null
   ),
   format('SCH-1 SCH-2: %s sees everything about the game, without the spaces around it', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
 select is(
   pg_temp.keys(pg_temp.games(account, :'falcons') -> 0),
-  'answersCloseAt, comingCount, day, hasStarted, id, isCancelled, isComing, location, opponent, startTime, startsAt',
+  'answersCloseAt, comingCount, day, hasStarted, id, isCancelled, isComing, lineupState, location, myPlace, '
+    'opponent, startTime, startsAt',
   format('SCH-2 ACC-5: a game in the list has exactly these parts for %s', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);
@@ -179,7 +181,7 @@ select is(
   jsonb_build_object(
     'id', :'first'::uuid, 'day', to_char(current_date + 30, 'YYYY-MM-DD'), 'startTime', '19:05',
     'location', 'Main gym', 'opponent', 'Night Owls', 'isCancelled', false, 'hasStarted', false,
-    'isComing', null, 'comingCount', 0
+    'isComing', null, 'comingCount', 0, 'lineupState', null, 'myPlace', null
   ),
   'SCH-2: a player sees the game in the list'
 );

@@ -126,13 +126,15 @@ from (values
   (jsonb_build_object(
     'id', :'falcons'::text, 'name', 'Falcons', 'playerCount', 3, 'isCaptain', false, 'timeZone', 'America/Denver',
     'nextGame', jsonb_build_object(
-      'id', :'first'::text, 'day', current_date + 6, 'startTime', '19:05', 'location', 'Gym 1', 'opponent', 'Night Owls', 'isComing', null
+      'id', :'first'::text, 'day', current_date + 6, 'startTime', '19:05', 'location', 'Gym 1', 'opponent', 'Night Owls', 'isComing', null,
+      'lineupState', null, 'myPlace', null
     )
   )),
   (jsonb_build_object(
     'id', :'herons'::text, 'name', 'Herons', 'playerCount', 2, 'isCaptain', false, 'timeZone', 'Pacific/Honolulu',
     'nextGame', jsonb_build_object(
-      'id', :'elsewhere'::text, 'day', current_date + 5, 'startTime', '06:30', 'location', 'Side gym', 'opponent', null, 'isComing', null
+      'id', :'elsewhere'::text, 'day', current_date + 5, 'startTime', '06:30', 'location', 'Side gym', 'opponent', null, 'isComing', null,
+      'lineupState', null, 'myPlace', null
     )
   ))
 ) teams (expected);
@@ -140,7 +142,7 @@ from (values
 select is(
   (select string_agg(distinct key, ', ' order by key) from jsonb_array_elements(pg_temp.my_teams(:'bramble')) team, jsonb_object_keys(team) key)
     || ' / ' || (select string_agg(key, ', ' order by key) from jsonb_object_keys(pg_temp.next_game(:'bramble', :'falcons')) key),
-  'id, isCaptain, name, nextGame, playerCount, timeZone / day, id, isComing, location, opponent, startTime',
+  'id, isCaptain, name, nextGame, playerCount, timeZone / day, id, isComing, lineupState, location, myPlace, opponent, startTime',
   'ACC-5 PREF-5: a team and its next game have exactly these parts'
 );
 select is(
@@ -163,9 +165,11 @@ select is(
 select is(
   pg_temp.next_game(account, team),
   case team when :'falcons' then jsonb_build_object(
-    'id', :'first'::text, 'day', current_date + 6, 'startTime', '19:05', 'location', 'Gym 1', 'opponent', 'Night Owls', 'isComing', answer
+    'id', :'first'::text, 'day', current_date + 6, 'startTime', '19:05', 'location', 'Gym 1', 'opponent', 'Night Owls', 'isComing', answer,
+    'lineupState', null, 'myPlace', null
   ) else jsonb_build_object(
-    'id', :'elsewhere'::text, 'day', current_date + 5, 'startTime', '06:30', 'location', 'Side gym', 'opponent', null, 'isComing', answer
+    'id', :'elsewhere'::text, 'day', current_date + 5, 'startTime', '06:30', 'location', 'Side gym', 'opponent', null, 'isComing', answer,
+    'lineupState', null, 'myPlace', null
   ) end,
   format('PREF-1 PREF-5: %s only gets their own answer', who)
 )
@@ -179,7 +183,7 @@ from (values
 select pg_temp.run(:'aster', format('cancel_game(p_game_id => %L)', :'first')) \g /dev/null
 select is(
   pg_temp.next_game(:'bramble', :'falcons') - array['location', 'opponent'],
-  jsonb_build_object('id', :'second'::text, 'day', current_date + 6, 'startTime', '19:05', 'isComing', null),
+  jsonb_build_object('id', :'second'::text, 'day', current_date + 6, 'startTime', '19:05', 'isComing', null, 'lineupState', null, 'myPlace', null),
   'SCH-4 PREF-1: when it is cancelled, the one after it is next, without the answer for the first one'
 );
 

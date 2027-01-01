@@ -1,7 +1,7 @@
 import { PlayerName } from "@/pickup/screens/player-name";
 import { mainButtonStyle, otherButtonStyle, subheadingStyle } from "@/pickup/screens/styles";
-import { describeAnswer } from "../answers";
 import { describeStart, gamePath } from "../games";
+import { describeStanding } from "../lineups";
 import { describePlayerCount, type TeamSummary } from "../teams";
 import { timeZoneLabel } from "../time-zones";
 import { CarefulLink } from "./careful-link";
@@ -62,7 +62,7 @@ function NextGame({ team, namesZone }: { team: TeamSummary; namesZone: boolean }
         {game.opponent && <PlayerName before="vs. " name={game.opponent} />}
         {namesZone && <p>Time zone: {timeZoneLabel(timeZone)}</p>}
       </div>
-      <p className="font-medium">{describeAnswer(game.isComing)}</p>
+      <p className="font-medium">{describeStanding(game)}</p>
     </>
   );
 }

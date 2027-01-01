@@ -1,6 +1,7 @@
+import type { ReactNode } from "react";
 import { POSITIONS, type Position } from "@/matching/types";
 import { CHOICE_LABELS } from "../entry";
-import { openPlaces, teamCountOf, type Placed, type TeamPlace } from "../teams";
+import { openPlaces, teamCountOf, type Placed } from "../teams";
 import { PlayerName } from "./player-name";
 import { subheadingStyle, warningStyle } from "./styles";
 
@@ -25,23 +26,17 @@ export function Lineups({ players, onlyTeamTitle, warning }: Props) {
       {warning && <p className={warningStyle}>{warning}</p>}
       {teams.map((team) => {
         const members = placed.filter((player) => player.team === team);
-        const subs = members.filter(({ isSub }) => isSub);
+        const open = openPlaces(members).map((position) => ({
+          position,
+          isSub: false,
+          name: null,
+        }));
         return (
-          <section key={team} className="flex flex-col gap-3">
-            <h2 className={subheadingStyle}>
-              {isOnlyTeam ? onlyTeamTitle : `Team ${team}`}
-            </h2>
-            <PlayersByPosition
-              players={members.filter(({ isSub }) => !isSub)}
-              open={openPlaces(members)}
-            />
-            {subs.length > 0 && (
-              <>
-                <h3 className="font-semibold">Subs</h3>
-                <PlayersByPosition players={subs} />
-              </>
-            )}
-          </section>
+          <Lineup
+            key={team}
+            title={isOnlyTeam ? onlyTeamTitle : `Team ${team}`}
+            places={[...members, ...open]}
+          />
         );
       })}
       {unplaced.length > 0 && (
@@ -60,20 +55,38 @@ export function Lineups({ players, onlyTeamTitle, warning }: Props) {
   );
 }
 
-function PlayersByPosition({
-  players,
-  open = [],
-}: {
-  players: ({ name: string } & TeamPlace)[];
-  /** Places that nobody has. */
-  open?: Position[];
-}) {
+interface Place {
+  position: Position;
+  isSub: boolean;
+  /** `null` for an open place. */
+  name: string | null;
+  /** What else to show below the name. */
+  details?: ReactNode;
+}
+
+/** One lineup. At each position, the places stay in the order they are given. */
+export function Lineup({ title, places }: { title: string; places: Place[] }) {
+  const subs = places.filter(({ isSub }) => isSub);
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className={subheadingStyle}>{title}</h2>
+      <PlacesByPosition places={places.filter(({ isSub }) => !isSub)} />
+      {subs.length > 0 && (
+        <>
+          <h3 className="font-semibold">Subs</h3>
+          <PlacesByPosition places={subs} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function PlacesByPosition({ places }: { places: Place[] }) {
   return (
     <dl className="flex flex-col gap-1">
       {POSITIONS.map((position) => {
-        const names = players.filter((player) => player.position === position);
-        const openHere = open.filter((place) => place === position);
-        if (names.length + openHere.length === 0) return null;
+        const placesHere = places.filter((place) => place.position === position);
+        if (placesHere.length === 0) return null;
         return (
           // Names go beside the position, or below it when the text is large.
           <div key={position} className="flex flex-wrap gap-x-4">
@@ -82,16 +95,18 @@ function PlayersByPosition({
             </dt>
             <dd className="min-w-0 flex-[1_1_10rem]">
               <ul>
-                {names.map(({ name }, index) => (
-                  <li key={index}>
-                    <PlayerName name={name} isBold />
-                  </li>
-                ))}
-                {openHere.map((_, index) => (
-                  <li key={`open-${index}`} className="py-1 leading-relaxed text-accent">
-                    Open
-                  </li>
-                ))}
+                {placesHere.map(({ name, details }, index) =>
+                  name === null ? (
+                    <li key={index} className="py-1 leading-relaxed text-accent">
+                      Open
+                    </li>
+                  ) : (
+                    <li key={index}>
+                      <PlayerName name={name} isBold />
+                      {details}
+                    </li>
+                  ),
+                )}
               </ul>
             </dd>
           </div>

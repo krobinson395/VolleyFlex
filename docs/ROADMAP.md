@@ -12,7 +12,7 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
-Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and the schedule, part 1 of milestone 5, later that day.
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and milestone 5 later that day: first the schedule, then players' answers. Milestone 6 comes in three parts (see [design/lineups.md](design/lineups.md)). Part 1, the lineup at lock, is built but switched off until part 2 is live.
 
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 
@@ -57,5 +57,5 @@ Then:
 - [x] **Before friends are invited to teams:** try the real Google button, an invite from a chat app, running a team, deleting an account and pickup on real phones. The owner did, and reported that every step worked
 - [ ] **Now that accounts are live:** sign out with a session that is over an hour old and reload, and do the same with deleting an account (see "Settings for going live" in [design/accounts.md](design/accounts.md))
 - [ ] **Before milestone 7:** choose an email provider and get a domain, for the emailed sign-in link and the other emails
-- [ ] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games
+- [x] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games. The owner stays on the free plan (see [design/lineups.md](design/lineups.md))
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money

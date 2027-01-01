@@ -120,7 +120,12 @@ select set_eq(
     'authenticated EXECUTE save_answer(uuid,date,boolean,text,text,boolean)',
     -- For everyone, and the only one here that checks nothing. It deletes only what is due.
     'anon EXECUTE delete_unfinished_sign_ups()',
-    'authenticated EXECUTE delete_unfinished_sign_ups()'
+    'authenticated EXECUTE delete_unfinished_sign_ups()',
+    -- For everyone too, but they do nothing without a key that the database has made itself.
+    'anon EXECUTE get_due_game(text)',
+    'authenticated EXECUTE get_due_game(text)',
+    'anon EXECUTE save_locked_lineup(text,uuid,text,jsonb)',
+    'authenticated EXECUTE save_locked_lineup(text,uuid,text,jsonb)'
   ],
   'QUAL-3: visitors and users can reach only what is listed here'
 );
