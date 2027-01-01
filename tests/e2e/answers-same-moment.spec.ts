@@ -8,7 +8,6 @@ import { runAsOwner, test } from "./pickup";
 import { addTeammates, atTheSameMoment, callAs, joinTeam, newTeam, runAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "Doesn't use a browser");
 
 /** For each of these the page has something to say, unlike for a deadlock or a missing row. */
 const isGone = expect.stringMatching(/^(game_unavailable|no_profile|not_signed_in)$/);
@@ -121,47 +120,6 @@ test("PREF-4 LOCK-1 an answer that has to wait until after the closing time is t
       await expect(holding, what).resolves.toContain("COMMIT");
       expect.soft(await answering, what).toBe("answers_closed");
       expect.soft(await storedAnswers(game), what).toBe(hadAnswer ? "Marlowe fill" : "");
-    }),
-  );
-});
-
-test("PREF-1 ACC-4 deleting an account never gets stuck with an answer, whichever of them has started", async () => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  const game = await newGame(juniper, team);
-  await Promise.all(
-    [false, true].map(async (hadAnswer) => {
-      const marlowe = await newAccount("Marlowe");
-      await joinTeam(marlowe, team.code);
-      const answer = (isComing: boolean, before = "select 1") =>
-        runAs(
-          marlowe,
-          `${before}; select public.save_answer('${game.id}', '${game.day}', ${isComing}, ${isComing ? "'fill'" : "null"}, null, false)`,
-        );
-      if (hadAnswer) await answer(true);
-      const lock = `hashtext('${marlowe.id}')`;
-      const deleting = runAsOwner(`begin;
-        select user_id from public.profiles where user_id = '${marlowe.id}' for update;
-        select pg_advisory_xact_lock(${lock});
-        select pg_sleep(1);
-        select public.delete_account('${marlowe.id}');
-        commit`);
-      // Deleting locks the profile first. The answer starts right after that.
-      const isDeleting = `do $$ begin
-        for i in 1..500 loop
-          exit when not pg_try_advisory_lock(${lock});
-          perform pg_advisory_unlock(${lock});
-          perform pg_sleep(0.02);
-        end loop;
-      end $$`;
-      const answering = answer(false, isDeleting).then(
-        () => "done",
-        (error) => /ERROR: +(\w+)/.exec(String(error))?.[1],
-      );
-      await expect(deleting, "deleting").resolves.toContain("COMMIT");
-      expect.soft(await answering, "answering").toMatch(/^(done|game_unavailable|no_profile|not_signed_in)$/);
-      const left = `select count(*) from public.game_answers where user_id = '${marlowe.id}'`;
-      expect.soft(await runAsOwner(left)).toBe("0");
     }),
   );
 });

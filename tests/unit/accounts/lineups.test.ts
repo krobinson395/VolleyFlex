@@ -20,6 +20,9 @@ type Place = {
   firstChoice: Choice;
   secondChoice: Choice | null;
   willingToSub: boolean;
+  /** Whether the captain added them, and chose this place. */
+  isAdded?: boolean;
+  isPlaceChosen?: boolean;
 };
 
 /** `placeCount` is how many places the lineup has, open ones included. */
@@ -101,6 +104,57 @@ describe("LOCK-8: a sub also reads why they are one", () => {
     for (const [place, result, expected] of cases) {
       expect(await reason({ ...placeFrom(place, result), isSub: true }, 8)).toBe(`${expected} ${SHARED}`);
     }
+  });
+});
+
+describe("LOCK-8 LOCK-6: what the captain changed is the reason", () => {
+  const CHOSEN = "Your captain chose this place for you.";
+  const ADDED = "Your captain added you to this game.";
+  const SHARED = "There are more than 7 players, so some share a position.";
+
+  it.each<[placeCount: number, place: string, result: Result]>([
+    [7, "setter then outside, at outside", "second_choice"],
+    [7, "setter then fill, at middle", "second_choice"],
+    [7, "setter then libero, at middle", "neither_choice"],
+    [7, "fill, at middle", "fill_alone"],
+    [6, "libero then setter, at middle", "second_choice"],
+    [6, "setter then libero, at middle", "second_choice"],
+    [5, "opposite then libero, at setter", "fill_alone"],
+  ])("with %i places, a place that the captain chose for %s", async (placeCount, place, result) => {
+    expect(await reason({ ...placeFrom(place, result), isPlaceChosen: true }, placeCount)).toBe(CHOSEN);
+  });
+
+  it("but not if it's the first choice", async () => {
+    const first = placeFrom("outside then setter, at outside", "first_choice");
+    expect(await reason({ ...first, isPlaceChosen: true }, 7)).toBe("This is your first choice.");
+    expect(await reason({ ...first, isPlaceChosen: true, isAdded: true }, 7)).toBe("This is your first choice.");
+  });
+
+  it("someone who was added without choices reads that, also if the captain chose the place", async () => {
+    const fill = { ...placeFrom("fill, at middle", "fill_alone"), isAdded: true };
+    expect(await reason(fill, 7)).toBe(ADDED);
+    expect(await reason({ ...fill, isPlaceChosen: true }, 7)).toBe(ADDED);
+  });
+
+  it("someone who was added with choices reads the same as anyone else", async () => {
+    const second = { ...placeFrom("setter then outside, at outside", "second_choice"), isAdded: true };
+    expect(await reason(second, 7)).toBe("Second choice: your first choice was full.");
+    expect(await reason({ ...second, isPlaceChosen: true }, 7)).toBe(CHOSEN);
+    const neither = { ...placeFrom("setter then libero, at middle", "neither_choice"), isAdded: true };
+    expect(await reason(neither, 7)).toBe("Both of your choices were full. You have a better chance next time.");
+  });
+
+  it("a sub also reads why they are one", async () => {
+    const sub = { ...placeFrom("setter then libero, at middle", "neither_choice"), isSub: true, isPlaceChosen: true };
+    expect(await reason(sub, 8)).toBe(`${CHOSEN} ${SHARED}`);
+    expect(await reason({ ...sub, willingToSub: true }, 8)).toBe(`${CHOSEN} ${SHARED} You offered to be a sub.`);
+    const added = { ...placeFrom("fill, at outside", "fill_alone"), isSub: true, isAdded: true };
+    expect(await reason(added, 8)).toBe(`${ADDED} ${SHARED}`);
+  });
+
+  it("without a change by the captain, the reasons stay the same", async () => {
+    const neither = { ...placeFrom("setter then libero, at middle", "neither_choice"), isAdded: false, isPlaceChosen: false };
+    expect(await reason(neither, 7)).toBe("Both of your choices were full. You have a better chance next time.");
   });
 });
 

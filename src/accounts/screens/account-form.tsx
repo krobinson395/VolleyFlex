@@ -28,6 +28,8 @@ type Result<Field extends string> = Problem & {
   /** What is wrong, if it isn't only text. */
   details?: ReactNode;
   question?: FormQuestion;
+  /** Whether the form stays, also if nothing is wrong. */
+  staysOpen?: true;
 };
 
 /** Gives the attributes of a field, and what is wrong with it. */
@@ -96,18 +98,26 @@ export function AccountForm<Field extends string>({
   const [lost, setLost] = useState<FormData[]>([]);
   const [isOutdated, setIsOutdated] = useState(false);
   const [wasAsked, setWasAsked] = useState(false);
+  /** Whether "yes" to the last question gave a message, which is below the fields. */
+  const [hasFailed, setHasFailed] = useState(false);
   const [result, submit, pending] = useActionState(
-    async (_previous: Result<Field>, data: FormData): Promise<Result<Field>> => {
+    async (previous: Result<Field>, data: FormData): Promise<Result<Field>> => {
       const addToLost = () => startTransition(() => setLost([...lost, data]));
+      const isYes = previous.question !== undefined && data.has(previous.question.name);
       try {
         const answer = await send(data, lost);
         if (answer.isLost) addToLost();
         if (answer.isOutdated) startTransition(() => setIsOutdated(true));
         if (answer.question) startTransition(() => setWasAsked(true));
+        if (isYes) {
+          const { message, details, problem } = answer;
+          startTransition(() => setHasFailed(Boolean(message || details || problem)));
+        }
         if (onSaved && Object.keys(answer).length === 0) startTransition(onSaved);
         return answer;
       } catch {
         addToLost();
+        if (isYes) startTransition(() => setHasFailed(true));
         return { message: CONNECTION_PROBLEM, isLost: true };
       }
     },
@@ -125,10 +135,12 @@ export function AccountForm<Field extends string>({
 
   // Not when "Cancel" is added later, while someone is filling it in.
   const [opens] = useState(onCancel !== undefined);
-  useOpened(form, !isAsking && (opens || wasAsked));
-  /** The question with its buttons. */
-  const questionBox = useRef<HTMLDivElement>(null);
-  useOpened(questionBox, isAsking);
+  useOpened(form, !isAsking && !hasFailed && (opens || wasAsked));
+  /** The question or message, with the buttons. */
+  const buttonBox = useRef<HTMLDivElement>(null);
+  useOpened(buttonBox, isAsking);
+  // The form is back then, and can be so long that nobody would see the message from its start.
+  useOpened(buttonBox, !isAsking && hasFailed);
 
   useEffect(() => {
     if (result.errors) {
@@ -173,8 +185,8 @@ export function AccountForm<Field extends string>({
         {children(about)}
       </div>
       <div
-        ref={questionBox}
-        tabIndex={isAsking ? -1 : undefined}
+        ref={buttonBox}
+        tabIndex={isAsking || hasFailed ? -1 : undefined}
         className="flex scroll-mb-4 flex-col gap-5"
       >
         {question && <p>{question.text}</p>}
@@ -205,7 +217,9 @@ export function AccountForm<Field extends string>({
               type="button"
               aria-disabled={pending || isPaused}
               onClick={() => {
-                if (!pending && !isTooSoon()) setDeclined(result);
+                if (pending || isTooSoon()) return;
+                setDeclined(result);
+                setHasFailed(false);
               }}
               className={otherButtonStyle}
             >

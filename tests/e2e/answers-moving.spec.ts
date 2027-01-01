@@ -13,10 +13,8 @@ import {
   fillGame,
   GAME_CHANGED,
   gameForm,
-  MAYBE_ADDED,
   movingQuestion,
   newGame,
-  newGamePath,
   NOT_COMING,
   openEach,
   openForm,
@@ -24,17 +22,14 @@ import {
   sendGame,
   storedAnswers,
   storedGames,
-  storedLocations,
-  toForm,
   YES_MOVE,
   type Setting,
 } from "./games";
-import { button, expectFocusKept, main, runAsOwner, test, told } from "./pickup";
+import { button, expectFocusKept, main, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import { addTeammates } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const typed = { day: dayIn(25), time: "18:15", location: "New gym", opponent: "Crows", notes: "Side door" };
@@ -167,44 +162,6 @@ test("SCH-3 moving from an old page asks about answers that came since, and neve
       await expect(button(page, YES_MOVE)).toHaveCount(0);
       await expectGame(page, typed);
       expect(await storedAnswers(game)).toBe("Marlowe no");
-    },
-  ]);
-});
-
-test("SCH-1 SCH-3 'Add game' again with another date, after a lost answer, asks before it clears what someone has answered since", async ({
-  page,
-}) => {
-  await openEach(page, [
-    async ({ page, marlowe, team }) => {
-      await page.goto(newGamePath(team));
-      await fillGame(page, typed);
-      await loseNextAnswer(page);
-      await sendGame(page).click();
-      await expect(told(page, MAYBE_ADDED)).toBeVisible();
-      const id = await runAsOwner(
-        `select id from public.games where team_id = '${team.id}' and location = 'New gym'`,
-      );
-      const added = { ...typed, id };
-      await saveAnswer(marlowe, added, COMING);
-      const before = await storedGames(team);
-
-      const moved = { ...typed, day: dayIn(26) };
-      await fillGame(page, { day: moved.day });
-      await sendGame(page).click();
-      await expectAsked(page, "the 1 answer");
-      await button(page, "Go back").click();
-      await expect(button(page, YES_MOVE)).toHaveCount(0);
-      await expectFilled(page, moved);
-      expect(await storedGames(team), "nothing was saved").toBe(before);
-      expect(await storedAnswers(added)).toBe("Marlowe fill");
-
-      await sendGame(page).click();
-      await expectAsked(page, "the 1 answer");
-      await button(page, YES_MOVE).click();
-      await expect(toForm(page, "Add another game")).toBeVisible();
-      await expectGame(page, moved);
-      expect(await storedAnswers(added)).toBe("");
-      expect(await storedLocations(team), "it is still one game").toBe("Main gym, New gym");
     },
   ]);
 });

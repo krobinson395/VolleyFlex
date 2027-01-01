@@ -11,23 +11,23 @@ export const HAS_STARTED = "This game has started, so it can't be changed anymor
 export const WAS_CANCELLED = "This game was cancelled, so it can't be changed anymore.";
 export const GAME_CHANGED =
   'This game has changed since you opened it, so nothing was saved. Press "Cancel" to see how it is now.';
-export const ADDED_AND_CHANGED =
-  "This game was already added, and has changed since. Nothing was saved. Check the team's games.";
 /** What a player is told when the game isn't on the day anymore that their answer was for. */
 export const HAS_MOVED =
   "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
 /** What a player is told when their answer came too late. */
-export const NOW_CLOSED = "Answers for this game are closed.";
+export const NOW_CLOSED = "It's too late to answer for this game.";
+/** What the page says after that, while games don't get their lineup by themselves. */
+export const CAPTAIN_MAKES = "Your captain makes the lineup for this game.";
 export const MAYBE_ADDED =
   "We got no answer. The game may have been added. Trying again here is safe. Before you start over, check the team's games.";
 
 /** The clocks never change in Phoenix, so a time there is always one moment. */
 export const PHOENIX = "America/Phoenix";
 /** Where the teams of `newTeam` are. */
-export const DENVER = "America/Denver";
+const DENVER = "America/Denver";
 
 /** A day such as "2027-01-14" and a time such as "19:00", on the clock where the team is. */
-export type Clock = { day: string; time: string };
+type Clock = { day: string; time: string };
 export type Details = Clock & { location: string; opponent?: string; notes?: string };
 export type Game = Details & { id: string };
 
@@ -58,13 +58,13 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Such as "Thu, Jan 14", and with the year if that isn't the current one where the team is. */
-export function shownDay(day: string, zone = DENVER) {
+function shownDay(day: string, zone = DENVER) {
   const [year, month, date] = day.split("-").map(Number);
   const text = `${WEEKDAYS[new Date(day).getUTCDay()]}, ${MONTHS[month - 1]} ${date}`;
   return day.slice(0, 4) === clockIn(zone).day.slice(0, 4) ? text : `${text}, ${year}`;
 }
 /** Such as "7:00 PM". */
-export function shownTime(time: string) {
+function shownTime(time: string) {
   const [hour, minute] = time.split(":");
   return `${Number(hour) % 12 || 12}:${minute} ${Number(hour) < 12 ? "AM" : "PM"}`;
 }
@@ -72,6 +72,9 @@ export function shownTime(time: string) {
 export const shown = ({ day, time }: Clock, zone = DENVER) =>
   `${shownDay(day, zone)}, ${shownTime(time)}`;
 
+/** What the page says about the moment when answers close. */
+export const generated = (closes: Clock, zone = DENVER) =>
+  `The lineup is generated ${shown(closes, zone)}. You can answer until then.`;
 /** When the page says that answers close, unless 8:00 AM that day has passed. */
 export function closing({ day, time }: Clock, zone = DENVER) {
   const early = (hours: number) => `${String(hours).padStart(2, "0")}:${time.slice(3)}`;
@@ -80,15 +83,18 @@ export function closing({ day, time }: Clock, zone = DENVER) {
   if (time < "10:00") {
     closes = hours < 0 ? { day: addDays(day, -1), time: early(hours + 24) } : { day, time: early(hours) };
   }
-  return `Answers close ${shown(closes, zone)}.`;
+  return generated(closes, zone);
+}
+/** Checks that a page doesn't say that answers close. The owner found that too vague. */
+export async function expectNoOldWords(page: Page, what: string) {
+  // All of it, also what opens when it's pressed.
+  const text = ((await main(page).textContent()) ?? "").replace(/\s+/g, " ");
+  expect.soft(text, what).not.toMatch(/answers? (for this game )?((is|are|were|have|has|will) )?clos/i);
 }
 /** Checks what the page of a game says once it takes no answers anymore. */
 export async function expectClosed(page: Page) {
-  await expect(main(page)).toContainText(
-    "Answers are closed. Your captain decides who plays where.",
-    { useInnerText: true },
-  );
-  await expect(main(page)).not.toContainText("Answers close ");
+  await expect(main(page)).toContainText(CAPTAIN_MAKES, { useInnerText: true });
+  await expect(main(page)).not.toContainText(/The lineup is generated|You can answer until/);
 }
 
 const gameArgs = (team: Team, game: Game) => ({
@@ -286,7 +292,7 @@ export async function expectGame(page: Page, game: Details, zone = DENVER) {
     await expect(main(page)).toContainText(text);
   }
   await expect
-    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " ").replace(/Answers close [^.]*\./, ""))
+    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " ").replace(/The lineup is generated [^.]*\./, ""))
     .toContain(shownDay(game.day, zone));
 }
 /** The way back to the team's games, whether it is a link or a button. */
@@ -393,7 +399,7 @@ export async function answer(page: Page, answer: Answer) {
 }
 
 /** What a saved answer says, such as "Setter, then Fill (any position)". */
-export const describeChoices = ({ first, second }: Answer) => (second ? `${first}, then ${second}` : first!);
+const describeChoices = ({ first, second }: Answer) => (second ? `${first}, then ${second}` : first!);
 /** Checks that the page shows someone's own answer, instead of the form. */
 export async function expectOwnAnswer(page: Page, answer: Answer) {
   await expect(answerForm(page)).toHaveCount(0);

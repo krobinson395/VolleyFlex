@@ -1,8 +1,6 @@
+import { makeLineup, type ReadyPlayer } from "@/accounts/make-lineup";
 import { isCode } from "@/accounts/session";
 import { askSupabase, isAccountsOn, UnreachableError } from "@/accounts/supabase";
-import { matchLineup } from "@/matching";
-import { MIN_PLAYERS } from "@/matching/rules";
-import type { Choice, Player } from "@/matching/types";
 
 /**
  * Called by the job `ask-for-lineups` in the database when answers for a game have closed. See
@@ -21,10 +19,7 @@ interface DueGame {
   id: string;
   /** Stands for the players as they are now. */
   stamp: string;
-  players: (Pick<Player, "id" | "willingToSub" | "missPoints" | "subAppearances"> & {
-    firstChoice: Choice;
-    secondChoice: Choice | null;
-  })[];
+  players: ReadyPlayer[];
 }
 
 /** The rest has its turn a minute later. */
@@ -69,7 +64,7 @@ async function lockGames(key: string): Promise<boolean> {
         p_key: key,
         p_game_id: game.id,
         p_stamp: game.stamp,
-        p_placements: makeLineup(game),
+        p_placements: makeLineup(game.id, game.players),
       });
     } catch (error) {
       if (error instanceof WrongKeyError) throw error;
@@ -83,19 +78,6 @@ async function lockGames(key: string): Promise<boolean> {
   }
   return hasWorked;
 }
-
-/** Empty when too few are coming. */
-const makeLineup = ({ id, players }: DueGame) =>
-  players.length < MIN_PLAYERS
-    ? []
-    : matchLineup(
-        players.map(({ firstChoice, secondChoice, ...player }) => ({
-          ...player,
-          first: firstChoice,
-          second: secondChoice,
-        })),
-        id,
-      );
 
 /** Runs a function as a visitor who isn't signed in, with a time limit of its own. */
 const ask = (name: string, args: object): Promise<unknown> =>

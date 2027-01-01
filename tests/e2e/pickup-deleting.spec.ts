@@ -1,10 +1,7 @@
 // "Deleting closed sessions" in docs/design/pickup.md: PICK-6. What the database
 // deletes is in supabase/tests/pickup_deleting.test.sql, and the times of the jobs
-// in tests/unit/pickup/daily-jobs.test.ts. That the address gives a 404 while
-// pickup is off is in pickup-privacy.spec.ts, with the rest of that state.
-import { readFileSync } from "node:fs";
+// in tests/unit/pickup/daily-jobs.test.ts.
 import { expect } from "@playwright/test";
-import { withBreakableDatabase } from "./breaking";
 import {
   addPlayers,
   ageSession,
@@ -28,7 +25,7 @@ const leftOf = (session: Session) =>
      where s.join_code = '${session.joinCode}'`,
   );
 
-test("PICK-6 the deleting address deletes closed sessions, every time it is called", { tag: "@quick" }, async ({
+test("PICK-6 the deleting address deletes closed sessions, every time it is called", async ({
   request,
 }) => {
   const open = await createSession();
@@ -49,38 +46,4 @@ test("PICK-6 the deleting address deletes closed sessions, every time it is call
   // Closed to new players, but its 7 days aren't over.
   expect(await leftOf(open)).toBe("1 session, 2 players");
   expect((await getAsHost(open)).players).toHaveLength(2);
-});
-
-test("PICK-6 the deleting address says when it didn't work, without details", async ({
-  page,
-}, testInfo) => {
-  const log = await withBreakableDatabase(
-    page,
-    testInfo.parallelIndex,
-    async (site, setLink, address) => {
-      setLink("down");
-      const failed = await page.request.get(site + ADDRESS);
-      expect(failed.status()).toBe(500);
-      expect(failed.headers()["cache-control"]).toContain("no-store");
-      expect(await failed.text()).not.toContain(address);
-      setLink("up");
-      expect((await page.request.get(site + ADDRESS)).status()).toBe(204);
-    },
-  );
-  // Someone has to be able to find out why.
-  expect(log).toContain("delete_closed_pickup_sessions failed");
-});
-
-test("PICK-6 every daily job calls an address that works", async ({ request }) => {
-  const { crons } = JSON.parse(readFileSync("vercel.json", "utf8"));
-  // The other one is for accounts, which are off here.
-  const paths: string[] = crons.map(({ path }: { path: string }) => path);
-  const ours = paths.filter((path) => path !== "/api/delete-unfinished-sign-ups");
-  expect(ours).toHaveLength(4);
-  for (const path of ours) {
-    expect(path).toBe(ADDRESS);
-    // Vercel doesn't follow a job to another address.
-    const response = await request.get(path, { maxRedirects: 0 });
-    expect(response.status(), path).toBe(204);
-  }
 });

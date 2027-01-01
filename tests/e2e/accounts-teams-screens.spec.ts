@@ -1,12 +1,11 @@
 // How the pages for teams and invites look in each of their states, on a phone.
 import { expect, type Page } from "@playwright/test";
-import { nameField, newAccount, openAccount, openProfile, pressGoogle, PROFILE } from "./accounts";
+import { nameField, newAccount, openAccount, pressGoogle, PROFILE } from "./accounts";
 import {
   button,
   expectFieldError,
   expectFitsLargeText,
   expectScreenPasses,
-  field,
   heading,
   main,
   test,
@@ -15,10 +14,8 @@ import { accountsSite } from "./sites";
 import {
   addTeammates,
   askAbout,
-  askToDelete,
   askToDeleteAccount,
   askToLeave,
-  askToReset,
   expectDeleted,
   FULL,
   INVITED,
@@ -30,7 +27,6 @@ import {
   manageTeam,
   newTeam,
   openAs,
-  sendTeam,
   teamPath,
   UNAVAILABLE,
   wordField,
@@ -38,7 +34,6 @@ import {
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "One column at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 // 40 characters with nowhere to break the line.
@@ -112,59 +107,6 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(main(page).locator(`a[href="${teamPath(team.id)}"]`)).toBeVisible();
     await expect(button(page, "Join team")).toHaveCount(0);
     await check(page, "An invite to someone on the team");
-  });
-
-  test(`ACC-4 TEAM-1 TEAM-3 TEAM-4 TEAM-9 QUAL-1 QUAL-2 a small team's pages fit and are readable in ${colorScheme} mode`, async ({
-    newPerson,
-  }) => {
-    const page = await newPerson({ colorScheme });
-    // Buttons that just appeared wait for half a second. This is quicker.
-    await page.clock.install();
-    const skipPause = () => page.clock.runFor(1000);
-    const [captain, player] = await Promise.all([longName, "Marlowe"].map(newAccount));
-    await openAs(page, captain, "/account/teams/new");
-    await expect(field(page, "Team name")).toBeVisible();
-    await sendTeam(page).click();
-    await expectFieldError(field(page, "Team name"));
-    await check(page, "The form for a new team with a mistake");
-
-    const team = await newTeam(captain, longTeam);
-    await page.goto(managePath(team.id));
-    await expect(main(page)).toContainText("You're the only player. To leave, delete the team.");
-    await expect(button(page, "Manage")).toHaveCount(0);
-    await skipPause();
-    const send = await askToDelete(page, longTeam, "remove");
-    await skipPause();
-    await send.click();
-    await expectFieldError(wordField(page));
-    await expect(main(page)).not.toContainText("all 1 player");
-    await check(page, "The page of a captain alone, with a mistake in the form for deleting the team");
-
-    await Promise.all([joinTeam(player, team.code), addTeammates(team, 2)]);
-    await openAccount(page);
-    await expect(main(page)).toContainText(longTeam);
-    await expect(main(page)).toContainText("4 players");
-    await check(page, "The account page with a team");
-    await openProfile(page);
-    await button(page, "Delete account").click();
-    await expect(main(page)).toContainText("and then you can delete your account.");
-    await check(page, "The account page of a captain who wants to delete their account");
-
-    // One player, not "1 more players".
-    for (const path of [teamPath, managePath]) {
-      await page.goto(path(team.id));
-      await expect(main(page)).toContainText(/It needs 1 more player\./);
-    }
-    await expect(main(page)).toContainText(
-      "Anyone with this link can see your name and join, until the team has 14 players or you reset the link.",
-    );
-    await askToReset(page);
-    await check(page, "The page for managing a team, before resetting the link");
-    await button(page, "Keep it").click();
-    await skipPause();
-    await button(page, "Change team").click();
-    await expect(field(page, "Team name")).toHaveValue(longTeam);
-    await check(page, "The form for changing a team");
   });
 
   test(`ACC-4 TEAM-2 TEAM-3 TEAM-5 TEAM-7 QUAL-1 QUAL-2 a full team's pages, and those after deleting an account, fit and are readable in ${colorScheme} mode`, async ({

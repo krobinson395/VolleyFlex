@@ -8,7 +8,7 @@ interface ChoiceProps {
   /** Gives the attributes of a field, with its ID, and what is wrong with it. */
   about: (field: keyof Choices) => { attributes: ComponentProps<"select">; error: ReactNode };
   /** What the fields start with. Changing it later could change what someone chose. */
-  start?: Choices | null;
+  start?: { firstChoice: string; secondChoice: string | null } | null;
 }
 
 /** The first and second choice, for an entry in pickup and for an answer on a team. */

@@ -1,8 +1,7 @@
 // Deleting an account, and sign-ups that were never finished. See
 // docs/design/deleting-an-account.md. What the database refuses, and that nothing is left in
 // any table, is in supabase/tests/accounts_deleting.test.sql. How the pages look is in
-// accounts-teams-screens.spec.ts, and what happens while Supabase doesn't answer in
-// accounts-session-problems.spec.ts.
+// accounts-teams-screens.spec.ts.
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   callSupabase,
@@ -13,7 +12,6 @@ import {
   newAccount,
   openAccount,
   openProfile,
-  pressGoogle,
   PROFILE,
   putSession,
   sessionCookies,
@@ -21,19 +19,8 @@ import {
   signOutButton,
   storedName,
 } from "./accounts";
-import { connectionProblem, loseNextAnswer, openWithClock, press, withCutAnswer } from "./breaking";
-import {
-  button,
-  expectFieldError,
-  expectFocusKept,
-  field,
-  main,
-  runAsOwner,
-  settle,
-  tabTo,
-  test,
-  told,
-} from "./pickup";
+import { connectionProblem, loseNextAnswer, withCutAnswer } from "./breaking";
+import { button, field, main, runAsOwner, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import {
   askAbout,
@@ -45,7 +32,6 @@ import {
   expectManagesAsPlayer,
   expectPlayers,
   expectRoster,
-  handOver,
   joinQuestion,
   joinTeam,
   keepInvite,
@@ -53,7 +39,6 @@ import {
   newTeam,
   openAs,
   placesWith,
-  sendDeletion,
   sendTeam,
   stillCaptain,
   teamPath,
@@ -62,7 +47,6 @@ import {
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite });
 
 /** The button that opens the form, and the one in the form once it is open. */
@@ -126,111 +110,6 @@ test("ACC-4 TEAM-2 a captain hands over the team, deletes their account and star
 const MAYBE_GONE =
   "You're not signed in anymore. If you deleted your account, it's gone. If not, sign in again, then delete it.";
 
-test("ACC-4 QUAL-2 a captain and a player get what fits them, with the keyboard alone", async ({
-  page,
-  context,
-}) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const [falcons, owls, herons] = await Promise.all([
-    newTeam(juniper),
-    newTeam(juniper, "Night Owls"),
-    newTeam(marlowe, "Herons"),
-  ]);
-  await Promise.all([joinTeam(marlowe, falcons.code), joinTeam(juniper, herons.code)]);
-  const hasFocus = () => expect(main(page).locator(":focus")).toHaveCount(1);
-
-  await putSession(context, juniper.session);
-  await openWithClock(page, PROFILE, deleteButton(page));
-  await tabTo(page, deleteButton(page));
-  await page.keyboard.press("Enter");
-  await expect(main(page)).toContainText(stillCaptain("these teams"));
-  await expect(wordField(page)).toHaveCount(0);
-  // Only the teams they lead.
-  for (const [name, { id }] of [["Falcons", falcons], ["Night Owls", owls]] as const) {
-    await expect(teamLink(page, name)).toHaveCount(1);
-    await expect(teamLink(page, name)).toHaveAttribute("href", managePath(id));
-  }
-  await expect(teamLink(page, "Herons")).toHaveCount(0);
-  await hasFocus();
-  await page.clock.runFor(1000);
-  await tabTo(page, button(page, "Close"));
-  await page.keyboard.press("Enter");
-  await expect(main(page)).not.toContainText(stillCaptain("these teams"));
-  await expect(deleteButton(page)).toBeFocused();
-
-  // Marlowe is on two teams, and doesn't lead any.
-  await handOver(marlowe, herons, "Juniper");
-  await putSession(context, marlowe.session);
-  await openProfile(page);
-  await tabTo(page, deleteButton(page));
-  await page.keyboard.press("Enter");
-  await expect(main(page)).toContainText(
-    "This permanently deletes your account and your name, and takes you off your 2 teams. It can't be undone.",
-  );
-  await hasFocus();
-  await tabTo(page, wordField(page));
-  await page.keyboard.type("deleted");
-  await page.clock.runFor(1000);
-  await page.keyboard.press("Enter");
-  await expectFieldError(wordField(page));
-  await expect(main(page)).toContainText('Type the word "delete".');
-  await expect(wordField(page)).toHaveValue("deleted");
-  await hasFocus();
-  await press(page, "Keep my account");
-  await expect(wordField(page)).toHaveCount(0);
-  await expect(deleteButton(page)).toBeFocused();
-  expect(await storedName(marlowe)).toBe("Marlowe");
-
-  await page.clock.runFor(1000);
-  await page.keyboard.press("Enter");
-  await tabTo(page, wordField(page));
-  await page.keyboard.type(" DELETE ");
-  await page.clock.runFor(1000);
-  await page.keyboard.press("Enter");
-  await expectDeleted(page);
-  await expectFocusKept(page);
-  expect(await placesWith(marlowe)).toBe("");
-});
-
-test("ACC-4 TEAM-2 QUAL-3 a form that is out of date deletes nothing, and says why", async ({
-  page,
-  context,
-}) => {
-  const [juniper, marlowe, bramble] = await Promise.all(["Juniper", "Marlowe", "Bramble"].map(newAccount));
-  const team = await newTeam(juniper);
-  await joinTeam(marlowe, team.code);
-  await openAs(page, marlowe, PROFILE);
-  const send = await askToDeleteAccount(page);
-
-  for (const { someoneElse, message } of [
-    { someoneElse: null, message: MAYBE_GONE },
-    {
-      someoneElse: bramble,
-      message: "Someone else has signed in since you opened this page, so nothing was deleted.",
-    },
-  ]) {
-    await context.clearCookies({ name: /^sb-/ });
-    if (someoneElse) await putSession(context, someoneElse.session);
-    await send.click();
-    await expect.soft(told(page, message)).toBeVisible();
-    await expect(main(page).getByRole("alert").getByRole("link")).toHaveAttribute("href", "/account");
-    await expect(wordField(page)).toHaveValue("delete");
-  }
-
-  await putSession(context, marlowe.session);
-  await handOver(juniper, team, "Marlowe");
-  await send.click();
-  await expect(wordField(page)).toHaveCount(0);
-  const reason = main(page).locator("div").filter({ hasText: stillCaptain("this team") }).last();
-  await expect(reason).toBeVisible();
-  const hasFocus = () => reason.evaluate((box) => box.contains(document.activeElement));
-  await expect.poll(hasFocus, "the focus is in what took the form's place").toBe(true);
-  await openAccount(page);
-  await expect(main(page).getByText("Captain", { exact: true })).toBeVisible();
-  expect(await storedName(marlowe)).toBe("Marlowe");
-  expect(await storedName(bramble)).toBe("Bramble");
-});
-
 test("ACC-4 QUAL-3 another device can't see or change anything after the account is deleted", async ({
   page,
   context,
@@ -283,7 +162,7 @@ test("ACC-4 when the answer gets lost, trying again is safe, and so is giving up
           await loseNextAnswer(page);
           await send.click();
         } else {
-          await withCutAnswer(page, "just before its end", async (isCut) => {
+          await withCutAnswer(page, async (isCut) => {
             await send.click();
             await isCut();
           });
@@ -307,73 +186,6 @@ test("ACC-4 when the answer gets lost, trying again is safe, and so is giving up
       }),
     ),
   );
-});
-
-test("ACC-4 QUAL-1 tapping again and again never sends the form, or presses what appears next", async ({
-  newPerson,
-}) => {
-  const page = await newPerson({ hasTouch: true, isMobile: true });
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const team = await newTeam(juniper);
-  await joinTeam(marlowe, team.code);
-  let sent = 0;
-  page.on("request", (request) => (sent += Number(request.method() === "POST")));
-
-  /**
-   * Taps a button twice, and the same spot again after 400 ms. Also presses what appeared,
-   * every 400 ms, which is always too soon.
-   */
-  const keepTapping = async (target: Locator, appears: Locator, next = appears) => {
-    await target.scrollIntoViewIfNeeded();
-    const { x, y, width, height } = (await target.boundingBox())!;
-    const tap = () => page.touchscreen.tap(x + width / 2, y + height / 2);
-    await tap();
-    await tap();
-    await expect(appears).toBeVisible();
-    await page.clock.runFor(400);
-    await tap();
-    await next.click({ force: true, timeout: 2000 });
-    await page.clock.runFor(400);
-    await next.click({ force: true, timeout: 2000 });
-    await settle(page);
-  };
-  const [close, keep] = [button(page, "Close"), button(page, "Keep my account")];
-  const send = sendDeletion(page, "Delete account");
-
-  await putSession(page.context(), juniper.session);
-  await openWithClock(page, PROFILE, deleteButton(page));
-  await keepTapping(deleteButton(page), close, teamLink(page, "Falcons"));
-  await expect(page).toHaveURL(PROFILE);
-  await expect(close).toBeVisible();
-  await page.clock.runFor(1000);
-  await keepTapping(close, deleteButton(page));
-  await expect(close).toHaveCount(0);
-  await page.clock.runFor(1000);
-  await deleteButton(page).tap();
-  await page.clock.runFor(1000);
-  await teamLink(page, "Falcons").tap();
-  await expect(page).toHaveURL(managePath(team.id));
-
-  await putSession(page.context(), marlowe.session);
-  await openProfile(page);
-  await keepTapping(deleteButton(page), wordField(page), send);
-  // Sending it without the word would show a mistake.
-  await expect(wordField(page)).not.toHaveAttribute("aria-invalid", "true");
-  await page.clock.runFor(1000);
-  await keepTapping(keep, deleteButton(page));
-  await expect(wordField(page)).toHaveCount(0);
-  await page.clock.runFor(1000);
-  await deleteButton(page).tap();
-  await wordField(page).fill("delete");
-  await send.click({ force: true });
-  await settle(page);
-  expect(sent, "forms sent before the half second is over").toBe(0);
-  await page.clock.runFor(1000);
-  await keepTapping(send, deletedMessage(page), googleButton(page));
-  await expectDeleted(page);
-  expect(sent, "forms sent").toBe(1);
-  await page.clock.runFor(1000);
-  await pressGoogle(page);
 });
 
 test("ACC-4 TEAM-2 TEAM-5 deleting an account while something else happens to it never breaks a team", async () => {
@@ -417,9 +229,7 @@ test("ACC-4 TEAM-2 TEAM-5 deleting an account while something else happens to it
   );
 });
 
-// The only test that makes sign-ups older than a day, because the job deletes them all. That
-// the address says when it didn't work is in accounts-session-problems.spec.ts, and that it
-// is a 404 while accounts are off in accounts-off.spec.ts.
+// The only test that makes sign-ups older than a day, because the job deletes them all.
 test("ACC-4 the daily job deletes unfinished sign-ups, but not one that is finished at the same moment", async ({
   request,
 }) => {

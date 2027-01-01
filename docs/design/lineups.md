@@ -6,7 +6,8 @@ How milestone 6 is built: LOCK-1 to LOCK-13, M-10, TEAM-8 and SCH-5 in [SPEC.md]
 |---|---|---|
 | 1. Lineup at lock | When answers close, the lineup is made and the team sees it. Miss points and sub counts carry over to the next game | LOCK-1 to LOCK-5, LOCK-8, LOCK-9, M-10, and the open places in LOCK-11 |
 | 2. Captain's changes | The captain changes who plays where, works the lineup out again, and publishes | LOCK-6, LOCK-7, LOCK-10 to LOCK-13 |
-| 3. Seasons | Starting a new season, and marking a game as not played | TEAM-8, SCH-5 |
+| 3. Locking when the captain wants | A button that locks a game right away, and changing when games lock. See [locking.md](locking.md) | LOCK-1, LOCK-14 to LOCK-16 |
+| Later | Marking a game as not played. Starting a new season isn't planned for now | SCH-5, TEAM-8 |
 
 Each part is its own pull request. Emails come in milestone 7. Until then, every warning to the captain is on the page of the game.
 
@@ -14,8 +15,10 @@ Each part is its own pull request. Emails come in milestone 7. Until then, every
 
 On 2026-12-31:
 
+- **Seasons aren't a priority.** A captain can make a new team for a new season. Locking a game with a button and changing when games lock come first. The time has a default for the whole team, which the captain can override for a single game. Both build on part 2, which lets the site make and publish a lineup for the captain.
 - **We stay on Supabase's free plan.** Its scheduled jobs can check for due games every minute. A free project is paused after a week without enough activity, and Supabase says that a few requests a day are normally enough to prevent it. The site's daily jobs make such requests, though we've only seen the one on GitHub run, not yet those on Vercel. Supabase also sends an email about a week before pausing. While paused, nothing works, including pickup, until the owner presses "Resume project". The paid plan costs $25 a month, or about $35 if the owner's other project is in the same organization. It never pauses, and adds daily backups. We can switch at any time without changing the site.
 - **Automatic lineups go live after part 2, not part 1.** Otherwise a lineup would appear that the captain can't correct when someone falls ill. Part 1 can still be merged, with the job switched off.
+- **The pages talk about the lineup, not about answers closing,** because that was too vague. For example: "The lineup is generated Thu, Jan 14, 8:00 AM. You can answer until then." Only these documents and the code still say that answers close.
 - **Changes the captain hasn't published exist only on their open page.** Closing or reloading the page drops them. Keeping them in the database would need a second copy of every lineup, for changes that take a minute or two.
 - **"Not played" can't be undone,** like cancelling a game. It asks first.
 - **The lock job runs every minute,** not every 5 minutes as the spec said before. If one try fails, there is still time for others within the 5 minutes of LOCK-2. An alarm for each game would also work, but one that is missed never comes back, a failed one needs a repeated check anyway, and each change to a game would have to change its alarm.
@@ -27,9 +30,9 @@ On 2026-12-31:
 
 The page keeps its order. The lineup takes the place of "Coming", and "You're playing Outside" takes the place of the reader's answer.
 
-- **Until the lineup is there,** the page says "Answers are closed. The lineup will be here in a few minutes." with the link "Refresh". While the job is switched off, it says "Answers are closed. Your captain decides who plays where.", as now.
-- **The reader's own place** comes first: "You're playing Outside", "You're a sub at Outside" or "You're not playing", with the reason under it. For "You're not playing" that is "You said you can't come." or "You didn't answer before answers closed."
-- **"Answers are closed."** goes once there is a lineup, or no lineup.
+- **Until the lineup is there,** the page says "The lineup is being generated. It will be here in a few minutes." with the link "Refresh". While the job is switched off, it says "Your captain makes the lineup for this game."
+- **The reader's own place** comes first: "You're playing Outside", "You're a sub at Outside" or "You're not playing", with the reason under it. For "You're not playing" that is "You said you can't come." or "You didn't answer before the lineup was generated."
+- **These sentences** go once there is a lineup, or no lineup.
 - **"Lineup"** looks as in pickup: the positions with the names, then "Subs". Everyone on the team sees it.
 - **"Not coming (3)"** lists everyone else on the team, because no answer counts as not coming.
 - **The captain also sees** each player's choices under the name, as before, and under them "Got first choice", "Got second choice" or "Got neither choice". For Fill alone there is nothing to add. A second choice that counted as the first (M-5) says "Got second choice, which counted as first".
@@ -55,8 +58,8 @@ Only the player and the captain see it. It never mentions anyone else's choices 
 | The second choice isn't in it, and they didn't get the first | "Your first choice was full. There's no Libero with 6 players, so your second choice counted as Fill." |
 | The first choice isn't in it, and they didn't get the second either | "There's no Libero with 6 players, and your second choice was full." |
 | Neither choice is in it, or only Fill is left | "There's no Libero with 6 players, so you counted as Fill." With 5 players and both missing: "There's no Opposite or Libero with 5 players, so you counted as Fill." |
-| The captain chose the place, and it isn't the first choice | "Your captain chose this place for you." |
-| The captain added the player without choices | "Your captain added you to this game." |
+| The captain chose the place, and it isn't the first choice, also if the second choice counted as the first | "Your captain chose this place for you." |
+| The captain added the player without choices | "Your captain added you to this game." This goes before the one above |
 
 "With 6 players" counts every place in the lineup, also open ones. A sub also reads "There are more than 7 players, so some share a position.", and after that "You offered to be a sub." if they did.
 
@@ -64,18 +67,21 @@ Only the player and the captain see it. It never mentions anyone else's choices 
 
 The "Roster" tab shows the reader's own numbers beside their name, such as "3 miss points, sub 2 times", "1 miss point, sub 1 time" or "0 miss points, never a sub". The captain sees them for everyone. Under the list it says: "Miss points go up when you don't get your first choice, and make it more likely next time. Once you get it, they go back to 0." They count the games that have started this season. While the job is switched off, a team without any lineup sees neither the numbers nor the text.
 
+**If the captain changed who is coming,** the reason says so. Someone who had said they're coming reads "Your captain marked you as not coming." under "You're not playing". Without a lineup, this or "Your captain added you to this game." takes the place of their own answer until the game starts.
+
 ### Changing the lineup, in part 2
 
-The captain has the button "Change lineup" from the moment answers close until the game starts. It opens a form on the same page.
+The captain has the button "Change lineup" from the moment answers close until the game starts. It is under the lineup, or under "Coming" without one. It opens a form, which takes the place of the lineup and the lists of names while it's open.
 
 - **The players are in two groups,** "Coming (8)" and "Not coming (1)", which also has everyone who didn't answer.
-- **Under "Coming", each player has a list of places:** the positions, with 8 or more players also "Outside (sub)" and so on, then "No place yet", and at the end "Not coming", which moves them to the other group.
+- **Under "Coming", each player has a list of places:** the positions there are with that many players, with 8 or more also "Outside (sub)", "Middle (sub)", "Opposite (sub)" and "Libero (sub)", then "No place yet", and at the end "Not coming", which moves them to the other group. Their choices are under the name. Players are in the order they joined. With fewer than 5, the list is the one for 5.
 - **Under "Not coming", each player has the button "Add".** It moves them to the end of "Coming" with "No place yet". Only players on the team are there. Someone else has to join with the invite link first. A player who had answered that they're coming gets their own choices back, without the box below.
-- **With 7 players or fewer there are no subs,** so whoever was a sub goes to "No place yet", and the captain gives them another place or works it out again.
-- **Above it is what's needed,** and it follows each change: "7 players are coming: 1 Setter, 2 Outside, 2 Middle, 1 Opposite, 1 Libero." What doesn't fit is said there too, such as "Middle needs 1 more player." or "Outside has 1 player too many."
-- **A player who is added** also gets a box right under their own field, with the heading "Blake's choices", the note "You added Blake. Choose what they'd like to play, or leave Fill.", and "First choice" and "Second choice". The first starts with Fill, which has no second. The choices of players who answered themselves can't be changed, so nobody else has such a box.
-- **"Work it out again"** runs the matching with everyone who is coming, and fills in the form. If the captain has changed places by hand, it asks first: "This replaces the places you chose." Then "Yes, replace them" or "Go back". If nothing is different, it says "The lineup stays the same, because nothing has changed."
-- **"Publish"** shows the lineup to the team. It only works once every place fits. With fewer than 5 players, the button is "Publish without a lineup".
+- **With 7 players or fewer there are no subs,** so whoever was a sub goes to "No place yet", and the captain gives them another place or works it out again. The same happens with Libero below 7 and Opposite below 6, also when the form opens after someone has left.
+- **Above it is what's needed,** and it follows each change: "7 players are coming: 1 Setter, 2 Outside, 2 Middle, 1 Opposite and 1 Libero." With 9 it ends with "1 Libero and 2 subs." What doesn't fit is said there too, each on its own line: first "Middle needs 1 more player." or "Outside has 1 player too many." in the order of the positions, then "Outside has 1 sub too many.", and then "Rowan has no place yet.", "Rowan and Blake have no place yet." or "Rowan, Blake and Sam have no place yet." With fewer than 5 players it only says "Only 4 players are coming, and it takes 5.", "Only 1 player is coming, and it takes 5." or "Nobody is coming, and it takes 5."
+- **A player who is added** also gets a box right under their own field, with the heading "Blake's choices", the note "You added Blake. Choose what they'd like to play, or leave Fill.", and "First choice" and "Second choice". The first starts with Fill, which has no second. Both work as in an answer. The box is also there when the form opens, for someone the captain added before. Setting them to "Not coming" and adding them again keeps what was chosen. The choices of players who answered themselves can't be changed, so nobody else has such a box.
+- **"Work it out again"** runs the matching with everyone who is coming, and fills in the form. If the captain has changed places by hand, it asks first: "This replaces the places you chose." Then "Yes, replace them" or "Go back". It asks whenever someone who is coming has a place that the captain chose, also in an earlier change. If no place is different, it says "The lineup stays the same, because nothing has changed.", or "The lineup stays the same, also with the new miss points." if those are different. While there is no lineup to start from, the button is "Work it out". With fewer than 5 players it isn't there.
+- **"Publish"** shows the lineup to the team, and the form closes. It can always be pressed, but only publishes once every place fits. With fewer than 5 players, the button is "Publish without a lineup".
+- **While "Work it out again" or "Publish" waits for an answer,** nothing in the form can be changed, so nothing gets lost. Everything looks disabled until the answer is there.
 - **"Cancel"** drops the changes. Above the buttons it says "Your team sees nothing until you publish."
 
 | Problem | Message |
@@ -83,13 +89,16 @@ The captain has the button "Change lineup" from the moment answers close until t
 | Something doesn't fit | "This lineup isn't complete yet." with what is missing |
 | The lineup has changed since the form was opened, for example because someone left | "This lineup has changed since you opened it, so nothing was published. Press "Cancel" to see how it is now." |
 | The game has started, or was cancelled | The same as for "Change game" |
-| No answer from the server | "We got no answer. The lineup may have been published. Trying again is safe." |
+| No answer after "Publish" | "We got no answer. The lineup may have been published. Trying again is safe." |
+| No answer after "Work it out again" | The same as for other forms. What is in the form stays |
+| Second choice missing, or the same as the first | The same as in an answer, in the box |
+| Signed out, or someone else has signed in | The same as for other forms |
 
 **If an earlier game changes the numbers,** the captain sees this on each later game that has a lineup and hasn't started: "Miss points have changed since this lineup was made. You can work it out again." Nothing changes by itself. The note goes once a lineup with the new numbers is published, or the game starts.
 
 **If the lineup is late,** for example because the site was down, "Change lineup" is there anyway. So the captain can always make one, and the job then leaves the game alone.
 
-### Seasons and games that weren't played, in part 3
+### Seasons and games that weren't played, for later
 
 - **"Start a new season"** is on "Manage team", above "Delete team". It asks: "Start a new season? Everyone's miss points and sub counts go back to 0. Past games stay on the schedule. This can't be undone." Then "Yes, start it" or "Cancel".
 - **"Not played"** is at the bottom of a game that has started, for the captain. It asks: "Mark this game as not played? It won't count for anyone's miss points or sub counts. This can't be undone." Then "Yes, mark it" or "Go back". The button goes once answers close for the first game on a later day.
@@ -138,9 +147,9 @@ Row level security and no grants on all tables, as before.
 | `lineup_players` | `game_id`, `user_id` (empty for an open place or a deleted account), `is_open`, the choices, `position`, `is_sub`, `is_added`, `is_place_chosen` (the last two by the captain), `result`, and the miss points and sub count that the matching used. One for each player who is coming |
 | `lock_settings` | `site_address`, in its only row |
 | `lock_keys` | `key_hash`, `expires_at` |
-| `seasons`, in part 3 | `team_id`, `started_at`. A team's first season has no row |
+| `seasons`, for later | `team_id`, `started_at`. A team's first season has no row |
 
-In part 1, `games` also gets `lock_tries` and `teams` gets `last_lock_try_at`. In part 3, `games` gets `not_played_at`.
+In part 1, `games` also gets `lock_tries` and `teams` gets `last_lock_try_at`. Later, `games` gets `not_played_at`.
 
 ## Functions
 
@@ -175,17 +184,51 @@ What the other functions add:
 - **`missPoints` and `subAppearances`** in `get_team`, for your own entry, and for the captain in everyone's. They are left out for everyone while `site_address` is empty and the team has no lineup yet. A stored "No lineup" counts as one here.
 - **`result`** is `first_choice`, `moved_up_choice` (the second choice counted as the first, M-5), `second_choice`, `neither_choice` or `fill_alone`.
 
-### Parts 2 and 3
+### Part 2
+
+Signed-in users can run both, and they only work for the captain.
 
 | Function | What it does |
 |---|---|
-| `get_lineup_numbers(p_game_id)`, in part 2 | Each player's miss points and sub count for this game, for "Work it out again" |
-| `publish_lineup(p_game_id, p_version, …)`, in part 2 | Checks and publishes a lineup, or no lineup |
-| `start_season(p_team_id)`, in part 3 | Starts a new season. Does nothing if no game has started in the current one |
-| `mark_not_played(p_game_id)`, in part 3 | Marks a game that has started |
+| `get_lineup_draft(p_game_id uuid)` | What the form starts with, as `{ version, players }`. Null for anyone but the captain, while answers are open, and for a game that has started, was cancelled or doesn't exist |
+| `publish_lineup(p_game_id uuid, p_version uuid, p_players jsonb)` | Checks and publishes a lineup, or "no lineup" with fewer than 5 players. Gives back nothing |
 
-- Signed-in users can run these, and they only work for the captain. The rest is settled when each part starts.
-- Refusals: `lineup_invalid`, `lineup_changed`, `answers_open` (publishing before answers close), `game_not_started` and `too_late` (both for `mark_not_played`).
+- **`version`** is the one of the stored lineup or "no lineup", and null while there is none.
+- **`players`** in a draft is everyone on the team, by when they joined. No account IDs:
+  - `id` (`team_members.player_id`), `name` and `isYou`
+  - `isComing`: whether they are in the stored lineup or "no lineup", and before there is one, their answer. False without an answer
+  - `place`: `{ position, isSub }`, or null. `isPlaceChosen`: whether the captain chose it
+  - `answer`: `{ firstChoice, secondChoice, willingToSub }` if they answered that they're coming, or null
+  - `addedChoices`: `{ firstChoice, secondChoice }` if the captain added them, or null
+  - `missPoints` and `subAppearances`: expected before this game, as of now (M-10)
+  - `madeWith`: `{ missPoints, subAppearances }` that the stored lineup was made with, or null if they aren't in it
+- **`p_players`** has everyone who is coming, each exactly once: `{ playerId, position, isSub, isPlaceChosen, firstChoice, secondChoice, missPoints, subAppearances }`. With fewer than 5, `position` is null and `isSub` is false for everyone, and an empty list is fine.
+  - **The choices** only count for someone who hasn't answered that they're coming. They follow the rules for an answer, or it's `lineup_invalid`. Then `is_added` is true, they aren't willing to be a sub, and a missing first choice is Fill. For everyone else the database takes their own answer, whatever is sent.
+  - **The numbers** are the ones the places were worked out with: after "Work it out again" the new ones, otherwise those in `madeWith`, or the current ones for someone who wasn't in it. The database only stores them, to see later whether they have changed. They never change anyone's points. Whole numbers from 0 to 1,000,000.
+  - **A list with more than 14 entries** is `lineup_invalid`. It's never read, so a huge one can't slow down the database.
+- **Refusals,** checked in this order: `game_unavailable` (not the captain, or no such game), `game_cancelled`, `game_started`, `answers_open`, `lineup_changed` and `lineup_invalid`.
+- **If exactly this is stored already,** it does nothing, whatever the version is. So trying again after a lost answer is safe. If the captain changes something first, and the lost one was published after all, it is refused with `lineup_changed`, unlike with the other forms. That is rare, and they can do it again after "Cancel". Otherwise, `lineup_changed` is for another version than the stored one, and for someone who isn't on the team anymore. `lineup_invalid` is for everything else that can't be a lineup for these players.
+- **Someone who leaves** doesn't change the version. If they are in the captain's form, publishing is refused, and otherwise it isn't in the way.
+- **Deleting an account** at the same moment works as with `save_locked_lineup`: this locks the team's row, then the profiles of everyone who is sent, and only then checks who is on the team.
+
+What `get_game` adds:
+
+- **`isAdded` and `isPlaceChosen`** in `myPlace`, for the reason.
+- **`haveNumbersChanged`**, only for the captain: whether the numbers of anyone in the published lineup differ from those it was made with. False without a lineup, and once the game has started or was cancelled.
+
+On the site:
+
+- **"Work it out again"** is a server action. It reads the draft again, runs the engine for everyone who is coming, with the game's ID as the seed (M-8), and gives back the places and the numbers it used. If the version is different by now, or someone isn't on the team anymore, it says that the lineup has changed. If there is no draft anymore, the page shows how things are now, and the same goes for publishing with `game_unavailable`.
+- `answers_open` happens when the game was moved to another day. It gets the same message as `lineup_changed`.
+- **`isPlaceChosen`** is true for a place that isn't the one from when the form opened or was last worked out, or that was chosen by the captain before. Working it out sets it to false for everyone. Someone who isn't coming at that moment then counts as new when they are added again: any place is one that the captain chose, and their numbers are the current ones.
+- The engine stays on the server, and `src/matching` stays free of website and database code.
+
+### Later
+
+| Function | What it does |
+|---|---|
+| `start_season(p_team_id)`, not planned for now | Starts a new season. Does nothing if no game has started in the current one |
+| `mark_not_played(p_game_id)`, later | Marks a game that has started. Refuses with `game_not_started` and `too_late` |
 
 Everything that changes a lineup locks the team's row first, as before. Deleting an account still never waits for that row.
 
@@ -202,7 +245,7 @@ Everything that changes a lineup locks the team's row first, as before. Deleting
 
 1. For each part, the new migration is loaded into the hosted database before the merge, with the owner's approval, and all database tests run there. It switches on the two extensions, which the hosted database offers but doesn't use yet.
 2. After part 2 is live, the owner approves setting the site's address. From then on, games lock by themselves. Games that are already closed but haven't started get their lineup within a minute. Before that:
-   - The API settings of the hosted database must not list the schemas `net` and `cron`. The requests that wait there contain the key, and the extension lets every database role read them.
+   - The API settings of the hosted database must not list the schemas `net` and `cron`. The requests that wait there contain the key, and the extension lets every database role read them. The owner checked this on 2026-12-31: only `public` is listed.
    - The address is the final one, with `https://` and without a redirect.
 
    After the first real lineup, the key must not be in any log, and no request may be left waiting.

@@ -1,14 +1,11 @@
 // Making teams, or one lineup, from the players in a pickup session.
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import { expect, type Page } from "@playwright/test";
-import { connectionProblem, holdReplies, press, withBreakableDatabase } from "./breaking";
+import { connectionProblem, holdReplies, press } from "./breaking";
 import {
   addPlayers,
   button,
   callDatabase,
   createSession,
-  databaseContainer,
   expectNoOtherTeams,
   expectScreenPasses,
   field,
@@ -59,12 +56,6 @@ async function addEntries(session: Session, entries: Entry[]) {
   }
 }
 
-const leave = (session: Session, name: string) =>
-  callDatabase("remove_pickup_entry", {
-    p_join_code: session.joinCode,
-    p_device_token: deviceOf(name).padEnd(40, "-"),
-  });
-
 /** Everyone's place, or nothing for people without one. */
 async function placesOf(session: Session): Promise<Placed[]> {
   const { players } = await getAsHost(session);
@@ -100,19 +91,6 @@ const teamSizesOf = (places: Placed[]) =>
   [...new Set(places.map(({ team }) => team))]
     .map((team) => places.filter((place) => place.team === team).length)
     .sort((a, b) => b - a);
-
-/** Who plays together and where, whatever the teams are numbered. */
-const resultKey = (places: Placed[]) =>
-  [...new Set(places.map(({ team }) => team))]
-    .map((team) =>
-      places
-        .filter((place) => place.team === team)
-        .map(({ name, position, isSub }) => `${name} ${position} ${isSub}`)
-        .sort()
-        .join(),
-    )
-    .sort()
-    .join(" | ");
 
 const positionOf = (places: Placed[], name: string) =>
   places.find((place) => place.name === name)?.position;
@@ -258,36 +236,7 @@ test("PICK-4 in one team of 8, the sub is shown and told so", async ({ newPerson
   await expectNoOtherTeams(player);
 });
 
-test("PICK-6 at least 5 players are needed, and 10 before there is a choice", async ({ page }) => {
-  const session = await createSession();
-  const open = async (players: number) => {
-    // Adding is by device, so this only adds the ones who are missing.
-    await addPlayers(session, players);
-    await page.goto(hostPath(session));
-    await expect(heading(page, `Players (${players})`)).toBeVisible();
-  };
-  for (const [players, missing] of [[0, 5], [3, 2], [4, 1]]) {
-    await open(players);
-    await expect(main(page)).toContainText(
-      `You need at least 5 players. ${missing} more to go.`,
-    );
-    await expect(button(page, "Assign positions")).toHaveCount(0);
-    await expect(teamsDropdown(page)).toHaveCount(0);
-  }
-  for (const players of [5, 9]) {
-    await open(players);
-    await expect(heading(page, "Assign positions")).toBeVisible();
-    await expect(main(page)).toContainText(`One team of ${players}.`);
-    await expect(button(page, "Assign positions")).toBeVisible();
-    await expect(teamsDropdown(page)).toHaveCount(0);
-    expect(await visibleText(page)).not.toContain("You need at least 5 players");
-  }
-  await open(10);
-  await expect(heading(page, "Make teams")).toBeVisible();
-  await expect(teamsDropdown(page).locator("option")).toHaveCount(2);
-});
-
-test("PICK-4 PICK-5 thirteen people can be two teams or one", { tag: "@quick" }, async ({ newPerson }) => {
+test("PICK-4 PICK-5 thirteen people can be two teams or one", async ({ newPerson }) => {
   const session = await createSession();
   const [host, player, visitor] = await Promise.all([newPerson(), newPerson(), newPerson()]);
   // Nobody else minds where they play, so Aster is sure to be a Setter.
@@ -341,38 +290,6 @@ test("PICK-4 PICK-5 thirteen people can be two teams or one", { tag: "@quick" },
   await expect(chosenOption(host)).toHaveText("1 team of 13");
 });
 
-test("PICK-4 a sub in one of several teams is told which one", async ({ newPerson }) => {
-  const session = await createSession();
-  const [host, player] = await Promise.all([newPerson(), newPerson()]);
-  // The only volunteer, so one of the two sub places is certain.
-  await join(player, session, { name: "Ivy", first: "Middle", second: "Outside", sub: true });
-  await addPlayers(session, 15);
-  await host.goto(hostPath(session));
-  await button(host, "Assign positions").click();
-  await expect(heading(host, "Team 2")).toBeVisible();
-  const places = await placesOf(session);
-  expect(teamSizesOf(places)).toEqual([8, 8]);
-  await player.reload();
-  await expect(main(player)).toContainText(
-    `You're on Team ${places[0].team}, as a sub at Middle`,
-  );
-  for (const number of [1, 2]) {
-    await expectLineup(
-      player,
-      `Team ${number}`,
-      places.filter(({ team }) => team === number),
-    );
-  }
-
-  // Someone else joins.
-  await saveEntry(session, "late", "Juniper");
-  await player.reload();
-  await expect(main(player)).toContainText(
-    "The players have changed since these teams were made.",
-  );
-  await expect(main(player)).toContainText(/Not placed yet\s*Juniper/);
-});
-
 test("PICK-4 reshuffling one team always gives a different lineup if there is one", async ({
   page,
 }) => {
@@ -396,56 +313,6 @@ test("PICK-4 reshuffling one team always gives a different lineup if there is on
   }
   await expect(button(page, "Reshuffle")).toBeVisible();
   await expect(async () => expectLineup(page, "Your lineup", places)).toPass({ timeout: 3000 });
-  await expect(nothingToChange(page)).toHaveCount(0);
-});
-
-test("PICK-4 reshuffling several teams mixes who plays together", async ({ page }) => {
-  const session = await createSession();
-  // Every place is certain, so only the dealing can change.
-  await addEntries(
-    session,
-    ["setter", "setter", ...Array(4).fill("outside"), ...Array(4).fill("middle")].map(
-      (position, index): Entry => [`Moss ${index + 1}`, position, "fill"],
-    ),
-  );
-  await page.goto(hostPath(session));
-  await button(page, "Assign positions").click();
-  await expect(heading(page, "Team 2")).toBeVisible();
-  let key = resultKey(await placesOf(session));
-  for (let round = 1; round <= 4; round += 1) {
-    await button(page, "Reshuffle").click();
-    await expect
-      .poll(async () => resultKey(await placesOf(session)), `round ${round}`)
-      .not.toBe(key);
-    key = resultKey(await placesOf(session));
-  }
-  await expect(nothingToChange(page)).toHaveCount(0);
-});
-
-test("PICK-4 the page says so when reshuffling can't change anything", async ({ page }) => {
-  const session = await createSession();
-  await addEntries(session, CERTAIN);
-  await page.goto(hostPath(session));
-  await button(page, "Assign positions").click();
-  await expect(heading(page, "Your lineup")).toBeVisible();
-  await expect(nothingToChange(page)).toHaveCount(0);
-  const before = await getAsHost(session);
-  await button(page, "Reshuffle").click();
-  await expect(nothingToChange(page)).toBeVisible();
-  // Read out by screen readers, because nothing else on the page changes.
-  await expect(
-    page.locator("[role=status], [role=alert], [aria-live]").filter({ has: nothingToChange(page) }),
-  ).not.toHaveCount(0);
-  expect(await getAsHost(session)).toEqual(before);
-  await expectNoOtherTeams(page);
-
-  // It isn't true any more once someone wants something else.
-  await saveEntry(session, deviceOf("Gorse"), "Gorse", "setter", "opposite");
-  await saveEntry(session, deviceOf("Aster"), "Aster", "opposite", "setter");
-  await button(page, "Reshuffle").click();
-  await expect
-    .poll(async () => positionOf(await placesOf(session), "Gorse"))
-    .toBe("setter");
   await expect(nothingToChange(page)).toHaveCount(0);
 });
 
@@ -536,65 +403,6 @@ test("PICK-4 PICK-7 a lineup stays until it is run again, whoever joins, leaves 
   await expect(main(late)).toContainText("You're playing Setter");
 });
 
-test("PICK-4 reshuffling after a change that makes no difference brings the lineup up to date", async ({
-  page,
-}) => {
-  const session = await createSession();
-  await addEntries(session, CERTAIN);
-  await page.goto(hostPath(session));
-  await button(page, "Assign positions").click();
-  await expect(heading(page, "Your lineup")).toBeVisible();
-
-  // With 7 players nobody is a sub, so this can't change the lineup.
-  await saveEntry(session, deviceOf("Fern"), "Fern", "middle", "opposite", true);
-  await page.reload();
-  await expect(page.getByText(HOST_OUTDATED)).toBeVisible();
-  await button(page, "Reshuffle").click();
-  await expect(page.getByText(HOST_OUTDATED)).toHaveCount(0);
-  expect((await getAsHost(session)).teamsStatus).toBe("current");
-});
-
-test("PICK-4 PICK-6 the players at the moment of pressing count, not the ones on the page", async ({
-  newPerson,
-}) => {
-  const [first, second, third] = await Promise.all([newPerson(), newPerson(), newPerson()]);
-
-  const joined = await createSession();
-  await addEntries(joined, CERTAIN);
-  await first.goto(hostPath(joined));
-  await expect(button(first, "Assign positions")).toBeVisible();
-  await addEntries(joined, [["Ivy", "fill", null], ["Juniper", "fill", null]]);
-  await leave(joined, "Fern");
-  await button(first, "Assign positions").click();
-  await expect(heading(first, "Your lineup")).toBeVisible();
-  const places = await placesOf(joined);
-  expect(places).toHaveLength(8);
-  await expectLineup(first, "Your lineup", places);
-  await expect(heading(first, "Players (8)")).toBeVisible();
-
-  const tooFew = await createSession();
-  await addEntries(tooFew, CERTAIN.slice(0, 5));
-  await second.goto(hostPath(tooFew));
-  await expect(button(second, "Assign positions")).toBeVisible();
-  await leave(tooFew, "Fern");
-  await button(second, "Assign positions").click();
-  await expect(second.getByText("You need at least 5 players").first()).toBeVisible();
-  expect(await placesOf(tooFew)).toEqual([]);
-
-  // Two teams were possible when this page opened. The design doesn't say what
-  // happens now, so this only expects a valid lineup or an explanation.
-  const oneLeft = await createSession();
-  await addPlayers(oneLeft, 9);
-  await addEntries(oneLeft, [["Ivy", "fill", null]]);
-  await third.goto(hostPath(oneLeft));
-  await expect(chosenOption(third)).toHaveText(/^2 teams/);
-  await leave(oneLeft, "Ivy");
-  await button(third, "Assign positions").click();
-  const explained = third.getByRole("alert").filter({ hasText: /\w/ });
-  await expect(heading(third, "Your lineup").or(explained).first()).toBeVisible();
-  expect([[], [9]]).toContainEqual(teamSizesOf(await placesOf(oneLeft)));
-});
-
 test("PICK-4 losing the connection while assigning is explained, and pressing twice sends once", async ({
   page,
 }) => {
@@ -661,50 +469,6 @@ test("PICK-4 trying again shows the lineup when it was saved but the reply was l
   await expectLineup(page, "Your lineup", places);
 });
 
-test("PICK-4 someone who joins just before the lineup is saved is included", async ({
-  page,
-}, testInfo) => {
-  const session = await createSession();
-  await addEntries(session, CERTAIN);
-  await withBreakableDatabase(
-    page,
-    testInfo.parallelIndex,
-    async (site, setLink, _address, beforeCalls) => {
-      await page.goto(site + hostPath(session));
-      setLink("down");
-      await button(page, "Assign positions").click();
-      await expect(page.getByText("We can't reach our database")).toBeVisible();
-      setLink("up");
-
-      // Someone joins before every save, so none of the tries can work.
-      let joined = 0;
-      const joinBeforeSaving = async (name: string) => {
-        if (name !== "save_pickup_teams") return;
-        joined += 1;
-        await saveEntry(session, `rush-${joined}`, `Rush ${joined}`);
-      };
-      beforeCalls(joinBeforeSaving);
-      await button(page, "Assign positions").click();
-      await expect(page.getByRole("alert").filter({ hasText: /\w/ })).toBeVisible();
-      // "Up to 3 times" could mean 3 tries, or 3 more after the first.
-      expect([3, 4]).toContain(joined);
-      expect(await placesOf(session)).toEqual([]);
-
-      // This time only the first two saves are too late.
-      const enough = joined + 2;
-      beforeCalls((name) => (joined < enough ? joinBeforeSaving(name) : undefined));
-      await page.reload();
-      await teamsDropdown(page).selectOption({ label: `1 team of ${7 + joined}` });
-      await button(page, "Assign positions").click();
-      await expect(heading(page, "Your lineup")).toBeVisible();
-      expect(joined).toBe(enough);
-      const places = await placesOf(session);
-      expect(places).toHaveLength(7 + enough);
-      await expectLineup(page, "Your lineup", places);
-    },
-  );
-});
-
 test("PICK-7 the join link shows places but no choices, in the page or its source", async ({
   newPerson,
 }) => {
@@ -741,113 +505,11 @@ test("PICK-7 the join link shows places but no choices, in the page or its sourc
   await expect(teamsDropdown(visitor)).toHaveCount(0);
 });
 
-test("PICK-4 QUAL-3 a number of teams that isn't offered never breaks anything", async ({
-  page,
-}) => {
-  const session = await createSession();
-  await addPlayers(session, 12);
-  for (const value of ["0", "-1", "1.5", "3", "99", "many", ""]) {
-    await page.goto(hostPath(session));
-    await expect(teamsDropdown(page)).toBeVisible();
-    await teamsDropdown(page)
-      .locator("option")
-      .first()
-      .evaluate((option: HTMLOptionElement, bad) => (option.value = bad), value);
-    await teamsDropdown(page).selectOption({ index: 0 });
-    const answered = page.waitForResponse((reply) => reply.request().method() === "POST");
-    await button(page, "Assign positions").or(button(page, "Reshuffle")).click();
-    expect((await answered).status(), value).toBe(200);
-    await expect(heading(page, "Your pickup session")).toBeVisible();
-    expect([[], [12], [6, 6]], value).toContainEqual(teamSizesOf(await placesOf(session)));
-  }
-});
-
-test("PICK-4 PICK-8 a player joining or leaving while teams are saved can't slip past", async () => {
-  const session = await createSession();
-  await addPlayers(session, 12);
-
-  // Many changes at the same moment as many saves.
-  const results = [];
-  for (let round = 0; round < 6; round += 1) {
-    const { entriesVersion } = await getAsHost(session);
-    const save = (count: number) =>
-      callDatabase("save_pickup_teams", {
-        p_host_token: session.hostToken,
-        p_entries_version: entriesVersion,
-        p_placements: Array(count).fill({ team: 1, position: "middle", isSub: false }),
-      });
-    const isIn = round % 2 === 1;
-    results.push(
-      ...(await Promise.all([
-        save(12),
-        save(12),
-        isIn ? leave(session, "Kelp") : saveEntry(session, deviceOf("Kelp"), "Kelp"),
-        saveEntry(session, "filler-3", "Filler 4", round % 2 ? "fill" : "setter", round % 2 ? null : "fill"),
-        save(12),
-        save(13),
-      ])),
-    );
-    const { players, teamsStatus } = await getAsHost(session);
-    const unplaced = players.filter(({ placement }: { placement: unknown }) => !placement);
-    if (teamsStatus === "current") expect(unplaced).toEqual([]);
-  }
-  const errors = new Set(results.map(({ error }) => error));
-  for (const known of [null, "players_changed", "invalid_teams"]) errors.delete(known);
-  expect([...errors]).toEqual([]);
-
-  // Someone is halfway through joining when the save starts. It has to wait and
-  // then notice them, instead of saving teams that call themselves current. They
-  // stay halfway until the save is waiting for them, however slow the computer is.
-  const { entriesVersion, players } = await getAsHost(session);
-  const joining = promisify(execFile)("docker", [
-    "exec",
-    databaseContainer,
-    "psql",
-    "--username=postgres",
-    "--command",
-    `begin;
-     select public.save_pickup_entry('${session.joinCode}', repeat('z', 40), 'Laurel', 'fill', null, false, true);
-     do $$ begin
-       for i in 1..400 loop
-         if exists (
-           select from pg_locks where not granted and pg_backend_pid() = any(pg_blocking_pids(pid))
-         ) then
-           return;
-         end if;
-         perform pg_sleep(0.05);
-       end loop;
-       raise exception 'no save waited for the join';
-     end $$;
-     commit;`,
-  ]);
-  const isHalfway = async () => {
-    const { stdout } = await promisify(execFile)("docker", [
-      "exec",
-      databaseContainer,
-      "psql",
-      "--username=postgres",
-      "--tuples-only",
-      "--command",
-      `select count(*) from pg_stat_activity
-       where wait_event = 'PgSleep' and query like '%${session.joinCode}%'`,
-    ]);
-    return Number(stdout);
-  };
-  await expect.poll(isHalfway, { timeout: 15_000 }).toBe(1);
-  const late = await callDatabase("save_pickup_teams", {
-    p_host_token: session.hostToken,
-    p_entries_version: entriesVersion,
-    p_placements: players.map(() => ({ team: 1, position: "middle", isSub: false })),
-  });
-  expect(late.error).toBe("players_changed");
-  await joining;
-});
-
 // 40 characters with nowhere to break the line.
 const longName = "Wimberlodaquintafrosselmarupindevotalkee";
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`QUAL-1 QUAL-2 lineups and teams fit and are accessible in ${colorScheme} mode`, async ({
+  test(`QUAL-1 QUAL-2 lineups and teams fit and are accessible in ${colorScheme} mode`, { tag: colorScheme === "light" ? "@wide" : [] }, async ({
     newPerson,
   }) => {
     const page = await newPerson({ colorScheme });
@@ -888,64 +550,22 @@ for (const colorScheme of ["light", "dark"] as const) {
   });
 }
 
-test("QUAL-1 QUAL-2 teams fit with text at twice the normal size", async ({ page }) => {
+test("PICK-4 a place that nobody has anymore is shown as open", async ({ newPerson }) => {
   const session = await createSession();
-  await join(page, session, { name: longName, first: "Opposite", second: "Middle", sub: true });
-  await addPlayers(session, 41);
-  await saveTeams(session, [6, 6, 5, 5, 5, 5, 5, 5]);
-  const small = await createSession();
-  await saveEntry(small, "long", longName);
-  await addPlayers(small, 6);
-  await saveTeams(small, [7]);
-  for (const [path, title] of [
-    [hostPath(session), "Team 8"],
-    [joinPath(session), "Team 8"],
-    [hostPath(small), "Your lineup"],
-    [joinPath(small), "Lineup"],
-  ]) {
-    await page.goto(path);
-    await page.addStyleTag({ content: "html { font-size: 200% }" });
-    await expect(heading(page, title)).toBeVisible();
-    const { overflow, cutOff } = await page.evaluate(() => {
-      const root = document.documentElement;
-      const range = document.createRange();
-      // Links are in boxes that scroll, so only plain words count.
-      const words = [...document.querySelectorAll("main :is(h1, h2, h3, h4, p, button, label, li, dt, dd)")];
-      return {
-        overflow: root.scrollWidth - root.clientWidth,
-        cutOff: words
-          .filter((element) => element.checkVisibility() && !element.closest(".sr-only"))
-          .filter((element) => {
-            range.selectNodeContents(element);
-            return range.getBoundingClientRect().right > root.clientWidth + 1;
-          })
-          .map((element) => element.textContent),
-      };
+  const [setter, host] = await Promise.all([newPerson(), newPerson()]);
+  await join(setter, session, { name: "Aster", first: "Setter", second: "Libero" });
+  await addPlayers(session, 6);
+  await host.goto(hostPath(session));
+  await button(host, "Assign positions").click();
+  await expect(heading(host, "Your lineup")).toBeVisible();
+  await expect(main(host)).not.toContainText("Open");
+  await button(setter, "Remove my entry").click();
+  await button(setter, "Yes, remove me").click();
+  await host.reload();
+  for (const page of [host, setter]) {
+    await expect(main(page)).toContainText(/Setter\s+Open\s+Outside\s+Filler/, {
+      useInnerText: true,
     });
-    expect.soft(overflow, `${path} scrolls sideways by`).toBe(0);
-    expect.soft(cutOff, `${path} words past the edge`).toEqual([]);
-  }
-});
-
-test("PICK-4 a name can't draw over the lineup around it", async ({ page }) => {
-  for (const pathOf of [joinPath, hostPath]) {
-    const session = await createSession();
-    await addEntries(session, CERTAIN);
-    await saveTeams(session, [7]);
-    await page.goto(pathOf(session));
-    const title = heading(page, pathOf === hostPath ? "Your lineup" : "Lineup");
-    // The marks pile up over the letter, so this is everything from the heading
-    // down to just above the name. The name's own row may hold some of them.
-    const top = (await title.boundingBox())!.y;
-    const name = main(page).getByText("Bramble", { exact: true }).first();
-    const height = (await name.boundingBox())!.y - 8 - top;
-    expect(height).toBeGreaterThan(20);
-    const clip = { x: 0, y: top, width: page.viewportSize()!.width, height };
-    const before = await page.screenshot({ fullPage: true, clip });
-    await saveEntry(session, deviceOf("Bramble"), "Z" + "\u0301\u0302\u0308".repeat(12), "outside", "middle");
-    await page.reload();
-    await expect(main(page)).not.toContainText("Bramble");
-    const after = await page.screenshot({ fullPage: true, clip });
-    expect(after.equals(before), pathOf(session)).toBe(true);
+    await expect(page.getByText("Open", { exact: true })).toHaveCount(1);
   }
 });

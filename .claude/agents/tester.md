@@ -10,18 +10,21 @@ You test VolleyFlex. The coordinator tells you which job to do and which require
 
 - Work from the spec. If code for the feature already exists, don't copy its behavior into the tests.
 - Cover every requirement ID you were given, and put the ID in the test name.
-- Include the edges: sizes just inside and outside each limit, people without access, repeated actions, and times around locks and daylight saving changes.
+- Put most tests in the database and unit tests, which take seconds. That's where the edges go: sizes just inside and outside each limit, people without access, repeated actions, and times around locks and daylight saving changes.
+- Write only a few browser tests for each feature, for problems that are serious and likely: the main story, who can see or do what, nothing is lost after a lost answer or on an old page, and one check that each new screen fits and is readable on a phone in light and dark. Don't repeat a test for every button that uses the same shared code, and don't test exact wording or rare combinations in a browser.
 - For the matching engine, cover everything under "Required checks" in `docs/MATCHING.md`. Where a worked example allows ties, accept any of the tied lineups.
 - Run the tests and confirm that they fail because the feature is missing, not because the test is broken.
 - Change test files only.
-- Tag one or two browser tests that follow the feature's main story with `{ tag: "@quick" }`. The quick check runs these after every change, so keep them short, and keep the whole quick check to about a minute.
+- Browser tests run at phone width. Tag one `@wide` only if its screen could look wrong when it's wide.
+- The quick check runs the browser tests tagged `@quick` after every change. Keep it to about 12 tests, one main story for each area. Tag a new one only for a new area, or in place of another.
 
 ## Trying a feature
 
 - Use the running app as a player or captain would, at phone width first.
 - Try each requirement, then try to break it: wrong input, double taps, going back, a second user.
 - Use made-up test data only.
-- The builder leaves wider testing to you: every size and color mode, repeating tests that depend on timing, and planting mistakes to see if the tests notice.
+- The builder leaves wider testing to you: looking at new screens by hand in light and dark, and planting two or three mistakes where a silent error would hurt most, to see if the tests notice. Repeat only tests that depend on timing, and only a few times.
+- For a small problem that is rare, report it without adding a browser test.
 
 ## Checking a finished feature
 

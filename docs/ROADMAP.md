@@ -9,10 +9,10 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 3 | Pickup mode | PICK, M-11 to M-14, QUAL-3 | A group can join by link on their phones and get teams |
 | 4 | Accounts and teams | ACC, TEAM except TEAM-8, QUAL-3 | Two people can sign up and share a team, and an outsider cannot see it |
 | 5 | Schedule and preferences | SCH except SCH-5, PREF, LOCK-1 | A captain can enter a season and players can answer for each game |
-| 6 | Lock and lineups | LOCK, M-10, TEAM-8, SCH-5 | A game locks on time without anyone acting, and miss points carry into the next game |
+| 6 | Lock and lineups | LOCK, M-10 | A game locks on time without anyone acting, and miss points carry into the next game |
 | 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
 
-Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and milestone 5 later that day: first the schedule, then players' answers. Milestone 6 comes in three parts (see [design/lineups.md](design/lineups.md)). Part 1, the lineup at lock, is built but switched off until part 2 is live.
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and milestone 5 later that day: first the schedule, then players' answers. Milestone 6 comes in three parts (see [design/lineups.md](design/lineups.md)). Part 1, the lineup at lock, and part 2, changing a lineup, are built. Automatic lineups stay switched off until the owner says to switch them on. Part 3 lets the captain lock a game with a button and change when games lock. The owner put that before seasons (TEAM-8), which aren't planned for now, and before "not played" (SCH-5).
 
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 

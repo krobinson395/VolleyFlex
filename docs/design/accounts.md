@@ -92,8 +92,8 @@ Automated tests can't use a real Google account, so:
 
 - The local database has sign-in turned on, with made-up users that only tests create.
 - Browser tests get a session for such a user and put it in the browser's cookies. They check everything after signing in, and that the button leads to the right address with the right details.
-- The main pickup story runs signed out with accounts on, and once signed in, to check that it's the same and that nothing about the account is stored with the entry.
-- The way back from Google is tested with codes that are missing, wrong and used twice.
+- The main pickup story runs signed out with accounts on. No pickup table points to an account, which a database test checks.
+- The way back from Google is tested with a code that is used twice, or in another browser than the one that asked.
 - The owner tried the real Google button on phones, right after accounts went live.
 
 ## Good to know

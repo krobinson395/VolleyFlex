@@ -59,7 +59,7 @@ This page has the heading "Manage team", a link with the team's name that goes b
 
 ### Adding and changing a game
 
-`/account/teams/[teamId]/games/new` has "Date", "Start time", "Location", "Opponent (optional)" and "Notes (optional)". The button is "Add game". From part 2, it says under the time: "Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM."
+`/account/teams/[teamId]/games/new` has "Date", "Start time", "Location", "Opponent (optional)" and "Notes (optional)". The button is "Add game". From part 2, it says under the time: "The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then."
 
 Only the captain gets this form. A player sees "Only the captain can add games.", and anyone else sees what they would see on the team's page.
 
@@ -95,7 +95,7 @@ After the messages about a game or team that has changed, started or was cancell
 - **Everyone on the team sees** the date, time, location, opponent and notes. The time zone is only named until the game starts, because the team can have another one later.
 - **From part 2, the page has this order,** from a mockup the owner approved: the details, "Back to team", when answers close, the reader's own answer or the form, the lists of names, and at the bottom the captain's "Change game" and "Cancel game". For the captain, "Add another game" is beside "Back to team", so that entering a season doesn't take scrolling past all the names.
 - **Under the details, everyone has the button "Back to team",** which opens the team's page on "Schedule", also when the game is cancelled or over.
-- **From part 2,** they also see when answers close, such as "Answers close Thu, Jan 14, 8:00 AM." After that: "Answers are closed." Until milestone 6 it adds "Your captain decides who plays where." A game that is cancelled or has started shows none of this. Part 1 says nothing about answers, because nobody can answer yet.
+- **From part 2,** they also see when answers close, as "The lineup is generated Thu, Jan 14, 8:00 AM. You can answer until then." What it says after that is in [lineups.md](lineups.md). A game that is cancelled or has started shows none of this. Part 1 says nothing about answers, because nobody can answer yet.
 - **The captain also has** "Change game" and "Cancel game", until the game starts or is cancelled.
 - **"Cancel game"** asks: "Cancel this game? It stays on the schedule, marked as cancelled. This can't be undone." Then "Yes, cancel it" or "Keep the game".
 - **Moving it to another day** when someone has answered asks first: "Moving this game to another day clears all 6 answers, and everyone has to answer again." Then "Yes, move it" or "Go back". Changing only the time, location, opponent or notes keeps the answers. With one answer it says "clears the 1 answer", and with two "clears both answers". "Go back" leads to the form with everything that was typed.
@@ -122,7 +122,7 @@ The form is there right away for someone who hasn't answered. "Change my answer"
 |---|---|
 | Neither "I'm coming" nor "I can't come" | "Choose whether you're coming." beside the question |
 | No first choice, no second choice, or the same one twice | The same as in pickup, beside the field |
-| Answers have closed since | "Answers for this game are closed." The page shows the last saved answer, without a form, and the message stays |
+| Answers have closed since | "It's too late to answer for this game." The page shows the last saved answer, without a form, and the message stays |
 | The game has moved to another day since | "This game has moved to another day, so nothing was saved. Check the new day, then answer again." The page shows the new day, and the form keeps what was chosen. Saving again is for the new day. See "If the page itself changes to another day" under "Rules" |
 | The game was cancelled since, or the player isn't on the team anymore | No message of its own. The page shows how things are now |
 
@@ -133,7 +133,7 @@ A game that is cancelled, has started or no longer takes answers has no form. It
 ## Rules
 
 - **When answers close (LOCK-1):** at 8:00 AM on the day of the game, or 2 hours before the start if it starts before 10:00 AM. If that has already come when a game is added or moved, it's 2 hours before the start. If that has passed too, answers are closed from the beginning. A game at 1:00 AM therefore closes at 11:00 PM the evening before.
-- **The database decides (PREF-4).** It refuses an answer from the closing time on, by its own clock, whatever the page shows. If the answer had to wait for another change to the team, the time after waiting counts. The page then says "Answers for this game are closed." and shows the last saved answer.
+- **The database decides (PREF-4).** It refuses an answer from the closing time on, by its own clock, whatever the page shows. If the answer had to wait for another change to the team, the time after waiting counts. The page then says "It's too late to answer for this game." and shows the last saved answer.
 - **Moving a game (SCH-3):** another day clears the answers and sets a new closing time, also when answers were already closed. Another time on the same day keeps the answers. It sets a new closing time only if answers haven't closed yet.
 - **Changing the team's time zone (TEAM-6):** games that haven't started keep their clock time, so 7:00 PM stays 7:00 PM. The rest is as for a new time on the same day. Once there are games, "Change team" says under the time zone: "Games that haven't started keep their clock time." A game can count as started because of this. Games that have started don't change.
 - **Daylight saving:** the database works with the clock time in the team's place. A time that is skipped when the clocks change counts as an hour later, but shows as the captain entered it. A time that happens twice counts as the second one. "2 hours before" are always two real hours.

@@ -91,9 +91,9 @@ export function nameError(name: string, isOwn: boolean): string | undefined {
 
 export type ChoiceErrors = Partial<Record<keyof Choices, string>>;
 
-/** Reads the first and second choice from a form. See `readEntry`. */
+/** Reads the first and second choice from a form, or from a map. See `readEntry`. */
 export function readChoices(
-  form: FormData,
+  form: { get: (field: string) => unknown },
   isOwn = true,
 ): { choices: Choices; errors: null } | { choices: null; errors: ChoiceErrors } {
   const [first, second] = [form.get("firstChoice"), form.get("secondChoice")];

@@ -211,7 +211,7 @@ export async function signOut(page: Page, way: "click" | "tap" | "Enter" = "clic
  * Waits until the browser asks for a page of Google's, which it can't reach (see
  * playwright.config.ts). Run this before pressing the button.
  */
-export async function askedGoogle(context: BrowserContext): Promise<Request> {
+async function askedGoogle(context: BrowserContext): Promise<Request> {
   const request = await context.waitForEvent("request", (one) =>
     /(^|\.)google\.com$/.test(new URL(one.url()).hostname),
   );

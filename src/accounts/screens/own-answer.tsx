@@ -28,7 +28,7 @@ interface Props {
 }
 
 interface OwnAnswerProps extends Props {
-  /** Their place in the lineup, which is shown instead once there is one. */
+  /** What is shown instead, such as their place once there is a lineup. */
   place?: ReactNode;
 }
 
@@ -79,7 +79,7 @@ export function OwnAnswer({ userId, game, place }: OwnAnswerProps) {
     <section className="flex flex-col items-start gap-3">
       {wasTooLate && !isOpen && (
         <p role="alert" className="font-medium text-danger">
-          Answers for this game are closed.
+          It&apos;s too late to answer for this game.
         </p>
       )}
       {place ?? (

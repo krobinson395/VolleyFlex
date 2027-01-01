@@ -8,7 +8,6 @@ import { runAsOwner, test } from "./pickup";
 import { atTheSameMoment, callAs, joinTeam, newTeam, runAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "Doesn't use a browser");
 
 test("SCH-1 SCH-3 SCH-4 TEAM-2 TEAM-6 TEAM-9 two things at the same moment never break the rules for games", async () => {
   const people = await Promise.all(["Juniper", "Marlowe", "Aster", "Bramble"].map(newAccount));

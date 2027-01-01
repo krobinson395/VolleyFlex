@@ -9,10 +9,13 @@ interface Props {
   label: string;
   /** What takes the button's place. It has to take the focus, and use `useMovesPage`. */
   children: (close: () => void) => ReactNode;
+  /** What is above and below the button while it's there, and goes when it opens. */
+  above?: ReactNode;
+  below?: ReactNode;
 }
 
 /** A button that opens a form or question in its own place. */
-export function Opening({ label, children }: Props) {
+export function Opening({ label, children, above, below }: Props) {
   const isPaused = useIsPaused();
   const [isOpen, setIsOpen] = useState(false);
 
@@ -25,7 +28,7 @@ export function Opening({ label, children }: Props) {
   }, [isOpen]);
 
   if (isOpen) return children(() => setIsOpen(false));
-  return (
+  const closed = (
     <button
       ref={button}
       type="button"
@@ -38,5 +41,13 @@ export function Opening({ label, children }: Props) {
     >
       {label}
     </button>
+  );
+  if (!above && !below) return closed;
+  return (
+    <>
+      {above}
+      <div>{closed}</div>
+      {below}
+    </>
   );
 }

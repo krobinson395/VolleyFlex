@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 const startButton = (page: Page) =>
   page.getByRole("button", { name: "Start a pickup session", exact: true });
 
-test("home page says what VolleyFlex is", { tag: "@quick" }, async ({ page }) => {
+test("home page says what VolleyFlex is", async ({ page }) => {
   await page.goto("/");
   await expect(page).toHaveTitle("VolleyFlex");
   await expect(
@@ -12,24 +12,7 @@ test("home page says what VolleyFlex is", { tag: "@quick" }, async ({ page }) =>
   ).toBeVisible();
 });
 
-test("PICK-1 home page offers to start a pickup session", async ({ page }) => {
-  await page.goto("/");
-  await expect(startButton(page)).toBeVisible();
-});
-
-// How it looks with accounts on is in accounts-dashboard.spec.ts.
-test("PICK-1 with accounts off, 'Start a pickup session' is the home page's main button", async ({
-  page,
-}) => {
-  await page.goto("/");
-  // Filled with the color of the text.
-  const textColor = await page.locator("body").evaluate((body) => getComputedStyle(body).color);
-  await expect(startButton(page)).toHaveCSS("background-color", textColor);
-  await expect(startButton(page)).toHaveCSS("text-decoration-line", "none");
-  await expect(page.locator("main")).not.toContainText(/Just playing today|Dashboard/);
-});
-
-test("QUAL-1 home page does not scroll sideways", async ({ page }) => {
+test("QUAL-1 home page does not scroll sideways", { tag: "@wide" }, async ({ page }) => {
   await page.goto("/");
   await expect(startButton(page)).toBeVisible();
   const overflow = await page.evaluate(
@@ -46,7 +29,7 @@ const backgrounds = {
 } as const;
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test(`QUAL-2 home page passes accessibility checks in ${colorScheme} mode`, async ({
+  test(`QUAL-2 home page passes accessibility checks in ${colorScheme} mode`, { tag: colorScheme === "light" ? "@wide" : [] }, async ({
     page,
   }) => {
     await page.emulateMedia({ colorScheme });

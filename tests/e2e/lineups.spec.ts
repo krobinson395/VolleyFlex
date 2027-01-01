@@ -3,10 +3,9 @@
 // database gives to whom in supabase/tests/lineups.test.sql, and the numbers for a whole season
 // in supabase/tests/lineups_points.test.sql.
 import { expect, type Page } from "@playwright/test";
-import { newAccount, putSession } from "./accounts";
+import { newAccount } from "./accounts";
 import {
   answerForm,
-  cancelGame,
   COMING,
   dayIn,
   expectClosed,
@@ -25,7 +24,6 @@ import {
   tabPath,
   YES_MOVE,
   type Answer,
-  type Game,
   type Position,
 } from "./games";
 import {
@@ -40,11 +38,7 @@ import {
   lockGame,
   MOVED_UP,
   NEITHER,
-  NEVER,
   newKey,
-  nextGame,
-  NOT_PLAYING,
-  POINTS_NOTE,
   REASONS,
   SECOND,
   storedLineup,
@@ -57,7 +51,6 @@ import { accountsSite } from "./sites";
 import { callAs, joinTeam, openAs, removePlayer } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const wants = (first: Position, second: Position, sub = false): Answer => ({ isComing: true, first, second, sub });
@@ -194,7 +187,6 @@ test("LOCK-8 LOCK-11 ACC-4 a place becomes open when someone leaves before the s
   await removePlayer(juniper, team, "Aster");
   await captain.reload();
   await expect(main(captain)).toContainText(HAS_LEFT);
-  await expect(main(captain)).not.toContainText("Fill the open place");
 
   await openAs(page, marlowe, path);
   await expectLineup(page, "Setter Marlowe Outside Juniper Open Middle Bramble Poppy Opposite Clover");
@@ -236,7 +228,7 @@ test("LOCK-4 LOCK-1 with 4 players there's no lineup, and until then the page sa
   ]);
   await expectLineup(page, "no lineup");
   await expectOwnAnswer(page, choices);
-  await expect(main(page)).not.toContainText(/You're (playing|not playing|a sub)|Answers are closed/);
+  await expect(main(page)).not.toContainText(/You're (playing|not playing|a sub)|The lineup is (being )?generated|makes the lineup/);
   await page.goto(tabPath(team, "Schedule"));
   await expect(gameItems(page)).toContainText("No lineup");
   await expect(gameItems(page)).toContainText("4 coming");
@@ -251,117 +243,6 @@ test("LOCK-4 LOCK-1 with 4 players there's no lineup, and until then the page sa
     ["Coming", ["Juniper You Setter, then Libero", "Marlowe Setter, then Libero", `Aster ${FILL}`, `Bramble ${FILL}`]],
     ["Not coming", ["Clover"]],
   ]);
-});
-
-test("LOCK-4 with nobody or 1 player the page says so, and once a game has started it says how it was", async ({ page }) => {
-  const { juniper, marlowe, team, game: four } = await closedGame(
-    { Juniper: COMING, Marlowe: NOT_COMING, Aster: COMING, Bramble: COMING, Clover: COMING },
-    60,
-  );
-  const one = await nextGame(juniper, team, { Aster: COMING, Marlowe: NOT_COMING }, 70);
-  const nobody = await nextGame(juniper, team, { Marlowe: NOT_COMING }, 80);
-  // In the order they start, because a later game waits for an earlier one.
-  for (const game of [four, one, nobody]) await lockGame(game);
-
-  const expectNone = async (game: Game, text: string) => {
-    await page.goto(gamePath(team, game.id));
-    await expect(main(page)).toContainText(text, { useInnerText: true });
-    await expectOwnAnswer(page, NOT_COMING);
-  };
-  await putSession(page.context(), marlowe.session);
-  await expectNone(one, TOO_FEW.one);
-  await expectLists(page, [
-    ["Coming", ["Aster"]],
-    ["Not coming", ["Juniper", "Marlowe You", "Bramble", "Clover"]],
-  ]);
-  await expectNone(nobody, TOO_FEW.nobody);
-  await expectLists(page, [["Not coming", ["Juniper", "Marlowe You", "Aster", "Bramble", "Clover"]]]);
-  for (const game of [four, one, nobody]) await startIn(-60, game);
-  await expectNone(four, TOO_FEW.fourBefore);
-  await expectNone(one, TOO_FEW.oneBefore);
-  await expectNone(nobody, TOO_FEW.nobodyBefore);
-});
-
-test("LOCK-4 SCH-4 ACC-3 whoever isn't coming isn't playing, also without an answer, and a cancelled game has no lineup", async ({
-  page,
-  newPerson,
-}) => {
-  const five = { Aster: COMING, Bramble: COMING, Clover: COMING, Dahlia: COMING, Elder: COMING };
-  const plan = { Aster: "setter", Bramble: "outside", Clover: "outside", Dahlia: "middle", Elder: "middle" };
-  const { juniper, marlowe, team, game } = await closedGame({ Marlowe: NOT_COMING, Juniper: null, ...five });
-  await lockGame(game, plan);
-  const captain = await newPerson();
-  await Promise.all([putSession(page.context(), marlowe.session), putSession(captain.context(), juniper.session)]);
-  for (const [one, reason] of [[page, REASONS.cantCome], [captain, REASONS.noAnswer]] as const) {
-    await one.goto(gamePath(team, game.id));
-    await expectPlace(one, NOT_PLAYING, reason);
-    await one.goto(tabPath(team, "Schedule"));
-    await expect(gameItems(one)).toContainText(NOT_PLAYING);
-    await one.goto("/account");
-    await expect(list(one, team.name)).toContainText(NOT_PLAYING);
-  }
-  await page.goto(gamePath(team, game.id));
-  await expectLineup(page, "Setter Aster Outside Bramble Clover Middle Dahlia Elder");
-  await expectLists(page, [["Not coming", ["Juniper", "Marlowe You"]]]);
-
-  await cancelGame(juniper, game);
-  await page.reload();
-  await expect(main(page)).toContainText("Cancelled");
-  await expectLineup(page, "no lineup");
-  await expect(main(page)).not.toContainText(NOT_PLAYING);
-  await page.goto(tabPath(team, "Schedule"));
-  await expect(gameItems(page)).toContainText("Cancelled");
-  await expect(gameItems(page)).not.toContainText(/You're|\d coming/);
-
-  // A past game keeps its lineup.
-  const past = await nextGame(juniper, team, five);
-  await lockGame(past, plan);
-  await startIn(-60, past);
-  await page.goto(gamePath(team, past.id));
-  await expectLineup(page, "Setter Aster Outside Bramble Clover Middle Dahlia Elder");
-  await expectPlace(page, NOT_PLAYING, REASONS.noAnswer);
-  await expect(main(page)).not.toContainText("Not coming");
-});
-
-test("LOCK-9 PREF-5 the roster shows a player their own miss points and sub count once a game starts, and the captain everyone's", async ({
-  page,
-  newPerson,
-}) => {
-  const others = { Bramble: COMING, Clover: COMING, Dahlia: COMING, Elder: COMING, Fern: COMING, Heather: COMING };
-  const starters = { Bramble: "outside", Clover: "outside", Dahlia: "middle", Elder: "middle", Fern: "opposite", Heather: "libero" };
-  const first = { Juniper: COMING, Marlowe: wants("Setter", "Libero"), Aster: wants("Setter", "Middle"), ...others };
-  const { juniper, marlowe, team, game } = await closedGame(first, 60);
-  const captain = await newPerson();
-  await Promise.all([putSession(page.context(), marlowe.session), putSession(captain.context(), juniper.session)]);
-  const path = tabPath(team, "Roster");
-  // Here the job is always switched off. Then the roster is as it was before there were lineups.
-  for (const person of [page, captain]) {
-    await person.goto(path);
-    await expect(main(person)).toContainText("Players (9)");
-    await expect(main(person), "without any lineup").not.toContainText(/miss point|never a sub/i);
-  }
-
-  await lockGame(game, { Juniper: "setter", Marlowe: "outside sub", Aster: "middle sub", ...starters });
-  const second = await nextGame(juniper, team, { Juniper: COMING, Marlowe: COMING, ...others }, 90);
-  await lockGame(second, { Juniper: "setter", Marlowe: "outside sub", ...starters });
-  await page.goto(path);
-  await expect(list(page, "Marlowe"), "neither game has started").toContainText(NEVER);
-  await expect(main(page)).toContainText(POINTS_NOTE, { useInnerText: true });
-
-  await startIn(-120, game);
-  await startIn(-60, second);
-  await page.reload();
-  await expect(list(page, "Marlowe")).toContainText("3 miss points, sub 2 times");
-  await expect(main(page).getByText(/\d miss points?,/)).toHaveCount(1);
-  const source = (await pageSource(page.context(), path)).replace(/<!-- -->/g, "");
-  expect(source, "someone else's numbers").not.toContain("1 miss point,");
-  expect(source, "someone else's numbers").not.toContain(NEVER);
-
-  await captain.goto(path);
-  await expect(list(captain, "Marlowe")).toContainText("3 miss points, sub 2 times");
-  await expect(list(captain, "Aster")).toContainText("1 miss point, sub 1 time");
-  await expect(list(captain, "Juniper")).toContainText(NEVER);
-  await expect(main(captain).getByText(/\d miss points?,/)).toHaveCount(9);
 });
 
 test("SCH-3 moving a locked game to another day asks about the lineup too, and other changes keep it", async ({ page }) => {

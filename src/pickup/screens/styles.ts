@@ -17,7 +17,7 @@ export const linkButtonStyle =
   "min-h-11 cursor-pointer text-left underline aria-disabled:opacity-60";
 
 export const inputStyle =
-  "min-h-11 w-full min-w-0 rounded-md border border-muted bg-background px-[min(0.75rem,3vw)] py-2 text-foreground aria-invalid:border-danger";
+  "min-h-11 w-full min-w-0 rounded-md border border-muted bg-background px-[min(0.75rem,3vw)] py-2 text-foreground disabled:opacity-60 aria-invalid:border-danger";
 
 /**
  * For a line with a name that someone typed. It cuts off anything drawn outside it,

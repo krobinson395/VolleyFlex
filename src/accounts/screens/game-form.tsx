@@ -152,7 +152,7 @@ function GameFields({ about, start, places }: FieldsProps) {
         label="Start time"
         type="time"
         defaultValue={start.startTime}
-        note="Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM."
+        note="The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then."
       />
       <GameField
         field={about("location")}

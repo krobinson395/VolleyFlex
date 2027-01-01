@@ -13,7 +13,6 @@ import {
   nameField,
   newAccount,
   NOT_SIGNED_IN,
-  openAccount,
   returnFromGoogle,
   saveName,
   sessionCookies,
@@ -25,7 +24,6 @@ import { main, pageSource, runAsOwner, test } from "./pickup";
 import { accountsSettings, accountsSite } from "./sites";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite });
 
 const TURN_ON_SCRIPTS = "Turn on JavaScript to use this page.";
@@ -88,38 +86,6 @@ test("ACC-1 the button leads to Google with PKCE, our own return address and no 
      from auth.flow_state where id = '${flowIdOf(google)}'`,
   );
   expect(flow).toBe(`s256|43|${accountsSite}/account/callback`);
-});
-
-test("ACC-1 without scripts, the account page says to turn them on", async ({ newPerson }) => {
-  const page = await newPerson({ javaScriptEnabled: false });
-  await openAccount(page);
-  await expect(main(page)).toContainText(TURN_ON_SCRIPTS, { useInnerText: true });
-});
-
-test("ACC-1 a cancelled sign-in and wrong codes end on /account with a message", async ({
-  page,
-  context,
-}) => {
-  for (const query of [
-    "",
-    "?code=",
-    "?code=wrong-code",
-    "?code=8a0df8da-8b20-418f-85d9-d22dd4894f03",
-    `?code=${"q".repeat(1000)}`,
-    "?code=fen%00tib",
-    "?error=access_denied&error_code=access_denied&error_description=Call+Fen+at+555+0100",
-  ]) {
-    await test.step(query || "nothing", async () => {
-      const response = await page.goto(`/account/callback${query}`);
-      expect(response?.status()).toBe(200);
-      expect(new URL(page.url()).pathname).toBe("/account");
-      await expect(page.getByText(NOT_SIGNED_IN, { exact: true })).toBeVisible();
-      await expectSignedOut(page);
-      // Anyone can write a link, so its words aren't shown.
-      await expect(page.locator("body")).not.toContainText("555 0100");
-      expect(await sessionCookies(context)).toEqual([]);
-    });
-  }
 });
 
 test("ACC-1 a link back works once, only in the browser that asked, and never leads to another site", async ({

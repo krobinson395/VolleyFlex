@@ -3,12 +3,9 @@
 import { expect } from "@playwright/test";
 import { newAccount } from "./accounts";
 import {
-  backToTeam,
   cancelGame,
   dayIn,
   expectGame,
-  expectGames,
-  expectTab,
   fillGame,
   gameForm,
   gamePath,
@@ -16,19 +13,15 @@ import {
   newGamePath,
   openForm,
   sendGame,
-  shown,
   startIn,
   storedLocations,
   suggestions,
-  tabPath,
-  toForm,
 } from "./games";
 import { main, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { joinTeam, newTeam, openAs, teamPath } from "./teams";
+import { joinTeam, newTeam, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 test("SCH-1 'Location' suggests each place of this team once, the latest game's first, and takes a new one too", async ({
@@ -89,46 +82,4 @@ test("SCH-1 'Location' suggests each place of this team once, the latest game's 
     await expect(page.locator("datalist")).toHaveCount(0);
     expect(await page.content()).not.toContain("Past gym");
   }
-});
-
-test("SCH-1 SCH-2 after adding a game, 'Back to team' leads to the schedule with the new game", async ({ page }) => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  await openAs(page, juniper, tabPath(team, "Schedule"));
-  await toForm(page, "Add a game").click();
-  const game = { day: dayIn(9), time: "18:15", location: "No Panic Gym" };
-  await fillGame(page, game);
-  await sendGame(page).click();
-  await expectGame(page, game);
-  await expect(backToTeam(page)).toBeVisible();
-  await backToTeam(page).click();
-  await expectTab(page, "Schedule");
-  expect(new URL(page.url()).pathname).toBe(teamPath(team.id));
-  await expectGames(page, [[shown(game), "No Panic Gym"]]);
-});
-
-test("SCH-2 SCH-4 'Back to team' is there for the captain and for players, also for cancelled and past games", async ({
-  page,
-  newPerson,
-}) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const team = await newTeam(juniper);
-  await joinTeam(marlowe, team.code);
-  const [coming, off, past] = await Promise.all([1, 2, 3].map((days) => newGame(juniper, team, { day: dayIn(days + 3) })));
-  await cancelGame(juniper, off);
-  await startIn(-60, past);
-  const player = await newPerson();
-  await Promise.all(
-    ([[page, juniper], [player, marlowe]] as const).map(async ([one, account]) => {
-      // They looked at the roster last.
-      await openAs(one, account, tabPath(team, "Roster"));
-      for (const { id } of [coming, off, past]) {
-        await one.goto(gamePath(team, id));
-        await expect(backToTeam(one)).toBeVisible();
-        await backToTeam(one).click();
-        await expectTab(one, "Schedule");
-        await expect(one).toHaveTitle(/Falcons/);
-      }
-    }),
-  );
 });

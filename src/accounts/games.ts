@@ -50,6 +50,11 @@ export interface Game extends GameSummary, LineupSummary {
   coming: ComingPlayer[];
   notComing: ListedPlayer[];
   noAnswer: ListedPlayer[];
+  /**
+   * Only for the captain: whether the miss points or sub counts of anyone in the lineup have
+   * changed since it was made. Never after the start.
+   */
+  haveNumbersChanged?: boolean;
 }
 
 /** Whether players can still answer. The database decides it again when they do. */

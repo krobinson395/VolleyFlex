@@ -34,7 +34,7 @@ Items marked † are details the owner has not explicitly confirmed. They are li
 - **TEAM-5** The captain can remove a member, which also resets the invite link so they cannot rejoin with it. A member can leave.
 - **TEAM-6** Each team has a time zone, set by the captain. All game and lock times use it. If it changes, games that have not started keep their clock time, so a 7:00 PM game stays at 7:00 PM. This counts as a time-only change under SCH-3. Games that have started are not affected.
 - **TEAM-7** Only team members can see a team's roster, schedule and lineups. The one exception is the captain's name, which signed-in people with the invite link see before joining.
-- **TEAM-8** The captain can start a new season, which resets everyone's miss points and sub appearances. Past games stay visible. A game belongs to the season that is current when it starts.
+- **TEAM-8** (Not planned for now. The captain can make a new team for a new season.) The captain can start a new season, which resets everyone's miss points and sub appearances. Past games stay visible. A game belongs to the season that is current when it starts.
 - **TEAM-9** The captain can delete the team, after a warning that this permanently removes its games and lineups.
 
 ## Schedule
@@ -57,7 +57,7 @@ The schedule belongs to one team. League-wide features such as standings are out
 
 ## Lock and lineup
 
-- **LOCK-1** A game locks at 8:00 AM team time on game day. If the game starts before 10:00 AM, it locks 2 hours before the start. If that time has already passed when a game is added or moved, or when the team's time zone changes, it locks 2 hours before the start instead. If that has passed too, it locks at once with the answers it has, and the captain can set the lineup by hand.
+- **LOCK-1** A game locks at the time its team has set: at a full hour on the day of the game or the day before, or 1 to 24 hours before the start. A team starts with 8:00 AM on the day of the game. The captain can set another time for a single game. If the set time is less than 2 hours before the start, the game locks 2 hours before the start, unless the captain chose 1 hour before. If the time has already passed when a game is added or changed, or when the team's time or time zone changes, it locks 2 hours before the start instead. If that has passed too, it locks at once with the answers it has, and the captain can set the lineup by hand.
 - **LOCK-2** Locking happens without anyone taking action, within 5 minutes of the lock time.
 - **LOCK-3** Locking the same game twice has no extra effect.
 - **LOCK-4** At lock, the app generates a lineup using [MATCHING.md](MATCHING.md) and shows it to the whole team.
@@ -70,6 +70,9 @@ The schedule belongs to one team. League-wide features such as standings are out
 - **LOCK-11** If a player leaves the team, is removed, or deletes their account between lock and start, their place is shown as open and the captain is emailed. The captain can fill it or re-run the matching.
 - **LOCK-12** A lineup can have been matched using points that are out of date by now: because an earlier game that day was added, moved, cancelled or marked "not played", because its published lineup changed, or because a new season has started. If the miss points or sub appearances of anyone in a lineup really differ from those it was matched with, the captain is warned about each such game that has locked but not started, and offered a re-run. No lineup changes by itself.
 - **LOCK-13** If fewer than 5 players are attending after lock, the captain can publish "no lineup". This replaces the published lineup, and players are emailed as for any other published change. Nobody's miss points or sub appearances change for that game. If enough players return before the game starts, the captain can re-run the matching.
+- **LOCK-14** While answers are open and at least 5 players are coming, the captain can lock a game right away. The lineup is made and published as at the normal time.
+- **LOCK-15** The captain can undo this until the time the game would have locked anyway. That removes the lineup and opens answers again. Nobody's answer is lost.
+- **LOCK-16** Changing a time never changes a game that has locked.
 
 ## Notifications
 

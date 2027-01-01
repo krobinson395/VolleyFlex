@@ -13,9 +13,10 @@ import { joinTeam, newTeam, type Team } from "./teams";
 
 // What the pages say
 
-export const WAITING = "Answers are closed. The lineup will be here in a few minutes.";
+export const WAITING = "The lineup is being generated. It will be here in a few minutes.";
 export const NOT_PLAYING = "You're not playing";
-export const HAS_LEFT = "Someone in this lineup has left the team.";
+export const HAS_LEFT =
+  "Someone in this lineup has left the team. Fill the open place, or work the lineup out again.";
 const noLineup = (who: string) => `No lineup. ${who} coming, and it takes 5.`;
 export const TOO_FEW = {
   four: noLineup("Only 4 players are"),
@@ -37,13 +38,13 @@ export const REASONS = {
   movedUp: "There's no Libero with 6 players, so your second choice counted as your first.",
   shared: "There are more than 7 players, so some share a position.",
   offered: "You offered to be a sub.",
+  chosen: "Your captain chose this place for you.",
+  added: "Your captain added you to this game.",
   // For whoever isn't playing
   cantCome: "You said you can't come.",
-  noAnswer: "You didn't answer before answers closed.",
+  noAnswer: "You didn't answer before the lineup was generated.",
+  takenOut: "Your captain marked you as not coming.",
 };
-export const NEVER = "0 miss points, never a sub";
-export const POINTS_NOTE =
-  "Miss points go up when you don't get your first choice, and make it more likely next time. Once you get it, they go back to 0.";
 /** What moving a game to another day clears. */
 export const andLineup = (answers: string) => `${answers} and the lineup`;
 
@@ -121,19 +122,37 @@ export async function newKey(minutes = 5): Promise<string> {
 
 const callAsSite = (name: string, args: object) => callSupabase(`/rest/v1/rpc/${name}`, args);
 
-/** More than there can be games of other tests that come first. */
-const MOST_TURNS = 1000;
+/**
+ * Gets what the site would get if there were no other tests, as JSON, with the rights of someone who
+ * isn't signed in. "null" if nothing is due. Other tests have games that are due at the same time,
+ * and waiting for all of those takes too long. So the teams of these games go first: they all move by
+ * the same 1000 years, which keeps the order among them, and then back. In one go, so that no other
+ * test notices, or takes the turn.
+ */
+async function dueWithoutOthers(ids: string[], key: string): Promise<string> {
+  const list = ids.map(quoted).join();
+  const answer = await runAsOwner(`begin;
+    select set_config('test.is_due', exists (select from public.due_games where id in (${list}))::text, true);
+    update public.teams set last_lock_try_at = coalesce(last_lock_try_at, created_at) - interval '1000 years'
+    where id in (select team_id from public.games where id in (${list}));
+    set local role anon;
+    select case when current_setting('test.is_due') = 'true' then public.get_due_game(${quoted(key)}) end;
+    reset role;
+    update public.teams set last_lock_try_at = last_lock_try_at + interval '1000 years'
+    where id in (select team_id from public.games where id in (${list})) and last_lock_try_at < '1500-01-01';
+    commit`);
+  return /^{.*}$/m.exec(answer)?.[0] ?? "null";
+}
 
 type Due = { id: string; stamp: string; players: { id: string }[] };
 
-/**
- * Gets this game as the site would. Other tests have games that are due at the same time, and
- * this leaves those alone, so it goes on until it's this one's turn.
- */
+/** Gets this game as the site would. It leaves the games of other tests alone. */
 export async function takeDue({ id }: Game, key: string): Promise<Due> {
-  for (let turn = 0; turn < MOST_TURNS; turn += 1) {
-    const due: Due | null = await callAsSite("get_due_game", { p_key: key });
+  // An earlier game of the same team can come first, but only a few times.
+  for (let turn = 0; turn < 20; turn += 1) {
+    const due: Due | null = JSON.parse(await dueWithoutOthers([id], key));
     if (due?.id === id) return due;
+    if (!due) break;
   }
   throw new Error("This game isn't due.");
 }
@@ -214,10 +233,6 @@ export async function withLockingSite(
   trouble: Trouble = {},
 ) {
   const ids = games.map(({ id }) => id);
-  const isAnyDue = async () =>
-    (await runAsOwner(`
-      select count(*) from public.games g where id in (${ids.map(quoted).join()}) and answers_close_at <= now()
-        and starts_at > now() and cancelled_at is null and not exists (select from public.lineups l where l.game_id = g.id)`)) !== "0";
   const link = createServer(async (request, response) => {
     const chunks: Buffer[] = [];
     for await (const chunk of request) chunks.push(chunk);
@@ -238,15 +253,13 @@ export async function withLockingSite(
       const { p_game_id: game } = JSON.parse(Buffer.concat(chunks).toString());
       if (trouble.cannotSave.has(game)) return void response.writeHead(500).end('{"message":"Made up"}');
     }
+    const asksWhatIsDue = request.url!.endsWith("/get_due_game");
     let answer = await ask();
-    if (request.url!.endsWith("/get_due_game")) {
-      const isOurs = () => answer.status !== 200 || ids.includes(JSON.parse(answer.text)?.id);
-      for (let turn = 0; !isOurs(); turn += 1) {
-        // Not each time, because it's slow. Another call can have locked it since.
-        const isOver = turn === MOST_TURNS || (turn % 50 === 0 && !(await isAnyDue()));
-        if (isOver) answer = { status: 200, text: "null" };
-        if (answer.text === "null") break;
-        answer = await ask();
+    if (asksWhatIsDue) {
+      // It is another test's turn. The site only waits for 5 seconds.
+      if (answer.status === 200 && !ids.includes(JSON.parse(answer.text)?.id)) {
+        const { p_key: key } = JSON.parse(Buffer.concat(chunks).toString());
+        answer = { status: 200, text: await dueWithoutOthers(ids, key) };
       }
       const id = answer.status === 200 && JSON.parse(answer.text)?.id;
       if (id) {
@@ -303,7 +316,7 @@ export async function expectPlace(page: Page, place: string, ...reasons: string[
   for (const reason of Object.values(REASONS)) {
     if (!reasons.some((one) => one.includes(reason))) expect(text, "another reason").not.toContain(reason);
   }
-  expect(text).not.toContain("Answers are closed.");
+  expect(text).not.toMatch(/The lineup is (being )?generated|Your captain makes the lineup/);
   // This was the answer, before there was a place.
   expect(text).not.toMatch(/You're (not )?coming/);
 }

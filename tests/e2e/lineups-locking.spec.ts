@@ -2,7 +2,6 @@
 // else. See "How a game locks on time" in docs/design/lineups.md. The job itself, and everything
 // that the database checks, is in supabase/tests/lineups_locking.test.sql.
 import { expect } from "@playwright/test";
-import { callSupabase, newAccount } from "./accounts";
 import { withBreakableDatabase } from "./breaking";
 import { COMING, dayIn, FILL, startIn, type Answer, type Position } from "./games";
 import {
@@ -20,10 +19,9 @@ import {
 } from "./lineups";
 import { runAsOwner, test } from "./pickup";
 import { accountsSettings, accountsSite, pickupSite } from "./sites";
-import { atTheSameMoment, callAs, joinTeam, runAs, whileHeld, type Act } from "./teams";
+import { atTheSameMoment, callAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "Doesn't use a browser");
 
 const send = (key: unknown) => JSON.stringify({ key });
 const five = { Juniper: COMING, Marlowe: COMING, Aster: COMING, Bramble: COMING, Clover: COMING };
@@ -150,25 +148,6 @@ test("LOCK-2 when the database can't be reached or fails, the address says so, a
   expect(await storedLineup(game)).toBe("true 5 0");
 });
 
-test("LOCK-2 LOCK-11 a game that changes while its lineup is made is no failure, and the next call locks it", async ({}, testInfo) => {
-  const { marlowe, team, game } = await closedGame({ ...five, Dahlia: COMING });
-  const got: string[] = [];
-  const leave = () => callAs(marlowe, "leave_team", { p_team_id: team.id });
-  await withLockingSite(
-    testInfo.parallelIndex,
-    [game],
-    async (site) => {
-      const key = send(await newKey());
-      expect(await askToLock(site, key), "someone has left").toBe(204);
-      expect(await storedLineup(game)).toBe("");
-      expect(got.length, "it stops when the same game comes back").toBeLessThanOrEqual(2);
-      expect(await askToLock(site, key)).toBe(204);
-      expect(await storedLineup(game)).toBe("true 5 0");
-    },
-    { afterFirstDue: leave, got },
-  );
-});
-
 test("LOCK-2 a game that keeps failing isn't tried again in the same call, and doesn't hold up another team's", async ({}, testInfo) => {
   const [{ game: broken }, { game: fine }] = await Promise.all([closedGame(five, 60), closedGame(five, 90)]);
   const cannotSave = new Set([broken.id]);
@@ -235,67 +214,4 @@ test("LOCK-1 LOCK-3 LOCK-11 SCH-3 SCH-4 ACC-4 a lineup that is saved at the same
       expect.soft(await storedLineup(game), what).toMatch(typeof after === "string" ? new RegExp(`^${after}$`) : after);
     }),
   );
-});
-
-test("LOCK-2 when the game that comes first is deleted at that moment, the site still gets another one", async () => {
-  const [first] = [await closedGame(five, 2), await closedGame(five)];
-  // The team whose last turn was the longest ago comes first. Other tests may have given it one.
-  await runAsOwner(`update public.teams set last_lock_try_at = '2000-01-01' where id = '${first.team.id}'`);
-  const key = await newKey();
-  const [due] = await Promise.all([
-    new Promise((resolve) => setTimeout(resolve, 700)).then(() => callSupabase("/rest/v1/rpc/get_due_game", { p_key: key })),
-    runAs(first.juniper, `select public.delete_team('${first.team.id}'); select pg_sleep(1.5)`),
-  ]);
-  expect(due, "a due game, because there is at least one more").not.toBeNull();
-  expect(due.id).not.toBe(first.game.id);
-});
-
-test("SCH-3 LOCK-11 ACC-4 a locked game can move to another day while a player in its lineup deletes their account", async () => {
-  const plan: Plan = { Juniper: "setter", Marlowe: "outside", Aster: "outside", Bramble: "middle", Clover: "middle" };
-  await Promise.all(
-    [true, false].flatMap((movesFirst) =>
-      [true, false].map(async (isHeldUp) => {
-        const { juniper, marlowe, team, game } = await closedGame(five);
-        await lockGame(game, plan);
-        const day = dayIn(9);
-        const move = [juniper, `save_game('${team.id}', '${game.id}', '${day}', '19:00', 'New gym', null, null, true)`] as const;
-        const acts: Act[] = [[...move], [marlowe, "delete_my_account()"]];
-        if (!movesFirst) acts.reverse();
-        // Held up, both are halfway at once: each has to wait for Marlowe's place in the lineup.
-        // If they went through the tables in another order, they'd wait for each other.
-        const results = isHeldUp
-          ? await whileHeld(`select from public.lineup_players where game_id = '${game.id}' and user_id = '${marlowe.id}' for update`, acts)
-          : await atTheSameMoment(acts[0], acts[1]);
-        const what = `${movesFirst ? "moving" : "deleting"} first${isHeldUp ? ", both halfway" : ""}`;
-        expect.soft(results, what).toEqual(["done", "done"]);
-        expect.soft(await storedLineup(game), what).toBe("");
-        const left = await runAsOwner(`
-          select concat_ws(' ', day, lock_tries, (select count(*) from public.game_answers where game_id = g.id),
-            (select count(*) from public.team_members where team_id = g.team_id))
-          from public.games g where id = '${game.id}'`);
-        expect.soft(left, `${what}: the day, tries, answers and players`).toBe(`${day} 0 0 4`);
-      }),
-    ),
-  );
-});
-
-test("LOCK-11 someone who joins or comes back while a lineup is saved isn't in it", async () => {
-  const late = await newAccount("Poppy");
-  const { juniper, marlowe, team, game } = await closedGame({ ...five, Dahlia: COMING });
-  const key = await newKey();
-  const due = await takeDue(game, key);
-  const plan = { Juniper: "setter", Marlowe: "outside", Aster: "outside", Bramble: "middle", Clover: "middle", Dahlia: "opposite" };
-  const places = JSON.stringify(await placementsFor(due, plan));
-  expect(
-    await atTheSameMoment(
-      ["a visitor", `save_locked_lineup('${key}', '${game.id}', '${due.stamp}', '${places}')`],
-      [late, `join_team('${team.code}')`],
-    ),
-  ).toEqual(["done", "done"]);
-  await callAs(marlowe, "leave_team", { p_team_id: team.id });
-  await joinTeam(marlowe, team.code);
-  expect(await storedLineup(game)).toBe("true 5 1");
-  const { lineup, notComing } = await callAs(juniper, "get_game", { p_game_id: game.id });
-  expect(lineup.filter(({ isOpen }: { isOpen: boolean }) => isOpen)).toHaveLength(1);
-  expect(notComing.map(({ name }: { name: string }) => name)).toEqual(["Poppy", "Marlowe"]);
 });

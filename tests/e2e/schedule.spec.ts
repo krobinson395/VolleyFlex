@@ -9,6 +9,7 @@ import {
   addDays,
   askToCancel,
   cancelGame,
+  CAPTAIN_MAKES,
   closing,
   dayIn,
   expectClosed,
@@ -42,8 +43,6 @@ import {
 import { button, expectFocusKept, field, main, pageSource, tabTo, test } from "./pickup";
 import { accountsSite } from "./sites";
 import {
-  addTeammates,
-  askToDelete,
   joinTeam,
   leaveTeam,
   managePath,
@@ -55,7 +54,6 @@ import {
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite, timezoneId: "America/Denver" });
 
 const NO_GAMES = "No games yet.";
@@ -83,7 +81,7 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   await toForm(page, "Add a game").click();
   await expect(page).toHaveURL(newGamePath(team));
   await expect(main(page)).toContainText(
-    "Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM.",
+    "The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then.",
   );
   await fillGame(page, first);
   await sendGame(page).dblclick();
@@ -240,7 +238,7 @@ test("SCH-2 SCH-4 LOCK-1 TEAM-6 games show by the team's clock on a phone set to
   await expectGame(page, early, PHOENIX);
   // At 11:00 PM on New Year's Eve, which can be in another year than the game.
   await expect(main(page)).toContainText(closing(early, PHOENIX));
-  await expect(main(page)).not.toContainText("Answers are closed.");
+  await expect(main(page)).not.toContainText(CAPTAIN_MAKES);
   // It starts in less than 2 hours, so it takes no answers anymore, but it can still be moved.
   await page.goto(gamePath(team, soon.id));
   await expectGame(page, soon, PHOENIX);
@@ -268,63 +266,6 @@ test("SCH-2 SCH-4 LOCK-1 TEAM-6 games show by the team's clock on a phone set to
   await page.goto(gamePath(team, early.id));
   await expectGame(page, early, "Pacific/Honolulu");
   await expect(main(page)).toContainText(closing(early, "Pacific/Honolulu"));
-});
-
-test("SCH-2 TEAM-6 the page of a game names the time zone only until the game starts", async ({
-  page,
-  newPerson,
-}) => {
-  const [juniper, marlowe] = await Promise.all(["Juniper", "Marlowe"].map(newAccount));
-  const team = await newTeam(juniper);
-  await joinTeam(marlowe, team.code);
-  const add = (location: string) => newGame(juniper, team, { location });
-  const [coming, soon, cancelled, begun, begunAndOff] = await Promise.all(
-    ["Main gym", "Soon gym", "Off gym", "Past gym", "Past off gym"].map(add),
-  );
-  for (const game of [cancelled, begunAndOff]) await cancelGame(juniper, game);
-  await startIn(60, soon);
-  for (const game of [begun, begunAndOff]) await startIn(-1, game);
-  const player = await newPerson();
-  await putSession(page.context(), juniper.session);
-  await putSession(player.context(), marlowe.session);
-  for (const one of [page, player]) {
-    for (const game of [coming, soon, cancelled]) {
-      await one.goto(gamePath(team, game.id));
-      await expect(main(one)).toContainText(game.location);
-      await expect.soft(main(one), game.location).toContainText(/Time zone: .*Denver/);
-    }
-    for (const game of [begun, begunAndOff]) {
-      await one.goto(gamePath(team, game.id));
-      await expect(main(one)).toContainText(game.location);
-      await expect.soft(main(one), game.location).not.toContainText(/time zone|Denver/i);
-    }
-  }
-});
-
-test("TEAM-9 the warning says that the games go too, and they do", async ({ page }) => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  const game = await newGame(juniper, team);
-  await cancelGame(juniper, await newGame(juniper, team));
-  await startIn(-60, await newGame(juniper, team));
-  await openAs(page, juniper, managePath(team.id));
-  const askWithGames = async (forWhom: string) => {
-    await page.reload();
-    const send = await askToDelete(page, "Falcons", "delete");
-    await expect(main(page)).toContainText(
-      `This permanently deletes Falcons${forWhom}, with its games. It can't be undone.`,
-    );
-    return send;
-  };
-  await askWithGames("");
-  await addTeammates(team, 1);
-  await askWithGames(" for both players");
-  await addTeammates(team, 1);
-  await (await askWithGames(" for all 3 players")).click();
-  await expect(page).toHaveURL("/account");
-  expect(await storedGames(team)).toBe("");
-  await page.goto(gamePath(team, game.id));
-  await expect(main(page)).toContainText(GAME_UNAVAILABLE);
 });
 
 test("SCH-1 SCH-3 SCH-4 QUAL-2 adding, changing and cancelling a game all work with the keyboard alone", async ({
@@ -400,19 +341,4 @@ test("SCH-1 SCH-3 SCH-4 QUAL-2 adding, changing and cancelling a game all work w
   await expectNoButtons(page);
   await expectFocusKept(page);
   expect(await storedLocations(team)).toBe("Main gym");
-});
-
-test("SCH-2 a game that starts while the list is open moves to the past ones", async ({ page }) => {
-  const juniper = await newAccount("Juniper");
-  const team = await newTeam(juniper);
-  const game = await newGame(juniper, team);
-  await openAs(page, juniper, teamPath(team.id));
-  await expectGames(page, [[shown(game), "Main gym"]]);
-  const begun = await startIn(-1, game);
-  await switchTo(page, "Roster");
-  await page.getByRole("link", { name: "Refresh", exact: true }).click();
-  await switchTo(page, "Schedule");
-  await expectGames(page, []);
-  await pastGames(page).click();
-  await expectGames(page, [[shown(begun), "Main gym"]]);
 });

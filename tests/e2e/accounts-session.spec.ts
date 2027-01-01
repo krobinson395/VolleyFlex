@@ -6,9 +6,9 @@ import {
   expectSignedIn,
   expectSignedOut,
   expired,
-  goToGoogle,
   GOOGLE_NAME,
   googleButton,
+  goToGoogle,
   nameField,
   newAccount,
   openAccount,
@@ -30,7 +30,6 @@ import { accountsSettings, accountsSite } from "./sites";
 import { invitePath, managePath, newTeam, teamPath } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite });
 
 /** Checks every cookie about signing in, also those that are only there on the way to Google. */
@@ -198,8 +197,7 @@ test("ACC-1 when Supabase is down, the page soon says so and the person stays si
 
       await putSession(page.context(), expired(session));
       setLink("sign-in is down");
-      // Answers that say nothing about the session. A real "this session is over" is in
-      // accounts-session-problems.spec.ts.
+      // Answers that say nothing about the session.
       const renewing = [401, 402, 429, 500, 520].map(async (status) => {
         const one = await newPerson();
         await putSession(one.context(), expired({ ...session, refresh_token: `answers-${status}` }));
@@ -273,4 +271,20 @@ test("ACC-5 QUAL-4 no page or script holds a key, a session or an email address"
     expect(all.includes(secret), what).toBe(false);
   }
   expect(all.match(/SUPABASE_\w+|gotrue\w*/i)?.[0], "Supabase's code").toBeUndefined();
+});
+
+test("ACC-1 signing out with an old session leaves no renewed one behind", async ({
+  page,
+  context,
+}) => {
+  const { session } = await newAccount("Marlowe");
+  await putSession(context, session);
+  await openProfile(page);
+  await expectProfile(page, "Marlowe");
+  await putSession(context, expired(session));
+  await signOutButton(page).click();
+  await expectSignedOut(page);
+  expect(await sessionCookies(context)).toEqual([]);
+  await page.reload();
+  await expectSignedOut(page);
 });

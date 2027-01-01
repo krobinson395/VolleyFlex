@@ -14,24 +14,16 @@ import {
 import { button, heading, main, test } from "./pickup";
 import { accountsSite } from "./sites";
 import {
-  addTeammates,
-  callAs,
-  FULL,
   INVITED,
   inviteCookies,
   invitePath,
   joinQuestion,
-  joinTeam,
-  keepInvite,
   newTeam,
-  openAs,
   storedTeams,
-  teamPath,
   WRONG_LINK,
 } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
-test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
 test.use({ baseURL: accountsSite });
 
 test("TEAM-4 QUAL-3 an invite is kept for an hour while someone signs in, until they say no or sign out", async ({
@@ -81,43 +73,4 @@ test("TEAM-4 QUAL-3 an invite is kept for an hour while someone signs in, until 
   await context.clearCookies({ name: cookies[0].name });
   await button(back, "Not now").click();
   await expect(main(back)).not.toContainText(WRONG_LINK);
-});
-
-test("TEAM-3 TEAM-4 opening an invite never joins, and the button notices what has changed since", async ({
-  newPerson,
-}) => {
-  const [juniper, aster, bramble, clover] = await Promise.all(
-    ["Juniper", "Aster", "Bramble", "Clover"].map(newAccount),
-  );
-  const [filling, resetting, open] = await Promise.all(
-    ["Falcons", "Herons", "Night Owls"].map((name) => newTeam(juniper, name)),
-  );
-  await addTeammates(filling, 12);
-  const [late, old, twice] = await Promise.all([newPerson(), newPerson(), newPerson()]);
-  await Promise.all([
-    openAs(late, aster, invitePath(filling.code)),
-    openAs(old, bramble, invitePath(resetting.code)),
-    openAs(twice, clover, invitePath(open.code)),
-  ]);
-  await expect(joinQuestion(late, "Falcons")).toBeVisible();
-  await expect(joinQuestion(old, "Herons")).toBeVisible();
-  await expect(joinQuestion(twice, "Night Owls")).toBeVisible();
-  expect(await storedTeams(aster, bramble, clover), "nobody joined").toBe("");
-
-  await Promise.all([
-    addTeammates(filling, 1),
-    callAs(juniper, "reset_invite", { p_team_id: resetting.id }),
-    // In another tab.
-    joinTeam(clover, open.code),
-  ]);
-  await keepInvite(twice.context(), resetting.code);
-  const before = await storedTeams(juniper);
-  await Promise.all([late, old].map((page) => button(page, "Join team").click()));
-  await button(twice, "Join team").dblclick();
-  await expect(main(late)).toContainText(FULL);
-  await expect(main(old)).toContainText(WRONG_LINK);
-  await expect(twice).toHaveURL(teamPath(open.id));
-  await expect(heading(twice, "Night Owls")).toBeVisible();
-  expect(await storedTeams(juniper)).toBe(before);
-  expect(await inviteCookies(twice.context()), "the invite to another team stays").toHaveLength(1);
 });

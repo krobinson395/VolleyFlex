@@ -19,6 +19,8 @@ const start = (site: string, env: Record<string, string>) => ({
 export default defineConfig({
   testDir: "tests/e2e",
   forbidOnly: isCI,
+  // More take as long on a computer with 14 cores, because each test then gets slower.
+  workers: isCI ? undefined : 6,
   reporter: isCI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
     baseURL: pickupSite,
@@ -32,7 +34,8 @@ export default defineConfig({
   },
   projects: [
     { name: "phone", use: { viewport: { width: 360, height: 740 } } },
-    { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
+    // Only the pages that could look wrong when they are wide. The rest is the same at every size.
+    { name: "desktop", grep: /@wide/, use: { viewport: { width: 1280, height: 800 } } },
   ],
   // Both use the local test database, which must be running.
   webServer: [start(pickupSite, pickupSettings), start(accountsSite, accountsSettings)],
