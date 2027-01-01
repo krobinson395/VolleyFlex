@@ -694,9 +694,8 @@ begin
 end
 $$;
 
--- The next game that needs a lineup, or null. Games that were given back before go behind the
--- others, so one that keeps failing never holds them up. A team's later game waits for its
--- earlier one (M-10), but not after 3 tries.
+-- The next game that needs a lineup, or null. Teams take turns, so one with many games, or with
+-- one that keeps failing, never holds up the others.
 create function public.get_due_game(p_key text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
