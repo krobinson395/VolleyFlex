@@ -5,6 +5,7 @@ import {
   expectSignedIn,
   newAccount,
   openAccount,
+  openProfile,
   pressGoogle,
   putSession,
   returnFromGoogle,
@@ -65,6 +66,7 @@ test("TEAM-4 QUAL-3 an invite is kept for an hour while someone signs in, until 
   await context.addCookies(cookies);
   await openAccount(back);
   await expect(joinQuestion(back, "Falcons")).toBeVisible();
+  await openProfile(back);
   await signOut(back);
   expect(await inviteCookies(context)).toEqual([]);
   expect(await storedTeams(marlowe), "nobody joined").toBe("");

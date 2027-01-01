@@ -9,7 +9,7 @@ interface Props {
   userId: string;
   /** The name to change, or `null` to finish signing up, which asks about age. */
   displayName: string | null;
-  onSaved: () => void;
+  onSaved?: () => void;
   onCancel?: () => void;
 }
 

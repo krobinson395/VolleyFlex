@@ -2,7 +2,7 @@
 // "The team" in docs/design/schedule.md. Playwright turns that memory off, so these tests send
 // the event that the browser sends then.
 import { expect, type Page } from "@playwright/test";
-import { newAccount, putSession } from "./accounts";
+import { expectProfile, expectSignedOut, newAccount, PROFILE, putSession } from "./accounts";
 import { holdAnswers } from "./breaking";
 import {
   cancelGame,
@@ -181,6 +181,8 @@ test("ACC-1 SCH-1 SCH-2 TEAM-1 coming back to the other account pages shows how 
     ["/account", gamePath(team, game.id), newGamePath(team), "/account/teams/new"].map(open),
   );
   await expect(main(account)).toContainText("Herons");
+  const profile = await open(PROFILE);
+  await expectProfile(profile, "Juniper");
   await fillGame(adding, typed);
   await field(creating, "Team name").fill("Night Owls");
   await field(creating, "Time zone").selectOption(PHOENIX);
@@ -201,6 +203,9 @@ test("ACC-1 SCH-1 SCH-2 TEAM-1 coming back to the other account pages shows how 
   await context.clearCookies({ name: /^sb-/ });
   await comeBack(ofGame, "Back");
   await expect(main(ofGame)).not.toContainText("New gym");
+  await comeBack(profile, "Back");
+  await expectSignedOut(profile);
+  await expect(main(profile)).not.toContainText("Juniper");
 });
 
 test("SCH-2 TEAM-5 coming back without a connection leaves the page as it was, without a message", async ({

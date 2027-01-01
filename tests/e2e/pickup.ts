@@ -284,9 +284,11 @@ type Way = "unlocking" | "Back" | "both";
 
 /**
  * Waits until the scripts of any page have run. React adds its own properties to an element
- * then, and there is nothing to see for it. Before that, nothing notices "Back".
+ * then, and there is nothing to see for it. Before that, nothing notices "Back", and most
+ * buttons do nothing. Someone who follows a link and presses something is slower than that, but
+ * a test isn't. First check that the new page is there, because the old one works already.
  */
-const pageWorks = (page: Page) =>
+export const pageWorks = (page: Page) =>
   expect
     .poll(() =>
       main(page).evaluate((element) =>

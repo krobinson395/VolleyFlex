@@ -1,6 +1,6 @@
 // How the pages for teams and invites look in each of their states, on a phone.
 import { expect, type Page } from "@playwright/test";
-import { nameField, newAccount, openAccount, pressGoogle } from "./accounts";
+import { nameField, newAccount, openAccount, openProfile, pressGoogle, PROFILE } from "./accounts";
 import {
   button,
   expectFieldError,
@@ -145,6 +145,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(main(page)).toContainText(longTeam);
     await expect(main(page)).toContainText("4 players");
     await check(page, "The account page with a team");
+    await openProfile(page);
     await button(page, "Delete account").click();
     await expect(main(page)).toContainText("and then you can delete your account.");
     await check(page, "The account page of a captain who wants to delete their account");
@@ -221,7 +222,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(main(page)).toContainText(UNAVAILABLE);
     await check(page, "The page for managing a team for someone else");
 
-    await openAs(page, player, "/account");
+    await openAs(page, player, PROFILE);
     const erase = await askToDeleteAccount(page, "remove");
     await skipPause();
     await erase.click();

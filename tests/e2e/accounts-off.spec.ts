@@ -1,6 +1,6 @@
 // Accounts stay off until the owner has approved the terms and the privacy policy.
 import { expect, type APIRequestContext, type Locator, type Page } from "@playwright/test";
-import { googleButton, newAccount, openAccount, storedName } from "./accounts";
+import { googleButton, newAccount, openAccount, PROFILE, storedName } from "./accounts";
 import { withSite } from "./breaking";
 import { button, field, heading, test } from "./pickup";
 import { accountsSettings, accountsSite, pickupSite } from "./sites";
@@ -14,6 +14,7 @@ async function expectOff(page: Page, site: string) {
   const missing = await page.locator("body").innerText();
   for (const path of [
     "/account",
+    "/account/profile",
     "/account/callback",
     "/account/callback?code=wrong-code",
     "/account/teams/new",
@@ -107,7 +108,7 @@ test("ACC-1 ACC-4 accounts stay off when a setting is missing or isn't exactly t
 }, testInfo) => {
   const port = 3400 + testInfo.parallelIndex * 3;
   const juniper = await newAccount("Juniper");
-  await openAs(page, juniper, `${accountsSite}/account`);
+  await openAs(page, juniper, accountsSite + PROFILE);
   const deleteAccount = await copyForm(page, await askToDeleteAccount(page));
   await Promise.all(
     [
@@ -119,7 +120,7 @@ test("ACC-1 ACC-4 accounts stay off when a setting is missing or isn't exactly t
         const page = await newPerson();
         await expectOff(page, site);
         // The first site has everything that deleting needs, except that accounts are off.
-        for (const path of ["/account", "/"]) await deleteAccount(site, path);
+        for (const path of [PROFILE, "/"]) await deleteAccount(site, path);
         expect(await storedName(juniper)).toBe("Juniper");
         if (settings.SUPABASE_URL === "") {
           await expect(page.getByText("Coming soon")).toBeVisible();
@@ -131,6 +132,6 @@ test("ACC-1 ACC-4 accounts stay off when a setting is missing or isn't exactly t
     ),
   );
   // It does delete the account where accounts are on.
-  await deleteAccount(accountsSite, "/account");
+  await deleteAccount(accountsSite, PROFILE);
   expect(await storedName(juniper)).toBe("");
 });

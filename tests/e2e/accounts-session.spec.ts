@@ -2,6 +2,7 @@
 import { expect, type BrowserContext, type Page } from "@playwright/test";
 import {
   adultField,
+  expectProfile,
   expectSignedIn,
   expectSignedOut,
   expired,
@@ -11,13 +12,17 @@ import {
   nameField,
   newAccount,
   openAccount,
+  openProfile,
   pressGoogle,
+  PROFILE,
   putSession,
   readSession,
   returnFromGoogle,
   saveButton,
   sessionCookies,
+  signOutButton,
   SOON,
+  toProfile,
 } from "./accounts";
 import { withBreakableDatabase } from "./breaking";
 import { heading, pageSource, test } from "./pickup";
@@ -106,11 +111,13 @@ test("ACC-1 TEAM-4 QUAL-3 account pages are never cached or shown inside other s
     expect.soft(headers["x-robots-tag"], path).toContain("noindex");
   };
   await check("/account", 2);
+  await check(PROFILE, 2);
   await check("/account/callback?code=wrong-code", 3);
   const [starting, finished] = await Promise.all([newAccount(), newAccount("Marlowe")]);
   for (const { session } of [starting, finished]) {
     await putSession(context, session);
     await check("/account", 2);
+    await check(PROFILE, 2);
   }
   const { id, code } = await newTeam(finished);
   for (const path of ["/account/teams/new", teamPath(id), managePath(id), invitePath(code)]) await check(path, 2);
@@ -145,17 +152,19 @@ test("QUAL-3 a forged or changed session counts as signed out", async ({ page, c
     ["text that isn't encoded", "{fen"],
   ] as const) {
     await test.step(what, async () => {
-      await putSession(context, cookie);
-      await openAccount(page);
-      await expectSignedOut(page);
-      await expect(page.locator("body")).not.toContainText(/Aster|Bramble/);
+      for (const open of [openAccount, openProfile]) {
+        await putSession(context, cookie);
+        await open(page);
+        await expectSignedOut(page);
+        await expect(page.locator("body")).not.toContainText(/Aster|Bramble/);
+      }
     });
   }
 
   // The session also says who it is for outside the signed part, which proves nothing.
   await putSession(context, { ...session, user: bramble.session.user });
-  await openAccount(page);
-  await expectSignedIn(page, "Aster");
+  await openProfile(page);
+  await expectProfile(page, "Aster");
   await expect(page.locator("body")).not.toContainText("Bramble");
 });
 
@@ -167,13 +176,15 @@ test("ACC-1 when Supabase is down, the page soon says so and the person stays si
   test.slow();
   const other = await newPerson();
   const { session } = await newAccount("Marlowe");
-  const isExplained = async (one: Page, site: string) => {
+  const isExplained = async (one: Page, site: string, path = "/account", title = "Dashboard") => {
     const cookies = await sessionCookies(one.context());
-    await one.goto(`${site}/account`, SOON);
+    await one.goto(site + path, SOON);
     await expect(one.getByText("We can't reach our database")).toBeVisible();
-    await expect(heading(one, "Dashboard")).toBeVisible();
-    await expect(one).toHaveTitle("Dashboard | VolleyFlex");
+    await expect(heading(one, title)).toBeVisible();
+    await expect(one).toHaveTitle(`${title} | VolleyFlex`);
     await expect(googleButton(one)).toHaveCount(0);
+    await expect(signOutButton(one)).toBeVisible();
+    await expect(toProfile(one)).toHaveCount(0);
     expect(await sessionCookies(one.context())).toEqual(cookies);
   };
   await withBreakableDatabase(
@@ -196,7 +207,12 @@ test("ACC-1 when Supabase is down, the page soon says so and the person stays si
       });
       await Promise.all([isExplained(page, site), ...renewing]);
       setLink("never answers");
-      await Promise.all([isExplained(page, site), isExplained(other, site)]);
+      const profile = await other.context().newPage();
+      await Promise.all([
+        isExplained(page, site),
+        isExplained(other, site),
+        isExplained(profile, site, PROFILE, "Your account"),
+      ]);
 
       setLink("up");
       for (const one of [page, other]) {
@@ -234,6 +250,10 @@ test("ACC-5 QUAL-4 no page or script holds a key, a session or an email address"
   if (reply.ok()) seen.push(await reply.text());
   await expectSignedIn(page, "Marlowe");
   seen.push(await pageSource(context, "/account"));
+  // This page has scripts of its own.
+  await openProfile(page);
+  await expectProfile(page, "Marlowe");
+  seen.push(await pageSource(context, PROFILE));
   expect(seen.at(-1)).toContain("Marlowe");
 
   expect(scripts.size).toBeGreaterThan(0);

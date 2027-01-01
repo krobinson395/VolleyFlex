@@ -1,16 +1,18 @@
-// How /account looks in each of its states, at both sizes.
+// How the dashboard and "Your account" look in each of their states, at both sizes.
 import { expect } from "@playwright/test";
 import {
-  expectSignedIn,
+  expectProfile,
   expectSignedOut,
   nameField,
   newAccount,
   NOT_SIGNED_IN,
   openAccount,
+  openProfile,
   putSession,
   saveButton,
   startChangingName,
   toDashboard,
+  toProfile,
 } from "./accounts";
 import { expectFieldError, expectFitsLargeText, expectScreenPasses, test } from "./pickup";
 import { accountsSite } from "./sites";
@@ -47,6 +49,9 @@ for (const colorScheme of ["light", "dark"] as const) {
     await expect(page.getByText(NOT_SIGNED_IN, { exact: true })).toBeVisible();
     await expectSignedOut(page);
     await check("The page after a sign-in that failed");
+    await openProfile(page);
+    await expectSignedOut(page);
+    await check("Your account, signed out");
 
     await putSession(page.context(), starting.session);
     await openAccount(page);
@@ -55,11 +60,16 @@ for (const colorScheme of ["light", "dark"] as const) {
     await saveButton(page).click();
     await expectFieldError(nameField(page));
     await check("The form for signing up with mistakes");
+    await openProfile(page);
+    await check("Your account before choosing a name");
 
     await putSession(page.context(), finished.session);
     await openAccount(page);
-    await expectSignedIn(page, longName);
-    await check("The page with a name");
+    await expect(toProfile(page)).toBeVisible();
+    await check("The dashboard with a name");
+    await openProfile(page);
+    await expectProfile(page, longName);
+    await check("Your account");
     await startChangingName(page);
     await check("The form for changing the name");
   });
