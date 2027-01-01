@@ -9,7 +9,7 @@ How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM
 | 3. Running a team | TEAM-2, TEAM-5, TEAM-9 |
 | 4. Deleting an account | ACC-4, and removing sign-ups that were never finished |
 
-The emailed sign-in link in ACC-1 comes later, together with the emails in milestone 7.
+The emailed sign-in link in ACC-1 comes later, together with the other emails, after the launch.
 
 ## Settings
 

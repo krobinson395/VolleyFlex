@@ -10,19 +10,20 @@ Each milestone ends with something the owner can try. Work on a milestone starts
 | 4 | Accounts and teams | ACC, TEAM except TEAM-8, QUAL-3 | Two people can sign up and share a team, and an outsider cannot see it |
 | 5 | Schedule and preferences | SCH except SCH-5, PREF, LOCK-1 | A captain can enter a season and players can answer for each game |
 | 6 | Lock and lineups | LOCK, M-10 | A game locks on time without anyone acting, and miss points carry into the next game |
-| 7 | Notifications and launch | NOTE, QUAL | Emails reach real players, and the accessibility and security reviews are clear |
+| 7 | Final check and launch | QUAL | The accessibility and security reviews are clear, and a real team has played a game with it |
+| Later | Emails | NOTE, the emailed link in ACC-1 | Emails reach real players |
 
-Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and milestone 5 later that day: first the schedule, then players' answers. Milestone 6 comes in three parts (see [design/lineups.md](design/lineups.md)). Part 1, the lineup at lock, and part 2, changing a lineup, are live. Automatic lineups were switched on on January 1, 2027 (UTC). Part 3 lets the captain generate a lineup early and undo that, which is live, and choose when lineups are generated, which is built. The owner put that before seasons (TEAM-8), which aren't planned for now, and before "not played" (SCH-5).
+Pickup mode went live on December 30, 2026 (UTC) at https://volley-flex.vercel.app. Accounts and teams followed on December 31, 2026 (UTC), and milestone 5 later that day: first the schedule, then players' answers. Milestone 6 comes in three parts (see [design/lineups.md](design/lineups.md)). Part 1, the lineup at lock, and part 2, changing a lineup, are live. Automatic lineups were switched on on January 1, 2027 (UTC). Part 3, generating a lineup early, undoing that, and choosing when lineups are generated, is live since the same day. The owner put that before seasons (TEAM-8), which aren't planned for now, and before "not played" (SCH-5).
 
 Milestones 2 and 4 don't depend on each other, so either can come first after the foundation.
 
-QUAL-1 and QUAL-2 apply to every milestone with a screen, and QUAL-3 to every milestone that stores data. Milestone 7 is the final full check.
+QUAL-1 and QUAL-2 apply to every milestone with a screen, and QUAL-3 to every milestone that stores data. Milestone 7 is the final full check (see [design/launch.md](design/launch.md)).
 
 Some requirements are finished in a later milestone than the one that starts them:
 
 - Milestone 5 calculates lock times and refuses late answers. Milestone 6 adds the lineup made at lock.
 - Milestone 6 also completes the parts of ACC-4, SCH-3, SCH-4 and TEAM-6 that involve past lineups or locked games.
-- Milestone 7 adds all emails apart from sign-in links, including the captain's email in LOCK-11.
+- Emails come after the launch, by the owner's choice on January 1, 2027. They include the captain's email in LOCK-11, those in LOCK-13 and the emailed sign-in link in ACC-1.
 
 ## Foundation steps
 
@@ -56,6 +57,6 @@ Then:
 - [x] **Before milestone 4 goes live:** load its migrations into the hosted database, run all database tests there, and check the settings in [design/accounts.md](design/accounts.md)
 - [x] **Before friends are invited to teams:** try the real Google button, an invite from a chat app, running a team, deleting an account and pickup on real phones. The owner did, and reported that every step worked
 - [ ] **Now that accounts are live:** sign out with a session that is over an hour old and reload, and do the same with deleting an account (see "Settings for going live" in [design/accounts.md](design/accounts.md))
-- [ ] **Before milestone 7:** choose an email provider and get a domain, for the emailed sign-in link and the other emails
+- [ ] **Before emails:** choose an email provider and get a domain, for the emailed sign-in link and the other emails
 - [x] **Before milestone 6:** decide whether to pay for Supabase, since free projects pause after a week of inactivity and a paused project can't lock games. The owner stays on the free plan (see [design/lineups.md](design/lineups.md))
 - [ ] **Before launch:** check Vercel's terms if the app will ever charge money

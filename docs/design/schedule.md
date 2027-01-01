@@ -7,7 +7,7 @@ How milestone 5 is built: SCH-1 to SCH-4, PREF-1 to PREF-5, the rest of TEAM-6 a
 | 1. Schedule | The captain adds, changes, moves and cancels games, and the team sees them | SCH-1, SCH-2, SCH-4, TEAM-6, LOCK-1, and SCH-3 without answers |
 | 2. Answers | Players say whether they're coming and what they'd like to play, until answers close | PREF-1 to PREF-5, and the rest of SCH-3 |
 
-Each part is its own pull request. Lineups come in milestone 6, together with starting a new season (TEAM-8) and marking a game "not played" (SCH-5). Emails come in milestone 7.
+Each part is its own pull request. Lineups come in milestone 6, together with starting a new season (TEAM-8) and marking a game "not played" (SCH-5). Emails come after the launch.
 
 ## Decided by the owner
 
@@ -147,7 +147,7 @@ A game that is cancelled, has started or no longer takes answers has no form. It
 - **Leaving the team,** being removed or deleting the account also deletes that person's answers. Coming back starts without any.
 - **Handing over** the captain role also hands over the view of everyone's choices.
 - **Answering for someone else** isn't possible before answers close. After that, the captain can change who is coming, in milestone 6 (LOCK-6).
-- **Nobody is told** about new, moved or cancelled games until the emails in milestone 7. Until then the captain tells the team, and can share the address of a game, which only opens for the team.
+- **Nobody is told** about new, moved or cancelled games until there are emails, after the launch. Until then the captain tells the team, and can share the address of a game, which only opens for the team.
 - **Saving from an old page** never undoes a newer change without a word. The forms for changing a game or a team send along what they started with. If the saved game or team is different by now, nothing is saved, unless it already is what the form asks for, as when someone tries again after a lost answer. After a lost answer, the form also sends along what it tried to save before, and that counts as known too. So someone who then types something else can save it. Adding a game follows the same rule: if the game is already there and someone has changed it since, trying again changes nothing. If the game has started or was cancelled, the form says that instead. A new time zone alone doesn't count as a change to a game, because its clock time stays the same. The website reads it and then saves, so two saves within the same fraction of a second can still undo each other, as in pickup.
 - **If an answer from the server gets lost,** trying again is always safe. A game's form has its own ID, so the same game is never added twice.
 - Forms, questions and double taps work as in teams.md and running-a-team.md.
