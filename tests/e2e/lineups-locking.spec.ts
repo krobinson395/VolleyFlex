@@ -239,8 +239,8 @@ test("LOCK-1 LOCK-3 LOCK-11 SCH-3 SCH-4 ACC-4 a lineup that is saved at the same
 
 test("LOCK-2 when the game that comes first is deleted at that moment, the site still gets another one", async () => {
   const [first] = [await closedGame(five, 2), await closedGame(five)];
-  // The team without a turn that is the oldest comes first.
-  await runAsOwner(`update public.teams set created_at = '2000-01-01' where id = '${first.team.id}'`);
+  // The team whose last turn was the longest ago comes first. Other tests may have given it one.
+  await runAsOwner(`update public.teams set last_lock_try_at = '2000-01-01' where id = '${first.team.id}'`);
   const key = await newKey();
   const [due] = await Promise.all([
     new Promise((resolve) => setTimeout(resolve, 700)).then(() => callSupabase("/rest/v1/rpc/get_due_game", { p_key: key })),

@@ -120,7 +120,7 @@ Vercel's free plan runs jobs only once a day, so the database keeps the time. Th
 1. Every minute, a job in the database (`pg_cron`) looks for games whose answers have closed and that have no lineup. Almost always there are none, and that's all it does.
 2. If there are some, it makes a random key, stores only its hash, and sends the key to `POST /api/lock-games` on the site (`pg_net`).
 3. The site uses the key to fetch the first due game, runs the engine, and saves the lineup. It repeats this until none are left, or until a game comes back that it already had in this call. If one game fails, it goes on with the others.
-4. If anything fails, the game is still due a minute later. Teams take turns, so a team with a game that keeps failing, or with many games at once, can't hold up the others. A team's later game waits for its earlier one (M-10), but only until that has been fetched 5 times, which is about 3 failed minutes. It's then matched without it, and the captain gets the note about changed miss points if that matters.
+4. If anything fails, the game is still due a minute later. Teams take turns, so a team with a game that keeps failing, or with many games at once, hardly holds up the others. A team's later game waits for its earlier one (M-10), but only until that has been fetched 5 times, which is about 3 failed minutes. It's then matched without it, and the captain gets the note about changed miss points if that matters.
 
 - **No new secret is needed** in Vercel or in the repository. The key works for 5 minutes, and only for due games. Without one, the address does nothing. What the site gets has no names and no account IDs.
 - **The database checks everything it saves.** The number of players has to be right for each place (M-1, M-2), and if someone has left since the game was fetched, nothing is saved and the next try starts fresh.
@@ -140,7 +140,7 @@ Row level security and no grants on all tables, as before.
 | `lock_keys` | `key_hash`, `expires_at` |
 | `seasons`, in part 3 | `team_id`, `started_at`. A team's first season has no row |
 
-`games` also gets `lock_tries` and `teams` gets `last_lock_try_at` in part 1 and `not_played_at` in part 3.
+In part 1, `games` also gets `lock_tries` and `teams` gets `last_lock_try_at`. In part 3, `games` gets `not_played_at`.
 
 ## Functions
 

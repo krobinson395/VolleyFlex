@@ -7,6 +7,9 @@ set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
+-- As if lineups are switched off, because the roster has more in it when they're on.
+update public.lock_settings set site_address = null;
+
 -- The first helpers are the same as in accounts_teams.test.sql.
 
 -- Runs a query the way the API does: with the role and account from the session.

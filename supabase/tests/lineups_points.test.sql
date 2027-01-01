@@ -718,7 +718,7 @@ select is(
 );
 select is(
   pg_temp.crows(:'crows', '4 hours', 'last', null) || ', ' || pg_temp.expected(pg_temp.mark('last'), 'Bramble'),
-  'due, 3 0', 'M-10: once an earlier game has failed 3 times, a later one is matched without it. An earlier one with a lineup counts before it starts'
+  'due, 3 0', 'M-10: once an earlier game has been fetched 5 times, a later one is matched without it. An earlier one with a lineup counts before it starts'
 );
 select is(
   pg_temp.lock(pg_temp.mark('early'), 'Bramble setter') || ', ' || pg_temp.expected(pg_temp.mark('last'), 'Bramble') || ', '

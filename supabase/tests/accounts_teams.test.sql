@@ -6,6 +6,9 @@ set local role postgres;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
+-- As if lineups are switched off, because the roster has more in it when they're on.
+update public.lock_settings set site_address = null;
+
 -- Runs a query the way the API does: with the role and account from the session.
 -- Gives back its result, or 'ERROR' and the message.
 create function pg_temp.visit(query text, as_role text, account uuid default null)
