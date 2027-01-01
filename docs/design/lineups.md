@@ -67,7 +67,7 @@ Only the player and the captain see it. It never mentions anyone else's choices 
 
 The "Roster" tab shows the reader's own numbers beside their name, such as "3 miss points, sub 2 times", "1 miss point, sub 1 time" or "0 miss points, never a sub". The captain sees them for everyone. Under the list it says: "Miss points go up when you don't get your first choice, and make it more likely next time. Once you get it, they go back to 0." They count the games that have started this season. While the job is switched off, a team without any lineup sees neither the numbers nor the text.
 
-**If the captain changed who is coming,** the reason says so. Someone who had said they're coming reads "Your captain marked you as not coming." under "You're not playing". Without a lineup, this or "Your captain added you to this game." takes the place of their own answer.
+**If the captain changed who is coming,** the reason says so. Someone who had said they're coming reads "Your captain marked you as not coming." under "You're not playing". Without a lineup, this or "Your captain added you to this game." takes the place of their own answer until the game starts.
 
 ### Changing the lineup, in part 2
 
@@ -81,6 +81,7 @@ The captain has the button "Change lineup" from the moment answers close until t
 - **A player who is added** also gets a box right under their own field, with the heading "Blake's choices", the note "You added Blake. Choose what they'd like to play, or leave Fill.", and "First choice" and "Second choice". The first starts with Fill, which has no second. Both work as in an answer. The box is also there when the form opens, for someone the captain added before. Setting them to "Not coming" and adding them again keeps what was chosen. The choices of players who answered themselves can't be changed, so nobody else has such a box.
 - **"Work it out again"** runs the matching with everyone who is coming, and fills in the form. If the captain has changed places by hand, it asks first: "This replaces the places you chose." Then "Yes, replace them" or "Go back". It asks whenever someone who is coming has a place that the captain chose, also in an earlier change. If no place is different, it says "The lineup stays the same, because nothing has changed.", or "The lineup stays the same, also with the new miss points." if those are different. While there is no lineup to start from, the button is "Work it out". With fewer than 5 players it isn't there.
 - **"Publish"** shows the lineup to the team, and the form closes. It can always be pressed, but only publishes once every place fits. With fewer than 5 players, the button is "Publish without a lineup".
+- **While "Work it out again" or "Publish" waits for an answer,** nothing in the form can be changed, so nothing gets lost. Everything looks disabled until the answer is there.
 - **"Cancel"** drops the changes. Above the buttons it says "Your team sees nothing until you publish."
 
 | Problem | Message |
@@ -204,6 +205,7 @@ Signed-in users can run both, and they only work for the captain.
 - **`p_players`** has everyone who is coming, each exactly once: `{ playerId, position, isSub, isPlaceChosen, firstChoice, secondChoice, missPoints, subAppearances }`. With fewer than 5, `position` is null and `isSub` is false for everyone, and an empty list is fine.
   - **The choices** only count for someone who hasn't answered that they're coming. They follow the rules for an answer, or it's `lineup_invalid`. Then `is_added` is true, they aren't willing to be a sub, and a missing first choice is Fill. For everyone else the database takes their own answer, whatever is sent.
   - **The numbers** are the ones the places were worked out with: after "Work it out again" the new ones, otherwise those in `madeWith`, or the current ones for someone who wasn't in it. The database only stores them, to see later whether they have changed. They never change anyone's points. Whole numbers from 0 to 1,000,000.
+  - **A list with more than 14 entries** is `lineup_invalid`. It's never read, so a huge one can't slow down the database.
 - **Refusals,** checked in this order: `game_unavailable` (not the captain, or no such game), `game_cancelled`, `game_started`, `answers_open`, `lineup_changed` and `lineup_invalid`.
 - **If exactly this is stored already,** it does nothing, whatever the version is. So trying again after a lost answer is safe. If the captain changes something first, and the lost one was published after all, it is refused with `lineup_changed`, unlike with the other forms. That is rare, and they can do it again after "Cancel". Otherwise, `lineup_changed` is for another version than the stored one, and for someone who isn't on the team anymore. `lineup_invalid` is for everything else that can't be a lineup for these players.
 - **Someone who leaves** doesn't change the version. If they are in the captain's form, publishing is refused, and otherwise it isn't in the way.
@@ -218,7 +220,7 @@ On the site:
 
 - **"Work it out again"** is a server action. It reads the draft again, runs the engine for everyone who is coming, with the game's ID as the seed (M-8), and gives back the places and the numbers it used. If the version is different by now, or someone isn't on the team anymore, it says that the lineup has changed. If there is no draft anymore, the page shows how things are now, and the same goes for publishing with `game_unavailable`.
 - `answers_open` happens when the game was moved to another day. It gets the same message as `lineup_changed`.
-- **`isPlaceChosen`** is true for a place that isn't the one from when the form opened or was last worked out, or that was chosen by the captain before. Working it out sets it to false for everyone.
+- **`isPlaceChosen`** is true for a place that isn't the one from when the form opened or was last worked out, or that was chosen by the captain before. Working it out sets it to false for everyone. Someone who isn't coming at that moment then counts as new when they are added again: any place is one that the captain chose, and their numbers are the current ones.
 - The engine stays on the server, and `src/matching` stays free of website and database code.
 
 ### Later

@@ -47,9 +47,9 @@ import {
   WAITING,
   withLockingSite,
 } from "./lineups";
-import { button, main, pageSource, test } from "./pickup";
+import { button, main, pageSource, runAsOwner, test } from "./pickup";
 import { accountsSite } from "./sites";
-import { leaveTeam, openAs } from "./teams";
+import { joinTeam, leaveTeam, openAs } from "./teams";
 
 test.describe.configure({ mode: "parallel" });
 test.skip(({ viewport }) => viewport!.width > 360, "The same at every size");
@@ -359,4 +359,58 @@ test("LOCK-6 PREF-5 the captain sees everyone's choices beside their place, and 
   await addButton(page, "Fern").click();
   await expect(placeField(page, "Fern")).toBeVisible();
   await expect(main(page).getByText("Fern's choices", { exact: true })).toBeVisible();
+});
+
+test("LOCK-6 LOCK-8 someone who is added again after the lineup was worked out without them counts as new", async ({ page }) => {
+  const setting = await closedGame({ ...SEVEN, Marlowe: wants("Opposite", "Outside"), Fern: wants("Outside", "Setter") });
+  const { marlowe, team, game } = setting;
+  await lockGame(game, { ...SEVEN_PLAN, Marlowe: "outside sub", Fern: "outside" });
+  // As if the lineup was made with other miss points than there are now.
+  await runAsOwner(`update public.lineup_players set miss_points = 7 where game_id = '${game.id}' and user_id = '${marlowe.id}'`);
+  await openFormAs(page, setting);
+  await choose(page, "Marlowe", OUT);
+  await workOut(page);
+  await says(page, STAYS);
+  await addButton(page, "Marlowe").click();
+  await choose(page, "Marlowe", "Outside (sub)");
+  // It is the place they had, but now the captain has chosen it.
+  await button(page, AGAIN).click();
+  await says(page, REPLACES);
+  await button(page, "Go back").click();
+  await publish(page);
+  const stored = await runAsOwner(`
+    select concat_ws(' ', position, is_sub::text, is_place_chosen::text, miss_points) from public.lineup_players
+    where game_id = '${game.id}' and user_id = '${marlowe.id}'`);
+  expect(stored).toBe("outside true true 0");
+  await expect(main(page)).not.toContainText(NUMBERS_CHANGED);
+  await openAs(page, marlowe, gamePath(team, game.id));
+  await expectPlace(page, "You're a sub at Outside", `${REASONS.chosen} ${REASONS.shared}`);
+});
+
+test("LOCK-13 LOCK-8 once a game without a lineup has started, nobody reads that the captain added them or took them out", async ({ page }) => {
+  const { marlowe, team, game } = await closedGame({ Juniper: COMING, Marlowe: COMING, Aster: NOT_COMING });
+  await lockGame(game);
+  await openAs(page, marlowe, gamePath(team, game.id));
+  await says(page, "You're coming");
+  await startIn(-1, game);
+  // Their answer goes, but they stay in what was stored.
+  await leaveTeam(marlowe, team);
+  await joinTeam(marlowe, team.code);
+  const expectNothing = async (what: string) => {
+    await page.reload();
+    await says(page, "No lineup. Only ");
+    await expect(main(page), what).not.toContainText(REASONS.added);
+    await expect(main(page), what).not.toContainText(REASONS.takenOut);
+  };
+  await expectNothing("after coming back");
+
+  // Before the start they do. See "without a lineup, someone whom the captain added".
+  for (const [plan, reason] of [[{ Juniper: "-", Marlowe: "-" }, REASONS.added], [{ Juniper: "-" }, REASONS.takenOut]] as const) {
+    const other = await closedGame({ Juniper: COMING, Marlowe: reason === REASONS.added ? null : COMING, Aster: null });
+    await publishPlan(other.juniper, other.game, plan);
+    await openAs(page, other.marlowe, gamePath(other.team, other.game.id));
+    await says(page, reason);
+    await startIn(-1, other.game);
+    await expectNothing(reason);
+  }
 });

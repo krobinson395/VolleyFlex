@@ -12,6 +12,7 @@ import {
   FILL,
   fillGame,
   GAME_CHANGED,
+  gameField,
   gameForm,
   MAYBE_ADDED,
   movingQuestion,
@@ -29,7 +30,7 @@ import {
   YES_MOVE,
   type Setting,
 } from "./games";
-import { button, expectFocusKept, main, runAsOwner, test, told } from "./pickup";
+import { button, expectFocusKept, main, runAsOwner, settle, test, told } from "./pickup";
 import { accountsSite } from "./sites";
 import { addTeammates } from "./teams";
 
@@ -118,6 +119,35 @@ test("SCH-3 moving a game to another day says how many answers that clears, and 
       await expect(gameForm(page)).toHaveCount(0);
       await expectGame(page, { ...typed, day: game.day });
       expect(await storedAnswers(game)).toBe("Marlowe no");
+    },
+  ]);
+});
+
+test("SCH-3 QUAL-1 'Go back' shows the start of the form, where the focus is, with everything that was typed", async ({ page }) => {
+  await openEach(page, [
+    async ({ page, marlowe, game }) => {
+      // So that the form is taller than the screen.
+      await page.setViewportSize({ width: 360, height: 480 });
+      await saveAnswer(marlowe, game, NOT_COMING);
+      await askToMove(page, "the 1 answer");
+      // The question is where the form starts. With "Go back" at the top of the screen, that is above it.
+      // Edge moves the page along when the form comes back. Not every browser does.
+      await page.addStyleTag({ content: "html { overflow-anchor: none } main { padding-bottom: 1000px }" });
+      await expect(button(page, "Go back")).toBeEnabled();
+      await settle(page);
+      await button(page, "Go back").evaluate((back) => window.scrollBy(0, back.getBoundingClientRect().top - 5));
+      await expect(main(page).getByText(/^Moving this game to another day/)).not.toBeInViewport();
+      // `click` would move the page first.
+      const { x, y } = (await button(page, "Go back").boundingBox())!;
+      await page.mouse.click(x + 10, y + 10);
+      await expectFilled(page, typed);
+      await expect(gameField(page, "day")).toBeFocused();
+      // The page can still move until the buttons can be pressed.
+      await expect(sendGame(page)).toBeEnabled();
+      await settle(page);
+      const label = gameForm(page).getByText("Date", { exact: true });
+      for (const one of [label, gameField(page, "day")]) await expect(one).toBeInViewport({ ratio: 1 });
+      await expectFilled(page, typed);
     },
   ]);
 });

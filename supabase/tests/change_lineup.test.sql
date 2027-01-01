@@ -931,6 +931,68 @@ select is(
   'LOCK-6 LOCK-13: a game can go from each number of players to another one'
 );
 
+-- More than can be on a team
+
+-- Sends lists that are too long, each with the current version, or what someone else would send. Gives
+-- back every answer that isn't the right one, and whether anything has changed.
+create function pg_temp.too_many(captain uuid, game text) returns text language plpgsql as $$
+declare
+  draft jsonb := pg_temp.draft(captain, game);
+  before text := pg_temp.version_of(game) || pg_temp.form(captain, game);
+  -- All that are on the team, as if they are coming, and then entries to make it longer.
+  team jsonb := (select jsonb_agg(
+    jsonb_build_object(
+      'playerId', one ->> 'id', 'position', 'outside', 'isSub', number > 7, 'isPlaceChosen', false, 'firstChoice', null, 'secondChoice', null,
+      'missPoints', 0, 'subAppearances', 0
+    ) order by number
+  ) from pg_temp.items(draft -> 'players'));
+  wrong text := '';
+  what text; filler text; size integer; who text; answer text; list jsonb;
+begin
+  foreach size in array array[15, 16, 40] loop
+    for what, filler in values ('unknown players', null), ('the captain again', (team -> 0)::text), ('nothing', 'null'), ('a word', '"x"'), ('objects', '{}') loop
+      list := (select jsonb_agg(
+        coalesce(team -> (number - 1), filler::jsonb, (team -> 0) || jsonb_build_object('playerId', gen_random_uuid())) order by number
+      ) from generate_series(1, size) number);
+      foreach who in array array['Aster', 'Bramble', 'Kale'] loop
+        answer := pg_temp.publish(pg_temp.account(who), game, draft ->> 'version', list);
+        if answer is distinct from (case who when 'Aster' then 'ERROR lineup_invalid' else 'ERROR game_unavailable' end) then
+          wrong := wrong || format('%s with %s (%s): %s. ', size, what, who, answer);
+        end if;
+      end loop;
+    end loop;
+  end loop;
+  return wrong || case when before = pg_temp.version_of(game) || pg_temp.form(captain, game) then 'nothing changed' else 'something changed' end;
+end $$;
+select pg_temp.new_game(:'falcons') as crowded \gset
+select is(pg_temp.too_many(:'aster', :'crowded'), 'nothing changed', 'LOCK-7 QUAL-3: more than 14 entries are never a lineup, before there is one');
+select is(pg_temp.change(:'aster', :'crowded', :plan), 'ok', 'LOCK-6: the right ones still are');
+select is(pg_temp.too_many(:'aster', :'crowded'), 'nothing changed', 'LOCK-7 QUAL-3: more than 14 entries are never a lineup, and the one that is there stays');
+
+-- Each number has 131,072 digits when it is written out. Reading 5,000 of those can use up the
+-- database's memory, so this only tries if a list that is just too long isn't read either.
+create function pg_temp.huge(account uuid, captain uuid, game text) returns text language plpgsql as $$
+declare
+  call constant text := 'publish_lineup(p_game_id => %L, p_version => %L, p_players => (
+    select jsonb_agg(jsonb_build_object(''playerId'', %s)) from generate_series(1, %s)))';
+  version text := pg_temp.version_of(game);
+  start timestamptz;
+  answer text;
+begin
+  answer := pg_temp.run(captain, format(call, game, version, 'gen_random_uuid()', 15));
+  if answer is distinct from 'ERROR lineup_invalid' then
+    return 'not tried, because 15 entries give ' || coalesce(answer, 'null');
+  end if;
+  start := clock_timestamp();
+  answer := pg_temp.run(account, format(call, game, version, '1e131071::numeric', 5000));
+  return answer || case when clock_timestamp() - start < interval '1 second' then ', within a second' else ', too slow' end;
+end $$;
+select is(
+  pg_temp.huge(pg_temp.account(who), :'aster', :'crowded'), 'ERROR ' || refusal || ', within a second',
+  format('QUAL-3: a list of 5,000 with huge numbers is refused without reading it, for %s', who)
+)
+from (values ('Aster', 'lineup_invalid'), ('Bramble', 'game_unavailable'), ('Kale', 'game_unavailable')) cases (who, refusal);
+
 -- Leaving, and coming back, while the form is open (LOCK-11)
 
 -- So that none of the games above is due before these.
