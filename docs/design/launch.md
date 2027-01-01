@@ -1,6 +1,6 @@
 # Final check and launch
 
-**Status: approved on 2027-01-01, and under way.** The owner decided to launch without emails. Emails (NOTE-1 to NOTE-5, and those in LOCK-11 and LOCK-13) and the emailed sign-in link in ACC-1 wait, and have no date. Until then, people sign in with Google, warnings to the captain are on the page of the game, and the captain tells the team about news.
+**Status: approved on 2027-01-01. Checks 1 to 5 are done, apart from the dashboards, and found nothing serious.** What is left is under "What the owner does". The owner decided to launch without emails. Emails (NOTE-1 to NOTE-5, and those in LOCK-11 and LOCK-13) and the emailed sign-in link in ACC-1 wait, and have no date. Until then, people sign in with Google, warnings to the captain are on the page of the game, and the captain tells the team about news.
 
 The site has fewer than 100 users, so this is one round of checking, not a new test suite. Every part was reviewed when it was built. This looks at what only shows when everything runs together.
 
@@ -18,6 +18,24 @@ The site has fewer than 100 users, so this is one round of checking, not a new t
 Checks 1 and 2 run one after the other, and 3 to 5 beside them. Findings that are serious and likely get fixed in one pull request. Small ones are listed for the owner, who decides.
 
 Not checked: screen readers, and many people at once.
+
+## What the checks found
+
+- **Two games and a pickup session from start to finish:** everything worked. A separate calculation confirmed the lineups and the miss points. Signing in at Google was simulated, and everything ran in Edge, not on real phones.
+- **About 115 screens and states:** no sideways scrolling and no contrast problems, and everything works with only a keyboard.
+- **Daily jobs:** the live database counts how often the deletion ran, and the number fits four runs a day plus the one from GitHub. That sessions really go is checked on January 7.
+- **Security:** nothing serious. All 1,864 database tests pass on the live database, and its sign-in settings match [accounts.md](accounts.md). No secrets in the history of the repository or in the live pages.
+
+Fixed:
+
+- After tapping "VolleyFlex" on an account page, Back could show that page as it was before, also to someone else on the same computer. It is loaded again now, and the browser can't restore the "18 or older" tick on it.
+- The warning before deleting a team now says that its lineups go too (TEAM-9).
+
+Small, and left as they are unless the owner wants them changed:
+
+- With text at 200% on a phone 360 pixels wide, the chosen text in a few dropdowns is cut off, such as "As usual for the tea" (QUAL-2).
+- A captain who hands over the team while "Change lineup" is open on another device, and then publishes there, isn't told that nothing was saved.
+- The page for a wrong address has no link home.
 
 ## What the owner does
 

@@ -41,7 +41,7 @@ On 2026-12-31:
   - Both are links, side by side also at 360 pixels, and work with Tab and Enter. The chosen one stands out by more than its color.
 - **While the team is incomplete,** the captain has the button "Invite players" under that note. It opens "Manage team", where the invite link is at the top. Players don't have it, and it isn't on "Manage team" itself.
 - **"Roster"** has "Players (7)" with "Refresh", and the names with "Captain" and "You". There are no buttons beside the names. At the bottom, everyone has the button "Manage team", which opens the page below.
-- **Coming back with the browser's Back or Forward** can show a page as the browser kept it. Every account page then loads the current state by itself, and keeps what was typed in an open form. If that fails, the page stays as it was, without a message.
+- **Coming back with the browser's Back or Forward** can show a page as the browser kept it. Every account page then loads the current state by itself, also after a visit to the home page, and keeps what was typed in an open form. If that fails, the page stays as it was, without a message.
 - **"Schedule"** lists the games that haven't started, the next one first: "Thu, Jan 14, 7:00 PM", the location, and "vs. Night Owls" if there's an opponent. Each one opens the game. A cancelled game stays in its place, marked "Cancelled".
 - From part 2, each game also shows the reader's own answer: "You're coming", "You're not coming", or "You haven't answered". It also shows how many are coming, such as "5 coming" or "0 coming". Cancelled and past games show neither.
 - **"Past games"** is closed at first, and lists the games that have started, the latest first.
@@ -162,7 +162,7 @@ One migration for each part, with row level security and no grants on the tables
 | `games` | `id`, `team_id`, `day`, `start_time` (as on the clock), `starts_at` and `answers_close_at` (the exact moments), `location`, `opponent`, `notes`, `cancelled_at`, `created_at` |
 | `game_answers` | `game_id`, `team_id`, `user_id`, `is_coming`, `first_choice`, `second_choice`, `willing_to_sub`, `answered_at`. One for each player and game |
 
-- Deleting a team deletes its games and answers. Once there are games, the warning says "This permanently deletes Falcons for all 7 players, with its games. It can't be undone."
+- Deleting a team deletes its games and answers. Once there are games, the warning says "This permanently deletes Falcons for all 7 players, with its games and lineups. It can't be undone."
 - An answer can only belong to someone on the game's team, and goes when they leave.
 - The database enforces the rules for choices, as in pickup.
 - Milestone 6 adds the lineups, seasons and miss points, and keeps what it needs for past games itself.

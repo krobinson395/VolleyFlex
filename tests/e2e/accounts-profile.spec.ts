@@ -87,7 +87,19 @@ test("ACC-2 QUAL-3 a form only saves for the account it was opened for", async (
         }
         // As in another tab, which shares its cookies.
         await putSession(context, someoneElse.session);
-        if (goesBack) await page.goBack();
+        if (goesBack) {
+          // The page is loaded again, for whoever is signed in now. The browser may fill in
+          // the name that was typed before, but never the tick.
+          await page.goBack();
+          if (someoneElse === finished) await expect(main(page)).toContainText("Create a team");
+          await expect(nameField(page)).toHaveCount(someoneElse === finished ? 0 : 1);
+          if (someoneElse === newcomer) {
+            await expect(saveButton(page)).toBeEnabled();
+            await expect(adultField(page)).not.toBeChecked();
+          }
+          expect(await stored()).toBe(before);
+          return;
+        }
         await expect(nameField(page)).toHaveValue("Marlowe");
         await saveButton(page).click();
         await expect(

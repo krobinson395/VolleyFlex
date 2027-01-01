@@ -51,6 +51,8 @@ export function ProfileForm({ userId, displayName, onSaved, onCancel }: Props) {
                   <input
                     {...isAdult.attributes}
                     type="checkbox"
+                    // After Back, the browser would tick it again, also for someone else.
+                    autoComplete="off"
                     className="size-6 shrink-0"
                   />
                   <label htmlFor={isAdult.attributes.id}>I&apos;m 18 or older</label>
