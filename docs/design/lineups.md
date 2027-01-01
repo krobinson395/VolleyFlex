@@ -6,7 +6,7 @@ How milestone 6 is built: LOCK-1 to LOCK-13, M-10, TEAM-8 and SCH-5 in [SPEC.md]
 |---|---|---|
 | 1. Lineup at lock | When answers close, the lineup is made and the team sees it. Miss points and sub counts carry over to the next game | LOCK-1 to LOCK-5, LOCK-8, LOCK-9, M-10, and the open places in LOCK-11 |
 | 2. Captain's changes | The captain changes who plays where, works the lineup out again, and publishes | LOCK-6, LOCK-7, LOCK-10 to LOCK-13 |
-| 3. Locking when the captain wants | A button that locks a game right away, and changing when games lock. Designed when it starts | LOCK-1, to be extended |
+| 3. Locking when the captain wants | A button that locks a game right away, and changing when games lock. See [locking.md](locking.md) | LOCK-1, to be extended |
 | Later | Marking a game as not played. Starting a new season isn't planned for now | SCH-5, TEAM-8 |
 
 Each part is its own pull request. Emails come in milestone 7. Until then, every warning to the captain is on the page of the game.
@@ -18,6 +18,7 @@ On 2026-12-31:
 - **Seasons aren't a priority.** A captain can make a new team for a new season. Locking a game with a button and changing when games lock come first. The time has a default for the whole team, which the captain can override for a single game. Both build on part 2, which lets the site make and publish a lineup for the captain.
 - **We stay on Supabase's free plan.** Its scheduled jobs can check for due games every minute. A free project is paused after a week without enough activity, and Supabase says that a few requests a day are normally enough to prevent it. The site's daily jobs make such requests, though we've only seen the one on GitHub run, not yet those on Vercel. Supabase also sends an email about a week before pausing. While paused, nothing works, including pickup, until the owner presses "Resume project". The paid plan costs $25 a month, or about $35 if the owner's other project is in the same organization. It never pauses, and adds daily backups. We can switch at any time without changing the site.
 - **Automatic lineups go live after part 2, not part 1.** Otherwise a lineup would appear that the captain can't correct when someone falls ill. Part 1 can still be merged, with the job switched off.
+- **The pages talk about the lineup, not about answers closing,** because that was too vague. For example: "The lineup is generated Thu, Jan 14, 8:00 AM. You can answer until then." Only these documents and the code still say that answers close.
 - **Changes the captain hasn't published exist only on their open page.** Closing or reloading the page drops them. Keeping them in the database would need a second copy of every lineup, for changes that take a minute or two.
 - **"Not played" can't be undone,** like cancelling a game. It asks first.
 - **The lock job runs every minute,** not every 5 minutes as the spec said before. If one try fails, there is still time for others within the 5 minutes of LOCK-2. An alarm for each game would also work, but one that is missed never comes back, a failed one needs a repeated check anyway, and each change to a game would have to change its alarm.
@@ -29,9 +30,9 @@ On 2026-12-31:
 
 The page keeps its order. The lineup takes the place of "Coming", and "You're playing Outside" takes the place of the reader's answer.
 
-- **Until the lineup is there,** the page says "Answers are closed. The lineup will be here in a few minutes." with the link "Refresh". While the job is switched off, it says "Answers are closed. Your captain decides who plays where.", as now.
-- **The reader's own place** comes first: "You're playing Outside", "You're a sub at Outside" or "You're not playing", with the reason under it. For "You're not playing" that is "You said you can't come." or "You didn't answer before answers closed."
-- **"Answers are closed."** goes once there is a lineup, or no lineup.
+- **Until the lineup is there,** the page says "The lineup is being generated. It will be here in a few minutes." with the link "Refresh". While the job is switched off, it says "Your captain makes the lineup for this game."
+- **The reader's own place** comes first: "You're playing Outside", "You're a sub at Outside" or "You're not playing", with the reason under it. For "You're not playing" that is "You said you can't come." or "You didn't answer before the lineup was generated."
+- **These sentences** go once there is a lineup, or no lineup.
 - **"Lineup"** looks as in pickup: the positions with the names, then "Subs". Everyone on the team sees it.
 - **"Not coming (3)"** lists everyone else on the team, because no answer counts as not coming.
 - **The captain also sees** each player's choices under the name, as before, and under them "Got first choice", "Got second choice" or "Got neither choice". For Fill alone there is nothing to add. A second choice that counted as the first (M-5) says "Got second choice, which counted as first".
