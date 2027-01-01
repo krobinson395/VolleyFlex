@@ -21,6 +21,7 @@ import {
   GAME_UNAVAILABLE,
   gameItems,
   gamePath,
+  generated,
   newGame,
   NOT_COMING,
   pastGames,
@@ -330,7 +331,7 @@ test("PREF-4 LOCK-1 TEAM-6 the page says when answers close by the team's clock,
   ] as const) {
     const { id } = await newGame(juniper, team, game);
     await page.goto(gamePath(team, id));
-    const text = `Answers close ${shown({ day: game.day, time: closes })}.`;
+    const text = generated({ day: game.day, time: closes });
     await expect.soft(main(page), `${game.day} ${game.time}`).toContainText(text);
   }
 });

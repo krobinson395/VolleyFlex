@@ -150,7 +150,8 @@ select is(
 );
 select is(
   pg_temp.keys(pg_temp.game(account, :'first')),
-  'answersCloseAt, areAnswersClosed, coming, day, hasStarted, id, isCancelled, isCaptain, lastChoices, lineup, lineupState, location, '
+  'answersCloseAt, areAnswersClosed, coming, day, hasStarted, ' || case when account = :'aster' then 'haveNumbersChanged, ' else '' end
+    || 'id, isCancelled, isCaptain, lastChoices, lineup, lineupState, location, '
     'myAnswer, myPlace, noAnswer, notComing, notes, opponent, playerCount, startTime, startsAt, teamId, teamName, timeZone',
   format('SCH-2 ACC-5: a game has exactly these parts for %s', who)
 )
@@ -165,7 +166,8 @@ select is(
     'notes', E'Bring both shirts.\n\nThe side door is open.', 'isCancelled', false, 'hasStarted', false,
     'playerCount', 3, 'myAnswer', null, 'lastChoices', null, 'coming', '[]'::jsonb, 'notComing', '[]'::jsonb,
     'lineupState', null, 'myPlace', null, 'lineup', null
-  ),
+    -- Only the captain gets this one. See "Part 2" in docs/design/lineups.md.
+  ) || case when account = :'aster' then '{"haveNumbersChanged": false}'::jsonb else '{}' end,
   format('SCH-1 SCH-2: %s sees everything about the game, without the spaces around it', who)
 )
 from (values (:'aster'::uuid, 'the captain'), (:'bramble', 'a player')) people (account, who);

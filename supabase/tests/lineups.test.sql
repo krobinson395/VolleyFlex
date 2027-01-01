@@ -407,7 +407,8 @@ create function pg_temp.expected(reader text, is_captain boolean) returns jsonb 
   )
   select jsonb_build_object(
     'lineupState', 'published',
-    'myPlace', (select seat || choices || outcome from items where name = reader),
+    -- The last two are about what the captain changed, in change_lineup.test.sql.
+    'myPlace', (select seat || choices || outcome || '{"isAdded": false, "isPlaceChosen": false}' from items where name = reader),
     'lineup', jsonb_agg(
       player || seat || '{"isOpen": false}' || case when is_captain then choices || outcome else '{}' end order by turn
     ),

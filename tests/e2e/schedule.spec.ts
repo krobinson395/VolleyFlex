@@ -9,6 +9,7 @@ import {
   addDays,
   askToCancel,
   cancelGame,
+  CAPTAIN_MAKES,
   closing,
   dayIn,
   expectClosed,
@@ -83,7 +84,7 @@ test("SCH-1 SCH-2 SCH-3 SCH-4 a captain adds, moves and cancels games, and a pla
   await toForm(page, "Add a game").click();
   await expect(page).toHaveURL(newGamePath(team));
   await expect(main(page)).toContainText(
-    "Answers close at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM.",
+    "The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then.",
   );
   await fillGame(page, first);
   await sendGame(page).dblclick();
@@ -240,7 +241,7 @@ test("SCH-2 SCH-4 LOCK-1 TEAM-6 games show by the team's clock on a phone set to
   await expectGame(page, early, PHOENIX);
   // At 11:00 PM on New Year's Eve, which can be in another year than the game.
   await expect(main(page)).toContainText(closing(early, PHOENIX));
-  await expect(main(page)).not.toContainText("Answers are closed.");
+  await expect(main(page)).not.toContainText(CAPTAIN_MAKES);
   // It starts in less than 2 hours, so it takes no answers anymore, but it can still be moved.
   await page.goto(gamePath(team, soon.id));
   await expectGame(page, soon, PHOENIX);

@@ -194,7 +194,6 @@ test("LOCK-8 LOCK-11 ACC-4 a place becomes open when someone leaves before the s
   await removePlayer(juniper, team, "Aster");
   await captain.reload();
   await expect(main(captain)).toContainText(HAS_LEFT);
-  await expect(main(captain)).not.toContainText("Fill the open place");
 
   await openAs(page, marlowe, path);
   await expectLineup(page, "Setter Marlowe Outside Juniper Open Middle Bramble Poppy Opposite Clover");
@@ -236,7 +235,7 @@ test("LOCK-4 LOCK-1 with 4 players there's no lineup, and until then the page sa
   ]);
   await expectLineup(page, "no lineup");
   await expectOwnAnswer(page, choices);
-  await expect(main(page)).not.toContainText(/You're (playing|not playing|a sub)|Answers are closed/);
+  await expect(main(page)).not.toContainText(/You're (playing|not playing|a sub)|The lineup is (being )?generated|makes the lineup/);
   await page.goto(tabPath(team, "Schedule"));
   await expect(gameItems(page)).toContainText("No lineup");
   await expect(gameItems(page)).toContainText("4 coming");

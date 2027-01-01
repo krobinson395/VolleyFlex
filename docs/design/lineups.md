@@ -58,7 +58,7 @@ Only the player and the captain see it. It never mentions anyone else's choices 
 | The second choice isn't in it, and they didn't get the first | "Your first choice was full. There's no Libero with 6 players, so your second choice counted as Fill." |
 | The first choice isn't in it, and they didn't get the second either | "There's no Libero with 6 players, and your second choice was full." |
 | Neither choice is in it, or only Fill is left | "There's no Libero with 6 players, so you counted as Fill." With 5 players and both missing: "There's no Opposite or Libero with 5 players, so you counted as Fill." |
-| The captain chose the place, and it isn't the first choice | "Your captain chose this place for you." |
+| The captain chose the place, and it isn't the first choice, also if the second choice counted as the first | "Your captain chose this place for you." |
 | The captain added the player without choices | "Your captain added you to this game." This goes before the one above |
 
 "With 6 players" counts every place in the lineup, also open ones. A sub also reads "There are more than 7 players, so some share a position.", and after that "You offered to be a sub." if they did.
@@ -71,7 +71,7 @@ The "Roster" tab shows the reader's own numbers beside their name, such as "3 mi
 
 ### Changing the lineup, in part 2
 
-The captain has the button "Change lineup" from the moment answers close until the game starts. It is under the lineup, or under "Coming" without one, and opens a form in its place.
+The captain has the button "Change lineup" from the moment answers close until the game starts. It is under the lineup, or under "Coming" without one. It opens a form, which takes the place of the lineup and the lists of names while it's open.
 
 - **The players are in two groups,** "Coming (8)" and "Not coming (1)", which also has everyone who didn't answer.
 - **Under "Coming", each player has a list of places:** the positions there are with that many players, with 8 or more also "Outside (sub)", "Middle (sub)", "Opposite (sub)" and "Libero (sub)", then "No place yet", and at the end "Not coming", which moves them to the other group. Their choices are under the name. Players are in the order they joined. With fewer than 5, the list is the one for 5.
@@ -80,7 +80,7 @@ The captain has the button "Change lineup" from the moment answers close until t
 - **Above it is what's needed,** and it follows each change: "7 players are coming: 1 Setter, 2 Outside, 2 Middle, 1 Opposite and 1 Libero." With 9 it ends with "1 Libero and 2 subs." What doesn't fit is said there too, each on its own line: first "Middle needs 1 more player." or "Outside has 1 player too many." in the order of the positions, then "Outside has 1 sub too many.", and then "Rowan has no place yet.", "Rowan and Blake have no place yet." or "Rowan, Blake and Sam have no place yet." With fewer than 5 players it only says "Only 4 players are coming, and it takes 5.", "Only 1 player is coming, and it takes 5." or "Nobody is coming, and it takes 5."
 - **A player who is added** also gets a box right under their own field, with the heading "Blake's choices", the note "You added Blake. Choose what they'd like to play, or leave Fill.", and "First choice" and "Second choice". The first starts with Fill, which has no second. Both work as in an answer. The box is also there when the form opens, for someone the captain added before. Setting them to "Not coming" and adding them again keeps what was chosen. The choices of players who answered themselves can't be changed, so nobody else has such a box.
 - **"Work it out again"** runs the matching with everyone who is coming, and fills in the form. If the captain has changed places by hand, it asks first: "This replaces the places you chose." Then "Yes, replace them" or "Go back". It asks whenever someone who is coming has a place that the captain chose, also in an earlier change. If no place is different, it says "The lineup stays the same, because nothing has changed.", or "The lineup stays the same, also with the new miss points." if those are different. While there is no lineup to start from, the button is "Work it out". With fewer than 5 players it isn't there.
-- **"Publish"** shows the lineup to the team, and the form closes. It only works once every place fits. With fewer than 5 players, the button is "Publish without a lineup".
+- **"Publish"** shows the lineup to the team, and the form closes. It can always be pressed, but only publishes once every place fits. With fewer than 5 players, the button is "Publish without a lineup".
 - **"Cancel"** drops the changes. Above the buttons it says "Your team sees nothing until you publish."
 
 | Problem | Message |
@@ -202,10 +202,10 @@ Signed-in users can run both, and they only work for the captain.
   - `missPoints` and `subAppearances`: expected before this game, as of now (M-10)
   - `madeWith`: `{ missPoints, subAppearances }` that the stored lineup was made with, or null if they aren't in it
 - **`p_players`** has everyone who is coming, each exactly once: `{ playerId, position, isSub, isPlaceChosen, firstChoice, secondChoice, missPoints, subAppearances }`. With fewer than 5, `position` is null and `isSub` is false for everyone, and an empty list is fine.
-  - **The choices** only count for someone who hasn't answered that they're coming. Then `is_added` is true, they aren't willing to be a sub, and a missing first choice is Fill. For everyone else the database takes their own answer, whatever is sent.
+  - **The choices** only count for someone who hasn't answered that they're coming. They follow the rules for an answer, or it's `lineup_invalid`. Then `is_added` is true, they aren't willing to be a sub, and a missing first choice is Fill. For everyone else the database takes their own answer, whatever is sent.
   - **The numbers** are the ones the places were worked out with: after "Work it out again" the new ones, otherwise those in `madeWith`, or the current ones for someone who wasn't in it. The database only stores them, to see later whether they have changed. They never change anyone's points. Whole numbers from 0 to 1,000,000.
 - **Refusals,** checked in this order: `game_unavailable` (not the captain, or no such game), `game_cancelled`, `game_started`, `answers_open`, `lineup_changed` and `lineup_invalid`.
-- **If exactly this is stored already,** it does nothing, whatever the version is. So trying again after a lost answer is safe. Otherwise, `lineup_changed` is for another version than the stored one, and for someone who isn't on the team anymore. `lineup_invalid` is for everything else that can't be a lineup for these players.
+- **If exactly this is stored already,** it does nothing, whatever the version is. So trying again after a lost answer is safe. If the captain changes something first, and the lost one was published after all, it is refused with `lineup_changed`, unlike with the other forms. That is rare, and they can do it again after "Cancel". Otherwise, `lineup_changed` is for another version than the stored one, and for someone who isn't on the team anymore. `lineup_invalid` is for everything else that can't be a lineup for these players.
 - **Someone who leaves** doesn't change the version. If they are in the captain's form, publishing is refused, and otherwise it isn't in the way.
 - **Deleting an account** at the same moment works as with `save_locked_lineup`: this locks the team's row, then the profiles of everyone who is sent, and only then checks who is on the team.
 

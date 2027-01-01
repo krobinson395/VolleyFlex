@@ -19,6 +19,7 @@ import {
   movingQuestion,
   newGame,
   NOT_COMING,
+  NOW_CLOSED,
   openForm,
   PHOENIX,
   saveAnswer,
@@ -117,7 +118,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("The form for changing an answer");
     await closeAnswers(game);
     await sendAnswer(page).click();
-    await expect(told(page, "Answers for this game are closed.")).toBeVisible();
+    await expect(told(page, NOW_CLOSED)).toBeVisible();
     await check("The page after an answer that came too late");
     await startIn(60, soon);
     await page.goto(gamePath(team, soon.id));

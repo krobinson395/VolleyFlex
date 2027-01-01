@@ -13,9 +13,10 @@ import { joinTeam, newTeam, type Team } from "./teams";
 
 // What the pages say
 
-export const WAITING = "Answers are closed. The lineup will be here in a few minutes.";
+export const WAITING = "The lineup is being generated. It will be here in a few minutes.";
 export const NOT_PLAYING = "You're not playing";
-export const HAS_LEFT = "Someone in this lineup has left the team.";
+export const HAS_LEFT =
+  "Someone in this lineup has left the team. Fill the open place, or work the lineup out again.";
 const noLineup = (who: string) => `No lineup. ${who} coming, and it takes 5.`;
 export const TOO_FEW = {
   four: noLineup("Only 4 players are"),
@@ -37,9 +38,12 @@ export const REASONS = {
   movedUp: "There's no Libero with 6 players, so your second choice counted as your first.",
   shared: "There are more than 7 players, so some share a position.",
   offered: "You offered to be a sub.",
+  chosen: "Your captain chose this place for you.",
+  added: "Your captain added you to this game.",
   // For whoever isn't playing
   cantCome: "You said you can't come.",
-  noAnswer: "You didn't answer before answers closed.",
+  noAnswer: "You didn't answer before the lineup was generated.",
+  takenOut: "Your captain marked you as not coming.",
 };
 export const NEVER = "0 miss points, never a sub";
 export const POINTS_NOTE =
@@ -303,7 +307,7 @@ export async function expectPlace(page: Page, place: string, ...reasons: string[
   for (const reason of Object.values(REASONS)) {
     if (!reasons.some((one) => one.includes(reason))) expect(text, "another reason").not.toContain(reason);
   }
-  expect(text).not.toContain("Answers are closed.");
+  expect(text).not.toMatch(/The lineup is (being )?generated|Your captain makes the lineup/);
   // This was the answer, before there was a place.
   expect(text).not.toMatch(/You're (not )?coming/);
 }

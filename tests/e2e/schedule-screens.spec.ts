@@ -4,6 +4,7 @@ import { newAccount } from "./accounts";
 import {
   askToCancel,
   cancelGame,
+  CAPTAIN_MAKES,
   dayIn,
   expectGames,
   expectMistake,
@@ -120,7 +121,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     await check("The page of a cancelled game for a player");
     await page.goto(gamePath(team, soon.id));
     await expect(main(page)).toContainText(shown(soon));
-    await expect(main(page)).toContainText("Answers are closed.");
+    await expect(main(page)).toContainText(CAPTAIN_MAKES);
     await check("The page of a game that takes no answers anymore");
     await openAs(page, outsider, gamePath(team, coming.id));
     await expect(main(page)).toContainText(GAME_UNAVAILABLE);

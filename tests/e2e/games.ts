@@ -17,7 +17,9 @@ export const ADDED_AND_CHANGED =
 export const HAS_MOVED =
   "This game has moved to another day, so nothing was saved. Check the new day, then answer again.";
 /** What a player is told when their answer came too late. */
-export const NOW_CLOSED = "Answers for this game are closed.";
+export const NOW_CLOSED = "It's too late to answer for this game.";
+/** What the page says after that, while games don't get their lineup by themselves. */
+export const CAPTAIN_MAKES = "Your captain makes the lineup for this game.";
 export const MAYBE_ADDED =
   "We got no answer. The game may have been added. Trying again here is safe. Before you start over, check the team's games.";
 
@@ -72,6 +74,9 @@ export function shownTime(time: string) {
 export const shown = ({ day, time }: Clock, zone = DENVER) =>
   `${shownDay(day, zone)}, ${shownTime(time)}`;
 
+/** What the page says about the moment when answers close. */
+export const generated = (closes: Clock, zone = DENVER) =>
+  `The lineup is generated ${shown(closes, zone)}. You can answer until then.`;
 /** When the page says that answers close, unless 8:00 AM that day has passed. */
 export function closing({ day, time }: Clock, zone = DENVER) {
   const early = (hours: number) => `${String(hours).padStart(2, "0")}:${time.slice(3)}`;
@@ -80,15 +85,18 @@ export function closing({ day, time }: Clock, zone = DENVER) {
   if (time < "10:00") {
     closes = hours < 0 ? { day: addDays(day, -1), time: early(hours + 24) } : { day, time: early(hours) };
   }
-  return `Answers close ${shown(closes, zone)}.`;
+  return generated(closes, zone);
+}
+/** Checks that a page doesn't say that answers close. The owner found that too vague. */
+export async function expectNoOldWords(page: Page, what: string) {
+  // All of it, also what opens when it's pressed.
+  const text = ((await main(page).textContent()) ?? "").replace(/\s+/g, " ");
+  expect.soft(text, what).not.toMatch(/answers? (for this game )?((is|are|were|have|has|will) )?clos/i);
 }
 /** Checks what the page of a game says once it takes no answers anymore. */
 export async function expectClosed(page: Page) {
-  await expect(main(page)).toContainText(
-    "Answers are closed. Your captain decides who plays where.",
-    { useInnerText: true },
-  );
-  await expect(main(page)).not.toContainText("Answers close ");
+  await expect(main(page)).toContainText(CAPTAIN_MAKES, { useInnerText: true });
+  await expect(main(page)).not.toContainText(/The lineup is generated|You can answer until/);
 }
 
 const gameArgs = (team: Team, game: Game) => ({
@@ -286,7 +294,7 @@ export async function expectGame(page: Page, game: Details, zone = DENVER) {
     await expect(main(page)).toContainText(text);
   }
   await expect
-    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " ").replace(/Answers close [^.]*\./, ""))
+    .poll(async () => (await main(page).innerText()).replace(/\s+/g, " ").replace(/The lineup is generated [^.]*\./, ""))
     .toContain(shownDay(game.day, zone));
 }
 /** The way back to the team's games, whether it is a link or a button. */
