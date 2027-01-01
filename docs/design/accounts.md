@@ -102,7 +102,7 @@ Automated tests can't use a real Google account, so:
 - Someone could use up that limit on purpose. Then nobody can sign in for a few minutes, but nobody is signed out and pickup keeps working. That's acceptable for a site of this size.
 - After signing out, a copied session can still work for up to an hour. If Supabase doesn't answer, signing out only removes it from the device.
 - Google deletes sign-in keys that nobody has used for six months, after an email to the owner 30 days before.
-- The free plan has no backups. Before teams rely on their history, the owner decides how to keep a copy.
+- The free plan has no backups. The owner decided on 2027-01-01 to launch without copies (see [launch.md](launch.md)).
 
 ## Settings for going live
 

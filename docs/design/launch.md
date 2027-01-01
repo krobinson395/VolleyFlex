@@ -1,6 +1,6 @@
 # Final check and launch
 
-**Status: waiting for the owner's approval.** On 2027-01-01 the owner decided to launch without emails. Emails (NOTE-1 to NOTE-5, and those in LOCK-11 and LOCK-13) and the emailed sign-in link in ACC-1 wait, and have no date. Until then, people sign in with Google, warnings to the captain are on the page of the game, and the captain tells the team about news.
+**Status: approved on 2027-01-01, and under way.** The owner decided to launch without emails. Emails (NOTE-1 to NOTE-5, and those in LOCK-11 and LOCK-13) and the emailed sign-in link in ACC-1 wait, and have no date. Until then, people sign in with Google, warnings to the captain are on the page of the game, and the captain tells the team about news.
 
 The site has fewer than 100 users, so this is one round of checking, not a new test suite. Every part was reviewed when it was built. This looks at what only shows when everything runs together.
 
@@ -30,6 +30,6 @@ Not checked: screen readers, and many people at once.
 - **January 7:** the first two pickup sessions on the live site close on January 6. Check that they are deleted within a day, because that is the first real proof that the daily deletion works.
 - **Now and then:** look at the daily jobs and the size of the database, which was 21 MB on 2027-01-01.
 
-## To decide
+## No copies of the data
 
-**Keeping a copy of the data.** The free plan has no backups, so a mistake or a fault could lose all teams and lineups. Suggestion: a copy made by hand about once a month, with one command, kept on the owner's computer and never in the repository. It holds names and email addresses, so old copies are deleted when a new one is made. The alternatives are no copies, or Supabase's paid plan.
+The free plan has no backups, so a mistake or a fault could lose all teams and lineups. The owner knows this, and decided on 2027-01-01 to launch without making copies.
