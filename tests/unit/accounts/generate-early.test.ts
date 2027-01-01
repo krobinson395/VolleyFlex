@@ -82,18 +82,18 @@ const CHOICES: [first: Choice, second: Choice | null, sub: boolean, missPoints: 
   ["outside", "opposite", false, 0, 2],
   ["fill", null, false, 0, 0],
   ["fill", null, false, 0, 3],
-  ["middle", "libero", true, 0, 0],
+  ["libero", "setter", false, 2, 0],
 ];
 const player = (turn: number): DraftPlayer => {
   const [firstChoice, secondChoice, willingToSub, missPoints, subAppearances] = CHOICES[turn];
   return { id: idOf(turn), isComing: true, answer: { firstChoice, secondChoice, willingToSub }, missPoints, subAppearances };
 };
 /** What the job in the database would get for these players. */
-const jobsLineup = (turns: number[], seed = GAME) =>
+const jobsLineup = (turns: number[], seed = GAME, without = {}) =>
   matchLineup(
     turns.map((turn) => {
       const [first, second, willingToSub, missPoints, subAppearances] = CHOICES[turn];
-      return { id: idOf(turn), first, second, willingToSub, missPoints, subAppearances };
+      return { id: idOf(turn), first, second, willingToSub, missPoints, subAppearances, ...without };
     }),
     seed,
   );
@@ -116,8 +116,11 @@ beforeEach(() => {
 });
 
 it("LOCK-14 M-8: answers are closed for the day on the page, and then the lineup is the job's, each time", async () => {
-  // Otherwise this wouldn't notice another seed.
+  // Otherwise this wouldn't notice another seed, or numbers that are left out.
   expect(sorted(jobsLineup(ALL, "another game"))).not.toEqual(sorted(jobsLineup(ALL)));
+  for (const without of [{ missPoints: 0 }, { subAppearances: 0 }]) {
+    expect(sorted(jobsLineup(ALL, GAME, without))).not.toEqual(sorted(jobsLineup(ALL)));
+  }
   for (const gameId of [GAME, GAME.toUpperCase()]) {
     database.calls = [];
     expect(await generate(gameId)).toEqual({});
