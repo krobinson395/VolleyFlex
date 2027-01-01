@@ -1,6 +1,6 @@
 # When lineups are generated
 
-**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is built. Until part 3b is live, every game locks at the fixed time in [schedule.md](schedule.md).
+**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is live, and part 3b is built.
 
 Part 3 of milestone 6. It adds to [lineups.md](lineups.md) and [schedule.md](schedule.md), whose rules still apply. It needs "Change lineup" (part 2), because that lets the site make and publish a lineup for the captain.
 
