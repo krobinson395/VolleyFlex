@@ -3,7 +3,7 @@
 import { refresh } from "next/cache";
 import { changeAs, type Check, type Problem } from "./change";
 import { forgetInvite, readKeptInvite } from "./invite-cookie";
-import { ACCOUNTS_OFF, hasChangedMessage, TOO_MANY_TEAMS } from "./messages";
+import { ACCOUNTS_OFF, CANT_BE_SAVED, hasChangedMessage, TOO_MANY_TEAMS } from "./messages";
 import { isCode } from "./session";
 import { isAccountsOn } from "./supabase";
 import { isId, isKnown, readTeam, teamContent, type Team, type TeamErrors } from "./teams";
@@ -21,6 +21,7 @@ export interface TeamResult extends Problem {
 const MISTAKES: [string, TeamResult][] = [
   ["invalid_name", { errors: { name: "Choose a different name." } }],
   ["invalid_time_zone", { errors: { timeZone: "Choose a different time zone." } }],
+  ["invalid_lineup_time", { message: CANT_BE_SAVED }],
 ];
 const CREATE_REFUSALS = new Map<string, TeamResult>([
   ["too_many_teams", { message: TOO_MANY_TEAMS }],
@@ -55,7 +56,7 @@ export async function createTeam(
 }
 
 /**
- * Changes the name and time zone of a team, unless something else has changed them since
+ * Changes the name, the time zone and the time for lineups of a team, unless something else has changed them since
  * the form was opened. `known` has its `teamContent` from then, and of each time that got no
  * answer.
  */

@@ -1,8 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { startTransition, useId, useRef, useState, type ComponentProps } from "react";
+import {
+  startTransition,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { inputStyle } from "@/pickup/screens/styles";
+import { useBrowserValue } from "@/pickup/screens/use-browser-value";
 import { describeClearing, type Clearing } from "../answers";
 import { addGame, changeGame } from "../game-actions";
 import {
@@ -13,13 +21,15 @@ import {
   type Game,
   type GameErrors,
 } from "../games";
+import { describeLineupTime, readLineupTime, type LineupTime } from "../lineup-times";
 import { tabPath } from "../teams";
 import { AccountForm, type About, type FormQuestion } from "./account-form";
+import { LineupTimeFields } from "./lineup-time-fields";
 
 type Field = keyof GameErrors;
 const contentOf = (data: FormData) => readGame(data).content;
 /** What the fields start with. */
-type Start = Partial<Pick<Game, Field>>;
+type Start = Partial<Pick<Game, Field | "lineupTime">>;
 
 /** What to ask before a move clears something. */
 const askAbout = ({ answerCount, hasLineup }: Clearing): FormQuestion => ({
@@ -28,16 +38,25 @@ const askAbout = ({ answerCount, hasLineup }: Clearing): FormQuestion => ({
   labels: { yes: "Yes, move it", waiting: "Moving…", no: "Go back" },
 });
 
+/** What decides when the lineup is generated, apart from what is in the form. */
+interface Timing {
+  timeZone: string;
+  teamLineupTime: LineupTime;
+  /** The saved day of a game that has locked already. */
+  lockedDay?: string;
+}
+
 interface AddProps {
   userId: string;
   teamId: string;
   start: Start;
+  timing: Timing;
   /** Where the team has played, to suggest. */
   places: string[];
 }
 
 /** Adds a game, and then opens it. */
-export function AddGameForm({ userId, teamId, start, places }: AddProps) {
+export function AddGameForm({ userId, teamId, start, timing, places }: AddProps) {
   const router = useRouter();
   // The same for as long as the form is open, so that trying again after a lost answer
   // never adds a second game.
@@ -87,7 +106,9 @@ export function AddGameForm({ userId, teamId, start, places }: AddProps) {
         </p>
       }
     >
-      {(about) => <GameFields about={about} start={start} places={places} />}
+      {(about) => (
+        <GameFields about={about} start={start} timing={timing} places={places} />
+      )}
     </AccountForm>
   );
 }
@@ -103,6 +124,12 @@ interface ChangeProps {
 export function ChangeGameForm({ userId, game, places, onClose }: ChangeProps) {
   // Something else on the page can load a newer one while the form is open.
   const [start] = useState(game);
+  // The newest is right for the text about the lineup, because that is what saving goes by.
+  const timing = {
+    timeZone: game.timeZone,
+    teamLineupTime: game.teamLineupTime!,
+    lockedDay: game.areAnswersClosed ? game.day : undefined,
+  };
   return (
     <AccountForm<Field>
       send={async (data, lost) => {
@@ -123,37 +150,29 @@ export function ChangeGameForm({ userId, game, places, onClose }: ChangeProps) {
       todo="save"
       outcome="nothing was saved"
     >
-      {(about) => <GameFields about={about} start={start} places={places} />}
+      {(about) => (
+        <GameFields about={about} start={start} timing={timing} places={places} />
+      )}
     </AccountForm>
   );
 }
 
-interface FieldsProps {
+interface TimeProps {
   about: About<Field>;
   start: Start;
+  timing: Timing;
+}
+
+interface FieldsProps extends TimeProps {
   places: string[];
 }
 
-function GameFields({ about, start, places }: FieldsProps) {
+function GameFields({ about, start, timing, places }: FieldsProps) {
   const notes = about("notes");
   const placesId = useId();
   return (
     <>
-      {/* The date it can have at most keeps the year to 4 digits while typing. */}
-      <GameField
-        field={about("day")}
-        label="Date"
-        type="date"
-        max="9999-12-31"
-        defaultValue={start.day}
-      />
-      <GameField
-        field={about("startTime")}
-        label="Start time"
-        type="time"
-        defaultValue={start.startTime}
-        note="The lineup is generated at 8:00 AM that day, or 2 hours before a game that starts earlier than 10:00 AM. Players can answer until then."
-      />
+      <TimeFields about={about} start={start} timing={timing} />
       <GameField
         field={about("location")}
         label="Location"
@@ -188,13 +207,66 @@ function GameFields({ about, start, places }: FieldsProps) {
   );
 }
 
+/** The fields that decide when the lineup is generated. Only these change while typing in them. */
+function TimeFields({ about, start, timing }: TimeProps) {
+  const { timeZone, teamLineupTime, lockedDay } = timing;
+  const fields = useRef<HTMLDivElement>(null);
+  const [filled, setFilled] = useState({
+    day: start.day ?? "",
+    startTime: start.startTime ?? "",
+    lineupTime: start.lineupTime ?? null,
+  });
+  const read = () => {
+    const form = new FormData(fields.current!.closest("form")!);
+    setFilled({
+      day: String(form.get("day")),
+      startTime: String(form.get("startTime")),
+      lineupTime: readLineupTime(form).lineupTime,
+    });
+  };
+  // Catches what was typed before the page became interactive.
+  useEffect(read, []);
+  // Only in the browser, so that its clock and the server's can't disagree about the first page.
+  const text = useBrowserValue(() => {
+    const lineupTime = filled.lineupTime ?? teamLineupTime;
+    try {
+      return (
+        describeLineupTime(filled, { timeZone, lineupTime, now: new Date(), lockedDay }) ?? ""
+      );
+    } catch {
+      // An old browser may not know the time zone. The form works without the text.
+      return "";
+    }
+  }, "");
+  return (
+    <div ref={fields} onChange={read} className="flex flex-col gap-5">
+      {/* The date it can have at most keeps the year to 4 digits while typing. */}
+      <GameField
+        field={about("day")}
+        label="Date"
+        type="date"
+        max="9999-12-31"
+        defaultValue={start.day}
+      />
+      <GameField
+        field={about("startTime")}
+        label="Start time"
+        type="time"
+        defaultValue={start.startTime}
+      />
+      <LineupTimeFields start={start.lineupTime ?? null} usual={teamLineupTime}>
+        {text && <p className="text-sm text-muted">{text}</p>}
+      </LineupTimeFields>
+    </div>
+  );
+}
+
 interface FieldProps extends ComponentProps<"input"> {
   field: ReturnType<About<Field>>;
   label: string;
-  note?: string;
 }
 
-function GameField({ field, label, note, ...attributes }: FieldProps) {
+function GameField({ field, label, ...attributes }: FieldProps) {
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={field.attributes.id} className="font-semibold">
@@ -206,7 +278,6 @@ function GameField({ field, label, note, ...attributes }: FieldProps) {
         {...attributes}
         className={inputStyle}
       />
-      {note && <p className="text-sm text-muted">{note}</p>}
       {field.error}
     </div>
   );

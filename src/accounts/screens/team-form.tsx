@@ -8,6 +8,7 @@ import { createTeam, saveTeam } from "../team-actions";
 import { readTeam, teamContent, teamPath, type Team } from "../teams";
 import { listTimeZones, timeZoneLabel } from "../time-zones";
 import { AccountForm, type About } from "./account-form";
+import { LineupTimeFields } from "./lineup-time-fields";
 
 type Field = "name" | "timeZone";
 
@@ -51,7 +52,7 @@ interface ChangeProps {
   onCancel: () => void;
 }
 
-/** Changes the name and time zone of a team. */
+/** Changes the name, the time zone and the time for lineups of a team. */
 export function ChangeTeamForm({
   userId,
   team,
@@ -135,6 +136,14 @@ function TeamFields({ about, team, hasGames }: FieldsProps) {
         </p>
         {timeZone.error}
       </div>
+      {team && (
+        <LineupTimeFields start={team.lineupTime}>
+          <p className="text-sm text-muted">
+            If a game starts too early for this, its lineup is generated 2 hours before the
+            start. Lineups that are there already don&apos;t change.
+          </p>
+        </LineupTimeFields>
+      )}
     </>
   );
 }

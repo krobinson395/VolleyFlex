@@ -1,4 +1,10 @@
 import type { Answer, ComingPlayer, GameChoices, ListedPlayer } from "./answers";
+import {
+  lineupTimeContent,
+  readLineupTime,
+  writeClock,
+  type LineupTime,
+} from "./lineup-times";
 import type { LineupSummary, ListedPlace, OwnPlace } from "./lineups";
 import { teamPath } from "./teams";
 
@@ -60,6 +66,10 @@ export interface Game extends GameSummary, LineupSummary {
    * `null` if they can't.
    */
   undoUntil?: string | null;
+  /** Only for the captain: the game's own time for its lineup, or `null` if it follows the team. */
+  lineupTime?: LineupTime | null;
+  /** Only for the captain. */
+  teamLineupTime?: LineupTime;
 }
 
 /** Whether players can still answer. The database decides it again when they do. */
@@ -77,8 +87,16 @@ export const gameContent = ({
   location,
   opponent,
   notes,
-}: Pick<Game, keyof GameErrors>) =>
-  JSON.stringify([day, startTime, location, opponent, notes]);
+  lineupTime,
+}: Pick<Game, keyof GameErrors | "lineupTime">) =>
+  JSON.stringify([
+    day,
+    startTime,
+    location,
+    opponent,
+    notes,
+    lineupTimeContent(lineupTime),
+  ]);
 
 export const gamePath = (teamId: string, id: string) => `${teamPath(teamId)}/games/${id}`;
 /** With `after`, the form starts with what is usually the same as for that game. */
@@ -90,25 +108,13 @@ const todayIn = (timeZone: string) => new Date().toLocaleDateString("sv-SE", { t
 
 /**
  * Such as "Thu, Jan 14, 7:00 PM", with the year if it isn't the current one where the team
- * is. Only for the server, because a browser could write it differently.
+ * is. Only for the server, whose clock decides which year that is.
  */
 export function describeStart(
   { day, startTime }: Pick<GameSummary, "day" | "startTime">,
   timeZone: string,
 ): string {
-  const isThisYear = day.slice(0, 4) === todayIn(timeZone).slice(0, 4);
-  // These already are what the clock says there, so nothing may shift them.
-  const text = new Date(`${day}T${startTime}Z`).toLocaleString("en-US", {
-    timeZone: "UTC",
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: isThisYear ? undefined : "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  // Keeps "PM" on the same line as the time.
-  return text.replace(/\s([AP]M)$/, "\u00a0$1");
+  return writeClock(day, startTime, todayIn(timeZone).slice(0, 4));
 }
 
 /** When answers for a game close, in the same words. */
@@ -183,6 +189,8 @@ export function readGame(form: FormData) {
   // Browsers send the end of a line as two characters.
   const notes = text("notes").replace(/\r\n?/g, "\n");
 
+  const { args: lineupArgs, lineupTime } = readLineupTime(form);
+
   const errors: GameErrors = {
     day: isDay(day) ? undefined : "Choose a date.",
     startTime: /^([01]\d|2[0-3]):[0-5]\d$/.test(startTime)
@@ -207,6 +215,7 @@ export function readGame(form: FormData) {
     p_notes: notes || null,
     // From the button that says yes to that.
     p_clears_answers: form.has(CLEARS_ANSWERS),
+    ...lineupArgs,
   };
   return {
     args,
@@ -216,6 +225,7 @@ export function readGame(form: FormData) {
       location,
       opponent: args.p_opponent,
       notes: args.p_notes,
+      lineupTime,
     }),
     errors: Object.values(errors).some(Boolean) ? errors : null,
   };
