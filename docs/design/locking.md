@@ -1,6 +1,6 @@
 # When lineups are generated
 
-**Status: waiting for the owner's approval. Nothing here is built.** The owner approved the screens on 2026-12-31.
+**Status: not built yet.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. It starts once "Change lineup" is finished. Until part 3b is live, every game locks at the fixed time in [schedule.md](schedule.md).
 
 Part 3 of milestone 6. It adds to [lineups.md](lineups.md) and [schedule.md](schedule.md), whose rules still apply. It needs "Change lineup" (part 2), because that lets the site make and publish a lineup for the captain.
 
@@ -13,7 +13,7 @@ Each is its own pull request. 3a comes first and works with today's fixed time.
 
 ## Changes to the spec
 
-To be added to [SPEC.md](../SPEC.md) once approved:
+Now in [SPEC.md](../SPEC.md):
 
 - **LOCK-1** becomes: "A game locks at the time its team has set: at a full hour on the day of the game or the day before, or 1 to 24 hours before the start. A team starts with 8:00 AM on the day of the game. The captain can set another time for a single game. If the set time is less than 2 hours before the start, the game locks 2 hours before the start, unless the captain chose 1 hour before. If the time has already passed when a game is added or changed, or when the team's time or time zone changes, it locks 2 hours before the start instead. If that has passed too, it locks at once with the answers it has, and the captain can set the lineup by hand."
 - **LOCK-14** (new): "While answers are open and at least 5 players are coming, the captain can lock a game right away. The lineup is made and published as at the normal time."
