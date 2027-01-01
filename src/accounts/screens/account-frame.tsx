@@ -1,4 +1,3 @@
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { PageTitle } from "@/app/page-title";
 import { pageStyle } from "@/pickup/screens/styles";
@@ -18,12 +17,13 @@ export function AccountFrame({ title, isDashboard, children }: Props) {
       <PageTitle title={title} />
       <UpdateOnReturn />
       <p className="flex flex-wrap gap-x-6 gap-y-2">
-        <Link href="/" className="underline">
+        {/* Not `Link`, here and in other links on account pages, so that neither following
+            them nor Back shows an old copy that Next.js kept. */}
+        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        <a href="/" className="underline">
           VolleyFlex
-        </Link>
+        </a>
         {!isDashboard && (
-          // Not `Link`, here and in other links between account pages, so that the page
-          // is never an old copy that Next.js kept.
           <a href="/account" className="underline">
             Dashboard
           </a>

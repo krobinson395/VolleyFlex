@@ -9,7 +9,7 @@ How milestone 6 is built: LOCK-1 to LOCK-13, M-10, TEAM-8 and SCH-5 in [SPEC.md]
 | 3. Locking when the captain wants | A button that locks a game right away, and changing when games lock. See [locking.md](locking.md) | LOCK-1, LOCK-14 to LOCK-16 |
 | Later | Marking a game as not played. Starting a new season isn't planned for now | SCH-5, TEAM-8 |
 
-Each part is its own pull request. Emails come in milestone 7. Until then, every warning to the captain is on the page of the game.
+Each part is its own pull request. Emails come after the launch. Until then, every warning to the captain is on the page of the game.
 
 ## Decided by the owner
 

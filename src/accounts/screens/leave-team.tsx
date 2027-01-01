@@ -100,11 +100,10 @@ function DeleteTeamForm({
       todo="delete the team"
       outcome="the team wasn't deleted"
     >
-      {/* Once there are lineups, this also says that they go. */}
       <PlayerName
         before="This permanently deletes "
         name={team.name}
-        after={`${forWhom}${hasGames ? ", with its games" : ""}. It can't be undone.`}
+        after={`${forWhom}${hasGames ? ", with its games and lineups" : ""}. It can't be undone.`}
       />
     </DeleteForm>
   );

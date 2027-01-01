@@ -19,7 +19,7 @@ Items marked † are details the owner has not explicitly confirmed. They are li
 
 ## Accounts
 
-- **ACC-1** Anyone can sign up with Google or an emailed sign-in link. There are no passwords.
+- **ACC-1** Anyone can sign up with Google or an emailed sign-in link. There are no passwords. (The emailed link comes after the launch.)
 - **ACC-2** A new user gives a display name and confirms they are 18 or older.
 - **ACC-3** One account can belong to any number of teams at once.
 - **ACC-4** A user can delete their account. Past lineups then show "Former player". A captain must first hand over or delete each team they lead.
@@ -75,6 +75,8 @@ The schedule belongs to one team. League-wide features such as standings are out
 - **LOCK-16** Changing a time never changes a game that has locked.
 
 ## Notifications
+
+All emails come after the launch, including those in LOCK-11 and LOCK-13. Until then, warnings to the captain are on the page of the game.
 
 - **NOTE-1** Players who have not answered get an email reminder the day before the lock.
 - **NOTE-2** Attending players get an email when the lineup is ready, and one more each time the captain publishes changes.

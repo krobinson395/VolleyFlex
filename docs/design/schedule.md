@@ -7,7 +7,7 @@ How milestone 5 is built: SCH-1 to SCH-4, PREF-1 to PREF-5, the rest of TEAM-6 a
 | 1. Schedule | The captain adds, changes, moves and cancels games, and the team sees them | SCH-1, SCH-2, SCH-4, TEAM-6, LOCK-1, and SCH-3 without answers |
 | 2. Answers | Players say whether they're coming and what they'd like to play, until answers close | PREF-1 to PREF-5, and the rest of SCH-3 |
 
-Each part is its own pull request. Lineups come in milestone 6, together with starting a new season (TEAM-8) and marking a game "not played" (SCH-5). Emails come in milestone 7.
+Each part is its own pull request. Lineups come in milestone 6, together with starting a new season (TEAM-8) and marking a game "not played" (SCH-5). Emails come after the launch.
 
 ## Decided by the owner
 
@@ -41,7 +41,7 @@ On 2026-12-31:
   - Both are links, side by side also at 360 pixels, and work with Tab and Enter. The chosen one stands out by more than its color.
 - **While the team is incomplete,** the captain has the button "Invite players" under that note. It opens "Manage team", where the invite link is at the top. Players don't have it, and it isn't on "Manage team" itself.
 - **"Roster"** has "Players (7)" with "Refresh", and the names with "Captain" and "You". There are no buttons beside the names. At the bottom, everyone has the button "Manage team", which opens the page below.
-- **Coming back with the browser's Back or Forward** can show a page as the browser kept it. Every account page then loads the current state by itself, and keeps what was typed in an open form. If that fails, the page stays as it was, without a message.
+- **Coming back with the browser's Back or Forward** can show a page as the browser kept it. Every account page then loads the current state by itself, also after a visit to the home page, and keeps what was typed in an open form. If that fails, the page stays as it was, without a message.
 - **"Schedule"** lists the games that haven't started, the next one first: "Thu, Jan 14, 7:00 PM", the location, and "vs. Night Owls" if there's an opponent. Each one opens the game. A cancelled game stays in its place, marked "Cancelled".
 - From part 2, each game also shows the reader's own answer: "You're coming", "You're not coming", or "You haven't answered". It also shows how many are coming, such as "5 coming" or "0 coming". Cancelled and past games show neither.
 - **"Past games"** is closed at first, and lists the games that have started, the latest first.
@@ -147,7 +147,7 @@ A game that is cancelled, has started or no longer takes answers has no form. It
 - **Leaving the team,** being removed or deleting the account also deletes that person's answers. Coming back starts without any.
 - **Handing over** the captain role also hands over the view of everyone's choices.
 - **Answering for someone else** isn't possible before answers close. After that, the captain can change who is coming, in milestone 6 (LOCK-6).
-- **Nobody is told** about new, moved or cancelled games until the emails in milestone 7. Until then the captain tells the team, and can share the address of a game, which only opens for the team.
+- **Nobody is told** about new, moved or cancelled games until there are emails, after the launch. Until then the captain tells the team, and can share the address of a game, which only opens for the team.
 - **Saving from an old page** never undoes a newer change without a word. The forms for changing a game or a team send along what they started with. If the saved game or team is different by now, nothing is saved, unless it already is what the form asks for, as when someone tries again after a lost answer. After a lost answer, the form also sends along what it tried to save before, and that counts as known too. So someone who then types something else can save it. Adding a game follows the same rule: if the game is already there and someone has changed it since, trying again changes nothing. If the game has started or was cancelled, the form says that instead. A new time zone alone doesn't count as a change to a game, because its clock time stays the same. The website reads it and then saves, so two saves within the same fraction of a second can still undo each other, as in pickup.
 - **If an answer from the server gets lost,** trying again is always safe. A game's form has its own ID, so the same game is never added twice.
 - Forms, questions and double taps work as in teams.md and running-a-team.md.
@@ -162,7 +162,7 @@ One migration for each part, with row level security and no grants on the tables
 | `games` | `id`, `team_id`, `day`, `start_time` (as on the clock), `starts_at` and `answers_close_at` (the exact moments), `location`, `opponent`, `notes`, `cancelled_at`, `created_at` |
 | `game_answers` | `game_id`, `team_id`, `user_id`, `is_coming`, `first_choice`, `second_choice`, `willing_to_sub`, `answered_at`. One for each player and game |
 
-- Deleting a team deletes its games and answers. Once there are games, the warning says "This permanently deletes Falcons for all 7 players, with its games. It can't be undone."
+- Deleting a team deletes its games and answers. Once there are games, the warning says "This permanently deletes Falcons for all 7 players, with its games and lineups. It can't be undone."
 - An answer can only belong to someone on the game's team, and goes when they leave.
 - The database enforces the rules for choices, as in pickup.
 - Milestone 6 adds the lineups, seasons and miss points, and keeps what it needs for past games itself.

@@ -1,6 +1,6 @@
 # When lineups are generated
 
-**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is live, and part 3b is built.
+**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Both parts are live.
 
 Part 3 of milestone 6. It adds to [lineups.md](lineups.md) and [schedule.md](schedule.md), whose rules still apply. It needs "Change lineup" (part 2), because that lets the site make and publish a lineup for the captain.
 
@@ -96,7 +96,7 @@ It takes the place of the sentence about 8:00 AM under "Start time".
 - **The database decides,** by its own clock. If an answer and "Generate lineup now" arrive together, one comes first, and the lineup always fits the answers that were saved.
 - **Old pages** never undo something newer. Generating sends along the day that the page showed, and undoing sends the version of the lineup. The forms for a team and a game also compare the new fields. A new default of the team doesn't count as a change to its games.
 - **Double taps and keyboard** work as for the other questions.
-- **Emails** about a lineup that was generated early or undone are settled in milestone 7.
+- **Emails** about a lineup that was generated early or undone are settled when emails are built, after the launch.
 
 ## How it works
 

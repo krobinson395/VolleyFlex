@@ -9,7 +9,7 @@ How accounts are built. What they must do is in [SPEC.md](../SPEC.md): ACC, TEAM
 | 3. Running a team | TEAM-2, TEAM-5, TEAM-9 |
 | 4. Deleting an account | ACC-4, and removing sign-ups that were never finished |
 
-The emailed sign-in link in ACC-1 comes later, together with the emails in milestone 7.
+The emailed sign-in link in ACC-1 comes later, together with the other emails, after the launch.
 
 ## Settings
 
@@ -102,7 +102,7 @@ Automated tests can't use a real Google account, so:
 - Someone could use up that limit on purpose. Then nobody can sign in for a few minutes, but nobody is signed out and pickup keeps working. That's acceptable for a site of this size.
 - After signing out, a copied session can still work for up to an hour. If Supabase doesn't answer, signing out only removes it from the device.
 - Google deletes sign-in keys that nobody has used for six months, after an email to the owner 30 days before.
-- The free plan has no backups. Before teams rely on their history, the owner decides how to keep a copy.
+- The free plan has no backups. The owner decided on 2027-01-01 to launch without copies (see [launch.md](launch.md)).
 
 ## Settings for going live
 
