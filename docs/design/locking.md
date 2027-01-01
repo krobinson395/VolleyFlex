@@ -1,6 +1,6 @@
 # When lineups are generated
 
-**Status: not built yet.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. It starts once "Change lineup" is finished. Until part 3b is live, every game locks at the fixed time in [schedule.md](schedule.md).
+**Status: approved.** The owner approved the screens, this design and the changes to the spec on 2026-12-31. Part 3a is being built. Until part 3b is live, every game locks at the fixed time in [schedule.md](schedule.md).
 
 Part 3 of milestone 6. It adds to [lineups.md](lineups.md) and [schedule.md](schedule.md), whose rules still apply. It needs "Change lineup" (part 2), because that lets the site make and publish a lineup for the captain.
 
@@ -141,7 +141,7 @@ Signed-in users can run these, and they only work for the captain.
 - **Times:** every choice with early, normal and late starts, times that have passed, both nights when the clocks change, moving a game, a new time zone, a new default with and without games of their own, and locked games that must not change. Existing teams keep exactly the closing times they have now.
 - **At the same moment:** generating against an answer, someone leaving, an account being deleted, moving, cancelling, the job, and a second press. Undoing against the job, publishing and an answer.
 - **Failing halfway:** answers are closed but the lineup fails, with the job on and off.
-- **Browser:** generate, players see it, undo, a player changes an answer, generate again. Fewer than 5 players, old pages, lost answers and double taps. Phone width, large text, light and dark.
+- **Browser,** only a few: generate, players see it, undo, a player changes an answer, generate again. An old page, a lost answer, and the new screens at phone width in light and dark. The rest is in the database and unit tests.
 
 ## Going live
 
