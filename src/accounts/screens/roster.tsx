@@ -32,10 +32,12 @@ export function Roster({ team }: { team: Team }) {
           </li>
         ))}
       </ul>
-      <p className="text-sm text-muted">
-        Miss points go up when you don&apos;t get your first choice, and make it more likely
-        next time. Once you get it, they go back to 0.
-      </p>
+      {team.players.some(({ missPoints }) => missPoints !== undefined) && (
+        <p className="text-sm text-muted">
+          Miss points go up when you don&apos;t get your first choice, and make it more likely
+          next time. Once you get it, they go back to 0.
+        </p>
+      )}
       <CarefulLink href={managePath(team.id)} className={otherButtonStyle}>
         Manage team
       </CarefulLink>

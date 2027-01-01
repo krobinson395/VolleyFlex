@@ -26,7 +26,10 @@ export interface Team {
   players: Player[];
 }
 
-/** The numbers are only there for the reader, and for the captain in everyone's. */
+/**
+ * The numbers are only there for the reader, and for the captain in everyone's. Nobody has them
+ * while games don't lock by themselves and the team has no lineup.
+ */
 export interface Player extends Partial<Numbers> {
   /** For "Manage". Only the captain gets it, for each other player. */
   id: string | null;

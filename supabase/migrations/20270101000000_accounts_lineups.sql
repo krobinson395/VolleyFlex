@@ -77,6 +77,9 @@ alter table public.lock_keys enable row level security;
 -- How often the site has got this game to make a lineup for it.
 alter table public.games
   add column lock_tries integer not null default 0;
+-- When the site last got one of this team's games.
+alter table public.teams
+  add column last_lock_try_at timestamptz;
 
 -- The games that need a lineup now. Only the functions below can read this.
 create view public.due_games with (security_invoker = true) as
@@ -489,7 +492,8 @@ as $$
   where g.id = p_game_id and me.user_id = auth.uid()
 $$;
 
--- As before, and with miss points and sub counts: your own, and everyone's for the captain.
+-- As before, and with miss points and sub counts: your own, and everyone's for the captain. Nobody
+-- gets them while games don't lock by themselves and the team has no lineup.
 create or replace function public.get_team(p_team_id uuid) returns jsonb
 language sql stable security definer set search_path = ''
 as $$
@@ -509,7 +513,10 @@ as $$
           'isCaptain', m.user_id = t.captain_id,
           'isYou', m.user_id = me.user_id
         ) || case
-          when me.user_id in (t.captain_id, m.user_id)
+          when me.user_id in (t.captain_id, m.user_id) and (
+            exists (select from public.lock_settings where site_address is not null)
+            or exists (select from public.lineups where team_id = t.id)
+          )
             then public.count_points(t.id, m.user_id, null)
           else '{}'
         end
@@ -694,30 +701,55 @@ create function public.get_due_game(p_key text) returns jsonb
 language plpgsql security definer set search_path = ''
 as $$
 declare
+  v_team_id uuid;
   v_game public.games;
   v_players jsonb;
 begin
   perform public.check_lock_key(p_key);
-  -- Counts the try. This is the only row it ever locks, so it needs no turn with the team's row.
-  -- If the game changes at the same moment, save_locked_lineup notices.
-  update public.games set lock_tries = lock_tries + 1
-  where id = (
-    select due.id from public.due_games due
-    where not exists (
-      select from public.due_games earlier
-      where earlier.team_id = due.team_id and earlier.lock_tries < 3
-        and (earlier.starts_at, earlier.created_at, earlier.id)
-          < (due.starts_at, due.created_at, due.id)
-    )
-    order by due.lock_tries, due.starts_at, due.created_at, due.id
-    limit 1
-  )
-  returning * into v_game;
-  if not found then
-    return null;
-  end if;
-  v_players := public.describe_due_players(v_game);
-  return jsonb_build_object('id', v_game.id, 'stamp', md5(v_players::text), 'players', v_players);
+  -- It only has to pick again if someone else changed the team in between. 20 times in a row
+  -- won't happen, but this way it surely ends. The next minute then goes on.
+  for attempt in 1..20 loop
+    -- A team without a turn goes by its age, so new ones join at the back.
+    select t.id into v_team_id
+    from public.teams t
+    where exists (select from public.due_games due where due.team_id = t.id)
+    order by coalesce(t.last_lock_try_at, t.created_at), t.id
+    limit 1;
+    if not found then
+      return null;
+    end if;
+
+    begin
+      -- The team's row first, like saving a lineup, leaving, moving a game and deleting the
+      -- team. Only then this picks the game, so it's surely still there and due. What it writes
+      -- after that belongs to the team, and others only change that with the team's row too.
+      -- Deleting an account doesn't take that row, but it touches neither the team nor its games.
+      perform from public.teams where id = v_team_id for no key update;
+      -- The earliest one, so that a later one waits for it (M-10), but only until it has been
+      -- fetched 5 times. From then on it's behind the others, and those with the fewest tries
+      -- come first.
+      update public.games set lock_tries = lock_tries + 1
+      where id = (
+        select due.id from public.due_games due
+        where due.team_id = v_team_id
+        order by greatest(due.lock_tries, 4), due.starts_at, due.created_at, due.id
+        limit 1
+      )
+      returning * into strict v_game;
+      -- Not `now()`, so that two turns at the same moment still have an order.
+      update public.teams set last_lock_try_at = clock_timestamp() where id = v_team_id;
+      v_players := public.describe_due_players(v_game);
+      return jsonb_build_object(
+        'id', v_game.id, 'stamp', md5(v_players::text), 'players', v_players
+      );
+    exception
+      -- Nothing is due in this team anymore, so another one is next. This also lets go of the
+      -- team's row. So it never holds anything while it waits for another team's, and can't be
+      -- part of a circle.
+      when no_data_found then null;
+    end;
+  end loop;
+  return null;
 end
 $$;
 

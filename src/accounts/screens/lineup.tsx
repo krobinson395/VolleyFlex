@@ -33,7 +33,7 @@ export function OwnPlace({ game: { myPlace, myAnswer }, lineup }: Props) {
 export function TeamLineup({ game, lineup }: Props) {
   return (
     <>
-      {game.isCaptain && lineup.some(({ isOpen }) => isOpen) && (
+      {game.isCaptain && !game.hasStarted && lineup.some(({ isOpen }) => isOpen) && (
         <p className={warningStyle}>Someone in this lineup has left the team.</p>
       )}
       <Lineup
