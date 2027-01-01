@@ -89,7 +89,7 @@ It takes the place of the sentence about 8:00 AM under "Start time".
 - **Two games on one day (M-10):** the captain can generate the later one first. It then uses the numbers known at that moment. If the earlier game's lineup changes them, the captain sees the note about changed miss points, as now. Undoing an earlier game's lineup can do the same.
 - **A game has its own time only if the captain sets one.** All others follow the team, also when the default changes later. A game with its own time keeps it when it moves to another day, counted from the new day.
 - **Changing a time** moves the closing time of every game it applies to that is still open and hasn't started or been cancelled. Locked games keep their lineup (LOCK-16).
-- **After "Generate lineup now", changes to the game still count for undoing.** A new time, start or time zone moves the moment until which it can be undone. If that moment has passed by then, it can't be undone anymore. Another day clears the answers and the lineup, as before, and answers are open again.
+- **After "Generate lineup now", changes to the game still count for undoing.** A new time, start or time zone moves the moment until which it can be undone. If that moment has passed by then, it can't be undone anymore, also after another change that would make it later. Another day clears the answers and the lineup, as before, and answers are open again.
 - **Hours before the start are real hours,** also in a night when the clocks change. Full hours are on the clock in the team's time zone.
 - **The database decides,** by its own clock. If an answer and "Generate lineup now" arrive together, one comes first, and the lineup always fits the answers that were saved.
 - **Old pages** never undo something newer. Generating sends along the day that the page showed, and undoing sends the version of the lineup. The forms for a team and a game also compare the new fields.
@@ -103,7 +103,7 @@ It takes the place of the sentence about 8:00 AM under "Start time".
 1. `close_answers` closes answers. From here on, nobody's answer can change.
 2. The site reads the draft, runs the engine and publishes the lineup, as "Work it out" and "Publish" do in part 2.
 
-If someone leaves between the steps, the site tries the second one again, at most 3 times. If it still fails, answers are closed without a lineup. That is the same as at the normal time: the job makes it within a minute, or while it's switched off, the captain uses "Change lineup". The captain can also undo. So there is no state that only the developer can repair.
+If someone leaves between the steps, the site tries the second one again, 3 times in all. If fewer than 5 players are left by then, it publishes that there's no lineup, as at the normal time. If there is a lineup already, made by the job or by an earlier try, the site leaves it as it is, and that counts as done. If it still fails, answers are closed without a lineup. That is the same as at the normal time: the job makes it within a minute, or while it's switched off, the captain uses "Change lineup". The captain can also undo. So there is no state that only the developer can repair.
 
 **Undoing** is one step in the database, which locks the team's row first like everything else. If the job or a second tab is saving a lineup at that moment, one of them comes first. A lineup that comes second isn't saved, because answers are open by then.
 
@@ -126,10 +126,10 @@ Signed-in users can run these, and they only work for the captain.
 | Function | Part | What it does |
 |---|---|---|
 | `close_answers(p_game_id uuid, p_day date)` | 3a | Closes answers now and keeps the old time in `would_close_at`. Does nothing if answers are closed already |
-| `reopen_answers(p_game_id uuid, p_version uuid)` | 3a | Removes the lineup and opens answers until `would_close_at`. Does nothing if answers are open |
+| `reopen_answers(p_game_id uuid, p_version uuid)` | 3a | Removes the lineup and opens answers until `would_close_at`. Does nothing if answers are open. `lock_tries` starts at 0 again |
 | `save_team`, `save_game` | 3b | Also take the time. Without it, nothing about the time changes, so the site that is live keeps working while the migration is loaded first |
 
-- **Refusals of `close_answers`,** in this order: `game_unavailable`, `game_cancelled`, `game_started`, `day_changed`, `too_few_players`.
+- **Refusals of `close_answers`,** in this order: `game_unavailable`, `game_cancelled`, `game_started`, `day_changed`, `too_few_players`. It does nothing for a game that is closed already, which is checked before `too_few_players`. How many are coming is in the error's detail, as for `clears_answers`.
 - **Refusals of `reopen_answers`,** in this order: `game_unavailable`, `game_cancelled`, `game_started`, `too_late`, `lineup_changed`. `too_late` is also for a game that closed at its normal time.
 - **`get_game`** gives the captain `undoUntil`, the moment until which the lineup can be undone, or null. From 3b it also gives `lineupTime` (the game's own, or null) and `teamLineupTime`, as `{ when, time, hours }`. `get_team` gives `lineupTime`.
 - **The rule for the closing time** stays in one function in the database. The text under the field needs it in the browser too, and a test compares the two for many games, also around the nights when the clocks change.
